@@ -1,4 +1,4 @@
-import type { InvocationRef, JsonValue, LoadedNetwork, RuntimeEvent } from "@apv/core";
+import { SITE_ACTION_PREFIX, type InvocationRef, type JsonValue, type LoadedNetwork, type RuntimeEvent } from "@apv/core";
 
 // Turns the runtime's event stream into what the UI shows: graph node and edge states, log
 // rows, and the front agent's live text. Pure functions of the events, so every view stays
@@ -207,87 +207,201 @@ const short = (v: unknown, max = 140) => {
   const s = typeof v === "string" ? v : JSON.stringify(v);
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
+const flat = (s: string) => s.replace(/\s+/g, " ").trim();
+const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
+const hasText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
+const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** How many items have each value of `key`, in order of first appearance: "5 contradicted, 1 supported". */
+const tally = (items: Record<string, unknown>[], key: string) => {
+  const counts = new Map<string, number>();
+  for (const item of items) counts.set(String(item[key]), (counts.get(String(item[key])) ?? 0) + 1);
+  return [...counts].map(([k, n]) => `${n} ${k}`).join(", ");
+};
+// The claim kinds and verdict statuses this site's agents are told to use (paper_verifier.network.json).
+const KINDS = new Set(["quantitative", "comparative", "causal", "methodological", "reproducibility"]);
+const STATUSES = new Set(["supported", "contradicted", "inconclusive", "unverifiable"]);
+const isIn = (set: Set<string>, v: unknown) => typeof v === "string" && set.has(v);
 
-/** Tool arguments as `key: value` pairs; string values (often JSON an agent wrote) lose their line breaks and escapes. */
+/** The JSON in text an agent wrote, when the whole text, or one fenced code block that is the
+ *  whole text, is JSON; otherwise undefined. No regex over the text: a model or a peer writes it. */
+function parseAgentJson(raw: string): unknown {
+  let body = raw.trim();
+  if (body.length >= 6 && body.startsWith("```") && body.endsWith("```")) {
+    body = body.slice(3, -3).trim();
+    if (body.slice(0, 4).toLowerCase() === "json") body = body.slice(4).trim();
+  }
+  if (!body.startsWith("[") && !body.startsWith("{")) return undefined;
+  try {
+    return JSON.parse(body);
+  } catch {
+    return undefined;
+  }
+}
+
+/** Text an agent wrote, in one line: counts for the claims and verdicts this site's agents return
+ *  (see the network's instructions), otherwise the text itself. Never re-serialized, so numbers
+ *  read as the agent wrote them; GRIM, for one, depends on the decimals. */
+export function readAgentText(raw: string): string {
+  const v = parseAgentJson(raw);
+  if (Array.isArray(v) && v.length > 0 && v.every(isObject)) {
+    if (v.every((x) => typeof x["claim_id"] === "string" && isIn(STATUSES, x["status"]))) return `${plural(v.length, "verdict")}: ${tally(v, "status")}`;
+    if (v.every((x) => typeof x["id"] === "string" && typeof x["text"] === "string" && isIn(KINDS, x["kind"]))) return `${plural(v.length, "claim")}: ${tally(v, "kind")}`;
+  }
+  return flat(raw);
+}
+
+/** A tool's result in one line. `tool` is the bare name of one of this site's own tools (see
+ *  `verifier/actions.ts` and `verifier/coded-tools.ts` in core), or null for any other tool, such
+ *  as an MCP server's or another site's: those show as their JSON, since a shape alone does not
+ *  say what a result means. Text results read as text. The row opens to the full value. */
+export function readResult(result: JsonValue, tool: string | null, outcome: string): string {
+  const envelope = isObject(result) && result["outcome"] === outcome && "data" in result;
+  const body = !envelope ? readData(result, tool) : hasText(result["receipt"]) ? flat(result["receipt"]) : readData(result["data"] as JsonValue, tool);
+  return outcome === "succeeded" ? body : `${outcome}: ${body}`;
+}
+
+function readData(d: JsonValue, tool: string | null): string {
+  if (typeof d === "string") return readAgentText(d);
+  switch (tool) {
+    case "check_p_value":
+    case "grim_check":
+    case "check_percentage":
+      if (isObject(d) && hasText(d["explanation"])) return flat(d["explanation"]);
+      break;
+    case "lookup_scholarly_record":
+      if (isObject(d) && d["found"] === false) return hasText(d["note"]) ? flat(d["note"]) : "No record found";
+      if (isObject(d) && d["found"] === true) {
+        const cited = typeof d["cited_by_count"] === "number" ? `cited ${plural(d["cited_by_count"], "time")}` : null;
+        const retracted = d["is_retracted"] === true ? "retracted" : d["is_retracted"] === false ? "not retracted" : "retraction status unknown";
+        const fields = [d["venue"], d["year"]].filter((x) => typeof x === "number" || hasText(x));
+        return [hasText(d["title"]) ? `Found “${flat(d["title"])}”` : "Found a record", ...fields, cited, retracted].filter((x) => x !== null).join(", ");
+      }
+      break;
+    case "read_code_file":
+      // Numbered lines ("  1  text"), cut at 16000 characters.
+      if (isObject(d) && hasText(d["path"]) && typeof d["content"] === "string") {
+        const lines = d["content"].split("\n");
+        const cut = d["content"].length >= 16000;
+        // A cut leaves a partial last line; a file ending in a newline has a numbered empty last line.
+        if (cut || lines[lines.length - 1]!.trim() === String(lines.length)) lines.pop();
+        return `${d["path"]}, ${cut ? "first " : ""}${plural(lines.length, "line")}`;
+      }
+      break;
+    case "read_paper_section":
+      // The text is cut at 12000 characters, maybe inside a word.
+      if (isObject(d) && typeof d["heading"] === "string" && typeof d["text"] === "string") {
+        const cut = d["text"].length >= 12000;
+        const words = d["text"].split(/\s+/).filter(Boolean).length - (cut && !/\s$/.test(d["text"]) ? 1 : 0);
+        return `Section “${d["heading"]}”, ${cut ? "first " : ""}${plural(words, "word")}`;
+      }
+      break;
+    case "get_paper_outline":
+      if (isObject(d) && typeof d["title"] === "string" && Array.isArray(d["sections"])) {
+        const files = Array.isArray(d["codeFiles"]) ? `, ${plural(d["codeFiles"].length, "code file")}` : "";
+        return `“${d["title"]}”: ${plural(d["sections"].length, "section")}${files}`;
+      }
+      break;
+    case "search_paper":
+      if (Array.isArray(d)) {
+        const hits = d.flatMap((x) => (isObject(x) ? [x] : []));
+        if (d.length === 0) return "No matching passages";
+        const from = [...new Set(hits.map((x) => `“${String(x["heading"] ?? x["sectionId"])}”`))];
+        if (hits.length === d.length) return `${plural(d.length, "passage")} from ${from.join(", ")}`;
+      }
+      break;
+  }
+  return JSON.stringify(d);
+}
+
+/** Tool arguments as `key: value` pairs: text as written (claims or verdicts counted), anything else as JSON. */
 const briefArgs = (args: unknown) =>
-  args && typeof args === "object" && !Array.isArray(args)
-    ? short(Object.entries(args).map(([k, v]) => `${k}: ${typeof v === "string" ? v.replace(/\s+/g, " ") : JSON.stringify(v)}`).join(" · "))
-    : short(args);
+  short(isObject(args) ? Object.entries(args).map(([k, v]) => `${k}: ${typeof v === "string" ? readAgentText(v) : JSON.stringify(v)}`).join(" · ") : args);
 
 /** An agent's input: a single inquiry string, or its arguments as JSON text (see `argsToPrompt` in core), cut at 2000 characters. */
 const briefInput = (input: string) => {
-  if (input.startsWith("{")) {
-    try {
-      return briefArgs(JSON.parse(input));
-    } catch {
-      // Cut JSON: show it without its escapes.
-      return short(input.replace(/\\[nt]/g, " ").replace(/\\"/g, '"').replace(/\s+/g, " "));
-    }
+  const v = parseAgentJson(input);
+  if (isObject(v)) return briefArgs(v);
+  if (v === undefined && input.startsWith("{")) {
+    // Arguments cut short. `argsToPrompt` writes them with JSON.stringify(args, null, 2), so a
+    // string, number, boolean, null, {} or [] sits whole on its key's line; any other object or
+    // array spans lines, and the value at the cut may be partial. Those show as "…", and keys
+    // with a quote in them are left out.
+    const parts = [...input.matchAll(/^ {2}"([^"\n]+)": (.*?),?$/gm)].map(([, k, raw = ""]) => {
+      if (raw.startsWith('"')) {
+        try {
+          return `${k}: ${readAgentText(JSON.parse(raw) as string)}`;
+        } catch {
+          return `${k}: …`;
+        }
+      }
+      return /^(-?\d[\d.eE+-]*|true|false|null|\[\]|\{\})$/.test(raw) ? `${k}: ${raw}` : `${k}: …`;
+    });
+    if (parts.length) return short(parts.join(" · "));
   }
-  return short(input.replace(/\s+/g, " "));
+  return short(readAgentText(input));
 };
+
+/** The bare name of a tool called from the site's own network, or null for a partner's call. */
+function ownTool(tool: string, ref: InvocationRef, main: LoadedNetwork | null): string | null {
+  if (!main || ref.networkOrigin !== main.origin) return null;
+  return tool.startsWith(SITE_ACTION_PREFIX) ? tool.slice(SITE_ACTION_PREFIX.length) : tool;
+}
 
 function who(ref: InvocationRef, main: LoadedNetwork | null): string {
   const name = humanize(ref.agent);
   return main && ref.networkOrigin !== main.origin ? `${name} (${new URL(ref.networkOrigin).host})` : name;
 }
 
+/** Rows already built, per event (the buffer only appends): the log is rebuilt on every frame of a run. */
+let rowCache = { main: null as LoadedNetwork | null, rows: new WeakMap<RuntimeEvent, LogRow | null>() };
+
 export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | null): LogRow[] {
+  if (rowCache.main !== main) rowCache = { main, rows: new WeakMap() };
   const rows: LogRow[] = [];
   events.forEach((e, i) => {
     const id = `${e.runId}:${i}`;
-    switch (e.type) {
-      case "run.started":
-        rows.push({ id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? "the scripted demo model" : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) });
-        break;
-      case "network.loaded":
-        rows.push({ id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin });
-        break;
-      case "network.invalid":
-        rows.push({ id, t: e.t, tone: "bad", kind: "network", title: `Rejected network ${e.network}`, detail: e.issues.map((x) => x.message).join(" "), origin: e.origin });
-        break;
-      case "agent.started":
-        rows.push({ id, t: e.t, tone: e.ref.depth > 0 ? "peer" : (AGENT_INFO[e.ref.agent]?.tone ?? "muted"), kind: "agent", title: `${who(e.ref, main)} started`, detail: briefInput(e.input) });
-        break;
-      case "agent.completed":
-        rows.push({ id, t: e.t, tone: "ok", kind: "agent", title: `${who(e.ref, main)} finished`, detail: short(e.output) });
-        break;
-      case "agent.failed":
-        rows.push({ id, t: e.t, tone: "bad", kind: "agent", title: `${who(e.ref, main)} failed`, detail: e.error.message });
-        break;
-      case "model.retrying":
-        rows.push({ id, t: e.t, tone: "warn", kind: "model", title: `${who(e.ref, main)}: retrying in ${Math.max(1, Math.round(e.delayMs / 1000))} s (${e.attempt} of ${e.of})`, detail: e.reason });
-        break;
-      case "tool.called":
-        rows.push({ id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), data: e.args });
-        break;
-      case "tool.completed":
-        rows.push({ id, t: e.t, tone: "ok", kind: "tool", title: `${AGENT_INFO[e.tool] ? humanize(e.tool) : e.tool} returned`, detail: short(e.result), data: e.result });
-        break;
-      case "tool.failed":
-        rows.push({ id, t: e.t, tone: e.error.code === "consent_declined" ? "warn" : "bad", kind: "tool", title: `${e.tool} ${e.error.code === "consent_declined" ? "declined" : e.outcome === "unknown" ? "outcome unknown" : "failed"}`, detail: e.error.message });
-        break;
-      case "consent.requested":
-        rows.push({ id, t: e.t, tone: "warn", kind: "consent", title: `Asked you: ${e.request.purpose}`, origin: e.request.origin });
-        break;
-      case "consent.decided":
-        rows.push({ id, t: e.t, tone: e.decision.approved ? "ok" : "warn", kind: "consent", title: `${e.decision.approved ? "Allowed" : "Declined"} ${e.origin}${e.remembered ? " (remembered for this visit)" : e.decision.scope === "session" ? " for this visit" : ""}`, origin: e.origin });
-        break;
-      case "limit.exceeded":
-        rows.push({ id, t: e.t, tone: "bad", kind: "limit", title: `Limit reached: ${e.limit}`, detail: e.detail });
-        break;
-      case "sly.filtered":
-        if (e.dropped.length) rows.push({ id, t: e.t, tone: "muted", kind: "sly", title: `Private context filtered (${e.direction})`, detail: `kept ${e.kept.join(", ") || "nothing"} · withheld ${e.dropped.join(", ")}` });
-        break;
-      case "run.completed":
-        rows.push({ id, t: e.t, tone: "ok", kind: "run", title: "Run completed", detail: short(e.answer) });
-        break;
-      case "run.failed":
-        rows.push({ id, t: e.t, tone: "bad", kind: "run", title: "Run failed", detail: e.error.message });
-        break;
-      default:
-        break;
-    }
+    let row = rowCache.rows.get(e);
+    if (row === undefined || (row && row.id !== id)) rowCache.rows.set(e, (row = logRow(e, id, main)));
+    if (row) rows.push(row);
   });
   return rows;
+}
+
+function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow | null {
+  switch (e.type) {
+    case "run.started":
+      return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? "the scripted demo model" : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
+    case "network.loaded":
+      return { id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin };
+    case "network.invalid":
+      return { id, t: e.t, tone: "bad", kind: "network", title: `Rejected network ${e.network}`, detail: e.issues.map((x) => x.message).join(" "), origin: e.origin };
+    case "agent.started":
+      return { id, t: e.t, tone: e.ref.depth > 0 ? "peer" : (AGENT_INFO[e.ref.agent]?.tone ?? "muted"), kind: "agent", title: `${who(e.ref, main)} started`, detail: briefInput(e.input), ...(e.input.trim() && { data: e.input }) };
+    case "agent.completed":
+      return { id, t: e.t, tone: "ok", kind: "agent", title: `${who(e.ref, main)} finished`, detail: short(readAgentText(e.output)), ...(e.output.trim() && { data: e.output }) };
+    case "agent.failed":
+      return { id, t: e.t, tone: "bad", kind: "agent", title: `${who(e.ref, main)} failed`, detail: e.error.message };
+    case "model.retrying":
+      return { id, t: e.t, tone: "warn", kind: "model", title: `${who(e.ref, main)}: retrying in ${Math.max(1, Math.round(e.delayMs / 1000))} s (${e.attempt} of ${e.of})`, detail: e.reason };
+    case "tool.called":
+      return { id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), ...(!(isObject(e.args) && Object.keys(e.args).length === 0) && { data: e.args }) };
+    case "tool.completed":
+      return { id, t: e.t, tone: e.outcome === "succeeded" ? "ok" : "warn", kind: "tool", title: `${AGENT_INFO[e.tool] ? humanize(e.tool) : e.tool} returned`, detail: short(readResult(e.result, ownTool(e.tool, e.ref, main), e.outcome)), ...(!(typeof e.result === "string" && !e.result.trim()) && { data: e.result }) };
+    case "tool.failed":
+      return { id, t: e.t, tone: e.error.code === "consent_declined" ? "warn" : "bad", kind: "tool", title: `${e.tool} ${e.error.code === "consent_declined" ? "declined" : e.outcome === "unknown" ? "outcome unknown" : "failed"}`, detail: e.error.message };
+    case "consent.requested":
+      return { id, t: e.t, tone: "warn", kind: "consent", title: `Asked you: ${e.request.purpose}`, origin: e.request.origin };
+    case "consent.decided":
+      return { id, t: e.t, tone: e.decision.approved ? "ok" : "warn", kind: "consent", title: `${e.decision.approved ? "Allowed" : "Declined"} ${e.origin}${e.remembered ? " (remembered for this visit)" : e.decision.scope === "session" ? " for this visit" : ""}`, origin: e.origin };
+    case "limit.exceeded":
+      return { id, t: e.t, tone: "bad", kind: "limit", title: `Limit reached: ${e.limit}`, detail: e.detail };
+    case "sly.filtered":
+      return e.dropped.length ? { id, t: e.t, tone: "muted", kind: "sly", title: `Private context filtered (${e.direction})`, detail: `kept ${e.kept.join(", ") || "nothing"} · withheld ${e.dropped.join(", ")}` } : null;
+    case "run.completed":
+      return { id, t: e.t, tone: "ok", kind: "run", title: "Run completed", detail: short(e.answer) };
+    case "run.failed":
+      return { id, t: e.t, tone: "bad", kind: "run", title: "Run failed", detail: e.error.message };
+    default:
+      return null;
+  }
 }
