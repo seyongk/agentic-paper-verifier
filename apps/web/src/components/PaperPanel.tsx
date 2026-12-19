@@ -94,7 +94,7 @@ export function PaperPanel({ session, className }: { session: Session; className
       <div ref={body} className="h-full overflow-y-auto">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. A live model is needed to verify a pasted paper; the demo script knows only the sample.</p>
+            <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest.</p>
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
             <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>

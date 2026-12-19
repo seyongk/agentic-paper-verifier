@@ -1,0 +1,288 @@
+import type { TestKind } from "./stats.ts";
+
+/**
+ * Pattern-based extraction of results a paper reports in APA style, for checking without a
+ * model. Test results use a narrower form of statcheck's patterns (Nuijten et al., 2016;
+ * R/regex.R in github.com/MicheleNuijten/statcheck): case-sensitive test letters, a df in
+ * parentheses, "=" and a value followed by a comma, then p with =, < or >. Unlike statcheck,
+ * it skips results with "ns", with an inequality on the statistic, with a thousands separator
+ * in the statistic, and p written as "× 10^k"; it misses some, but reads none of them wrongly.
+ * Percentages and means are matched only where the text ties them to their own total or n.
+ * Every quantifier is bounded, so a long pasted text cannot make a pattern slow.
+ */
+
+export interface ReportedTest {
+  kind: "test";
+  test: TestKind;
+  df1?: number;
+  df2?: number;
+  /** The statistic as printed, with a plain minus sign. */
+  value: string;
+  comparator: "=" | "<" | ">";
+  /** The p value as printed, e.g. ".02". */
+  reportedP: string;
+  /** The matched text, spaces collapsed. */
+  text: string;
+  index: number;
+}
+
+export interface ReportedPercentage {
+  kind: "percentage";
+  count: number;
+  total: number;
+  percent: string;
+  text: string;
+  index: number;
+}
+
+export interface ReportedMean {
+  kind: "mean";
+  mean: string;
+  n: number;
+  text: string;
+  index: number;
+}
+
+export type ReportedNumber = ReportedTest | ReportedPercentage | ReportedMean;
+
+const S = String.raw`\s{0,4}`;
+const NUM = String.raw`\d{0,6}\.?\d{1,6}`;
+const MINUS = "[-−–]";
+const NOT_LETTER = "(?<![A-Za-z])";
+const DF1 = String.raw`\(${S}(${NUM})${S}\)`;
+const DF2 = String.raw`\(${S}(${NUM})${S},${S}(${NUM})${S}\)`;
+const DF_CHI2 = String.raw`\(${S}(${NUM})${S}(?:,${S}[Nn]${S}=${S}[\d,]{1,12}${S})?\)`;
+const VALUE = String.raw`=${S}(${MINUS}?${S}${NUM})${S},`;
+// The p value must end there: not followed by more digits or by "× 10" (a power of ten this does not read).
+const P = String.raw`${S}p${S}([<>=])${S}(\d?\.\d{1,8}(?:[eE]-?\d{1,3})?)(?!\.?\d|\s{0,2}[×x*·]\s{0,2}10)`;
+
+const TEST_PATTERNS: Array<[TestKind, RegExp]> = [
+  ["t", new RegExp(`${NOT_LETTER}t${S}${DF1}${S}${VALUE}${P}`, "g")],
+  ["r", new RegExp(`${NOT_LETTER}r${S}${DF1}${S}${VALUE}${P}`, "g")],
+  ["F", new RegExp(`${NOT_LETTER}F${S}${DF2}${S}${VALUE}${P}`, "g")],
+  ["chi2", new RegExp(`${NOT_LETTER}(?:[χΧX]${S}(?:2|²|\\^2)|chi${S}(?:2|²|\\^2|-?squared?)|Chi${S}(?:2|²|-?squared?))${S}${DF_CHI2}${S}${VALUE}${P}`, "g")],
+  ["z", new RegExp(`${NOT_LETTER}[zZ]${S}${VALUE}${P}`, "g")],
+];
+
+const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
+const plainMinus = (s: string) => s.replace(/\s/g, "").replace(/[−–]/, "-");
+
+/** Test results printed in APA style, such as "t(58) = 2.10, p = .02", in text order. */
+export function findReportedTests(text: string): ReportedTest[] {
+  const out: ReportedTest[] = [];
+  for (const [test, re] of TEST_PATTERNS) {
+    for (const m of text.matchAll(re)) {
+      const g = m.slice(1);
+      // t, r and chi2 carry one df, F two, z none; the value and p follow.
+      const dfs = test === "F" ? 2 : test === "z" ? 0 : 1;
+      const [value, comparator, reportedP] = g.slice(dfs) as [string, "=" | "<" | ">", string];
+      const df1 = dfs >= 1 ? Number(g[0]) : undefined;
+      const df2 = dfs === 2 ? Number(g[1]) : undefined;
+      const v = plainMinus(value);
+      // statcheck drops correlations outside [-1, 1] as likely misreadings, and p above 1.
+      if (test === "r" && Math.abs(Number(v)) > 1) continue;
+      if (Number(reportedP) > 1) continue;
+      out.push({ kind: "test", test, ...(df1 !== undefined ? { df1 } : {}), ...(df2 !== undefined ? { df2 } : {}), value: v, comparator, reportedP, text: collapse(m[0]), index: m.index });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+const PCT = String.raw`\((\d{1,3}(?:\.\d{1,3})?) ?%\)`;
+// A count of 1,000 or more is written with commas (APA); a bare four-digit number may be a year.
+const COUNT = String.raw`(\d{1,3}(?:,\d{3}){1,2}|\d{1,6})(?!\d)`;
+const toNumber = (s: string) => Number(s.replace(/,/g, ""));
+const YEAR = /^(?:1[89]|20)\d\d$/;
+const WORDS = String.raw`(?: [A-Za-z-]{1,30}){0,3}`;
+const PERCENT_PATTERNS: Array<{ re: RegExp; order: "count-total" | "total-count" }> = [
+  // "41 of 60 participants (68.3%)", "41 of the 60 (68.3%)"
+  { re: new RegExp(String.raw`(?<![\d.,])${COUNT} of (?:the |all |these )?${COUNT}${WORDS} ?${PCT}`, "g"), order: "count-total" },
+  // "41/60 (68.3%)"
+  { re: new RegExp(String.raw`(?<![\d.,/])${COUNT} ?/ ?${COUNT} ?${PCT}`, "g"), order: "count-total" },
+  // "Of the 60 participants, 41 (68.3%) were women"
+  { re: new RegExp(String.raw`(?<![A-Za-z])[Oo]f (?:the |all |these )?${COUNT}(?: [A-Za-z-]{1,30}){1,3}, ${COUNT} ${PCT}`, "g"), order: "total-count" },
+];
+
+/** Percentages printed with the count and total they come from. */
+export function findPercentages(text: string): ReportedPercentage[] {
+  const out: ReportedPercentage[] = [];
+  for (const { re, order } of PERCENT_PATTERNS) {
+    for (const m of text.matchAll(re)) {
+      if (YEAR.test(m[1]!) || YEAR.test(m[2]!)) continue;
+      const a = toNumber(m[1]!);
+      const b = toNumber(m[2]!);
+      const [count, total] = order === "count-total" ? [a, b] : [b, a];
+      if (!(total > 0) || count > total) continue;
+      out.push({ kind: "percentage", count, total, percent: m[3]!, text: collapse(m[0]), index: m.index });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+const SD = String.raw`SD${S}=${S}${NUM}`;
+const N = String.raw`[nN]${S}=${S}(\d{1,3}(?:,\d{3}){1,2}|\d{1,6})(?!\d)`;
+const MEAN_PATTERNS = [
+  // "M = 20.45, SD = 1.71, n = 30"
+  new RegExp(String.raw`${NOT_LETTER}M${S}=${S}(\d{1,6}\.\d{1,4})${S},${S}${SD}${S},${S}${N}`, "g"),
+  // "mean age was 20.45 years (SD = 1.71, n = 30)"
+  new RegExp(String.raw`${NOT_LETTER}mean(?: [A-Za-z-]{1,30}){0,3} (?:was|of|=) (\d{1,6}\.\d{1,4})(?: [A-Za-z]{1,20})? ?\(${S}${SD}${S},${S}${N}${S}\)`, "g"),
+];
+
+/**
+ * Means printed with their n, where GRIM can test them: n below 10 to the power of the
+ * mean's decimals (Brown & Heathers, 2017). Whether the data are whole numbers is not known
+ * from the text, so a failed test is a question for the reader, not a finding.
+ */
+export function findMeans(text: string): ReportedMean[] {
+  const out: ReportedMean[] = [];
+  for (const re of MEAN_PATTERNS) {
+    for (const m of text.matchAll(re)) {
+      const mean = m[1]!;
+      const n = toNumber(m[2]!);
+      const decimals = mean.split(".")[1]!.length;
+      if (!(n > 0) || n >= 10 ** decimals) continue;
+      out.push({ kind: "mean", mean, n, text: collapse(m[0]), index: m.index });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
+/** Every pattern above, in text order; an overlapping later match is dropped. */
+export function findReportedNumbers(text: string): ReportedNumber[] {
+  const all = [...findReportedTests(text), ...findPercentages(text), ...findMeans(text)].sort((a, b) => a.index - b.index);
+  const out: ReportedNumber[] = [];
+  for (const x of all) {
+    const prev = out[out.length - 1];
+    if (prev && x.index < prev.index + prev.text.length) continue;
+    out.push(x);
+  }
+  return out;
+}
+
+// Hyphens as PDFs give them (U+2010, U+2011, en dash, soft hyphen), and a line break inside the word.
+const JOIN = String.raw`[\s\-‐‑–­]{0,3}`;
+/** One-tailed and two-tailed test wording ("one-tailed", "one-tail", "1-sided"). "Directional" alone is not taken as one-tailed: it is also ordinary prose. */
+export const ONE_TAILED = new RegExp(String.raw`(?<![\w.])(?:one|1|single)${JOIN}(?:sided|tailed|tail)(?![A-Za-z])`, "i");
+export const TWO_TAILED = new RegExp(String.raw`(?<![\w.])(?:two|2)${JOIN}(?:sided|tailed|tail)(?![A-Za-z])`, "i");
+
+// Hyphens and dashes as PDFs give them.
+const DASH = String.raw`[\s\-‐‑–]{1,3}`;
+// Sphericity and Welch corrections and adjustment for covariates are not corrections for multiple comparisons.
+const NOT_MULTIPLE = String.raw`(?<!(?:greenhouse|geisser|huynh|feldt|welch|gg|hf|sphericity|covariates?|confounders?|age|sex|risk|fully|partially|multivariable|multivariate|model)[\s\-‐‑–]{0,3})`;
+// Names of corrections and post hoc procedures that adjust p values, and the words after a name that make it one.
+const NAME = String.raw`(?:holm|hochberg|hommel|benjamini|tukey|dunnett|scheff[eé]|šid[aá]k|sidak)`;
+const PROC = String.raw`(?:corrections?|corrected|correcting|adjustments?|adjusted|procedures?|methods?|tests?|sequential|step${DASH}?(?:down|up)|hsd|honest|kramer|post${DASH}?hoc|comparisons?|contrasts?)`;
+/**
+ * Words that can describe a correction of p values for multiple comparisons: Bonferroni, false
+ * discovery rate, familywise error, a correction or post hoc procedure named with a word that
+ * makes it one ("Holm's method", "the Benjamini–Hochberg (1995) procedure", "Tukey's HSD",
+ * "Dunnett's test"), corrected or adjusted "for multiple comparisons", "for multiplicity" or "for
+ * the number of tests", "corrected p values", or "p values were (Holm-)adjusted". A match is a
+ * reason to leave a larger p to the reader, quoting the words; it is broad on purpose, since a
+ * match only costs a verdict, never a false sentence. Between a name and its word only years,
+ * other names and "and" may stand, so "Holm and Larsen (2018)" and "Tukey's biweight method" do
+ * not match; nor do Greenhouse–Geisser or covariate adjustment. "No Bonferroni correction" does.
+ */
+export const CORRECTION_EVIDENCE = new RegExp(
+  [
+    String.raw`(?<![A-Za-z])(?:bonferroni|false${DASH}discovery|fdr|family(?:${DASH})?wise|games${DASH}howell|newman${DASH}keuls|honest(?:ly)?${DASH}significant${DASH}difference|benjamini${DASH}(?:(?:and|&)${DASH})?(?:hochberg|yekutieli))(?![A-Za-z])`,
+    String.raw`(?<![A-Za-z])${NAME}(?:['’]s)?(?:${DASH}(?:\(\d{4}[a-z]?\)|${NAME}(?:['’]s)?|and|&)){0,3}?${DASH}${PROC}(?![A-Za-z])`,
+    String.raw`(?<![A-Za-z])(?:correct|adjust|control|account)[a-z]{0,6}\s{1,3}for\s{1,3}(?:the\s{1,3})?(?:multiple|multiplicity|number\s{1,3}of\s{1,3}(?:[a-z]{1,15}\s{1,3})?(?:tests|comparisons|contrasts|outcomes|analyses|endpoints))`,
+    String.raw`(?<![A-Za-z])multiple\s{1,3}(?:comparisons?|testing|tests)\s{1,3}(?:were|was)\s{1,3}(?:corrected|adjusted|controlled|accounted)`,
+    String.raw`${NOT_MULTIPLE}(?<![A-Za-z])(?:corrected|adjusted)\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z])`,
+    String.raw`(?<![A-Za-z])(?:p(?:${DASH})?values?|alpha|α|significance\s{1,3}(?:levels?|thresholds?))\s{1,3}(?:was|were|is|are)\s{1,3}(?:(?!greenhouse|geisser|huynh|feldt|welch|covariate)[a-zšá]{1,20}${DASH}){0,2}?(?:corrected|adjusted)`,
+  ].join("|"),
+  "i",
+);
+
+/**
+ * Wording about a sphericity correction (Greenhouse–Geisser, Huynh–Feldt), which lowers the df
+ * of a repeated-measures F test and so raises its p. Papers often print the uncorrected df with
+ * the corrected p.
+ */
+export const SPHERICITY_EVIDENCE = new RegExp(
+  String.raw`(?<![A-Za-z])(?:greenhouse${DASH}geisser|huynh${DASH}feldt|sphericity${DASH}(?:correct|adjust)|(?:gg|hf)${DASH}(?:correct|adjust))`,
+  "i",
+);
+
+const DOI_RE = /(?<![\w.])10\.\d{4,9}\/[-._;()/:A-Za-z0-9]{1,200}/g;
+
+/** Trailing punctuation, an unbalanced ")" and a word glued on by copy-paste ("…0123Received 3 May") are not part of a DOI. */
+function cleanDoi(raw: string): string {
+  let doi = raw.replace(/(?<=\d)(?:Received|Accepted|Published|Revised|Submitted|Copyright|Available|Keywords|Abstract|Citation|Corresponding|Editor)[\s\S]*$/, "").replace(/[.,;:]+$/, "");
+  while (doi.endsWith(")") && (doi.match(/\(/g)?.length ?? 0) < (doi.match(/\)/g)?.length ?? 0)) doi = doi.slice(0, -1).replace(/[.,;:]+$/, "");
+  return doi;
+}
+
+/** The first DOI in the text, matched as Crossref recommends (10.NNNN/suffix). */
+export function findDoi(text: string): string | null {
+  const m = new RegExp(DOI_RE.source).exec(text);
+  return m ? cleanDoi(m[0]) : null;
+}
+
+// Data and preregistration repositories (OSF, Zenodo, figshare, Dryad, Dataverse), and words that
+// introduce another work's DOI: a header may print those before or beside the paper's own.
+const OTHER_WORK_PREFIX = /^10\.(?:17605|5281|6084|5061|7910)\//;
+const OTHER_WORK_CONTEXT =
+  /pre-?regist|registered\s+(?:at|with|on)|registration\s*(?:number|at|:)|\b(?:data(?:set)?|materials|code)\s*(?:(?:are|is)\s+)?(?:available|at|from|:)|dataset|supplement|see\s+also|target\s+(?:article|paper)|(?:of|in|from)\s+the\s+original\s+(?:article|paper|study)|original\s+(?:article|paper|study)\s*:/i;
+// "Comment on: doi:…", "Erratum to https://doi.org/…": only right before the DOI, so a title such as
+// "Amygdala response to fearful faces https://doi.org/…", "Corrigendum: Title doi:…" or "… error
+// correction https://doi.org/…" is not one.
+const RESPONDS_TO =
+  /(?:(?:comment(?:ary)?\s+on|reply\s+to|response\s+to)\s*:?|(?:erratum|corrigendum|correction|retraction)(?:\s+(?:to|of|for|on)\s*:?|\s*:))\s*(?:https?:\/\/(?:dx\.)?doi\.org\/|doi:\s*)?$/i;
+// A line that makes the next lines another work's citation: "Commentary on:", "Comment on “Title”", then its
+// authors, title and journal, then its DOI. At the start of a line, so a title such as "Amygdala response to
+// fearful faces" is not one; "Response to", "Replication of" and the like only before ":" or a quote.
+const COMMENTED_WORK =
+  /^\s*(?:comment(?:ary)?\s+on|reply\s+to|erratum|corrigendum)\b|^\s*(?:response\s+to|in\s+response\s+to|replication\s+of|re-?analysis\s+of|retraction\s+of)\s*(?:[:“"‘']|(?:the\s+)?(?:article|paper|study|comment|commentary)\b)/im;
+
+/**
+ * The paper's own DOI among those in its header: the first that is not a data, preregistration
+ * or commented work's. The words before a DOI on its line are checked, and the lines above it
+ * for a commented work, back to the previous DOI or a blank line (a wrapped citation runs over
+ * several lines). The first line is the paper's title, so "Reply to Smith et al.: …" there
+ * makes no DOI another work's. A wrong pick is caught later: a record is applied only when
+ * its title matches the paper's.
+ */
+export function findPaperDoi(header: string): string | null {
+  let previousEnd = 0;
+  for (const m of header.matchAll(DOI_RE)) {
+    const doi = cleanDoi(m[0]);
+    const lineStart = header.lastIndexOf("\n", m.index) + 1;
+    const before = header.slice(Math.max(lineStart, m.index - 80), m.index);
+    let above = Math.max(previousEnd, lineStart);
+    for (let k = 0; k < 8 && above > previousEnd; k++) {
+      const prev = header.lastIndexOf("\n", above - 2) + 1;
+      if (!header.slice(prev, above).trim()) break;
+      above = Math.max(prev, previousEnd);
+    }
+    previousEnd = m.index + m[0].length;
+    const firstLineEnd = header.indexOf("\n") < 0 ? header.length : header.indexOf("\n") + 1;
+    const lines = header.slice(Math.max(above, firstLineEnd), lineStart);
+    if (!OTHER_WORK_PREFIX.test(doi) && !OTHER_WORK_CONTEXT.test(before) && !RESPONDS_TO.test(before) && !COMMENTED_WORK.test(lines)) return doi;
+  }
+  return null;
+}
+
+// A sentence ends at . ! or ? before a capital letter or a quote, and at a blank line; not before "(", so "et al. (2016)" stays whole.
+const BOUNDARY = /[.!?]["”’)]?\s+(?=[A-Z“"])|\n[ \t]*\n/g;
+
+/** The sentence holding text[index, index + length), spaces collapsed, at most `max` characters. */
+export function sentenceAround(text: string, index: number, length: number, max = 320): string {
+  let start = 0;
+  let end = text.length;
+  for (const b of text.matchAll(BOUNDARY)) {
+    const stop = b.index + b[0].trimEnd().length;
+    if (stop <= index) start = b.index + b[0].length;
+    else if (b.index >= index + length) {
+      end = stop;
+      break;
+    }
+  }
+  const sentence = collapse(text.slice(start, end));
+  if (sentence.length <= max) return sentence;
+  const match = collapse(text.slice(index, index + length));
+  const at = Math.max(0, sentence.indexOf(match));
+  const from = Math.max(0, Math.min(at - Math.floor((max - match.length) / 2), sentence.length - max));
+  return `${from > 0 ? "…" : ""}${sentence.slice(from, from + max).trim()}${from + max < sentence.length ? "…" : ""}`;
+}

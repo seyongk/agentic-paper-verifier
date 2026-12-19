@@ -1,0 +1,544 @@
+import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
+import { CORRECTION_EVIDENCE, decimalsOf, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { field, id, lastToolText, result, stepOf, turnMessages } from "./turns.ts";
+
+/**
+ * The no-key check of a pasted paper. It drives the same four agents and tools as a live
+ * model, but each decision is a fixed rule: the extractor reads every section through the
+ * site actions and finds reported numbers by pattern (`@apv/core/verifier` extract.ts), the
+ * verifier recomputes each with the coded statistics tools and looks up the paper's DOI on
+ * OpenAlex, and the synthesis publishes what the tools returned. It judges nothing that needs
+ * reading, such as design, causal or code claims, and its summary claims only what ran.
+ *
+ * A rule says contradicted or supported only when the numbers and the text leave no other
+ * reading; otherwise the item is left to the reader with a rationale that states only facts.
+ * So prose about test direction or corrections never decides a verdict: whether a paper's
+ * statement covers a given test needs reading. Only a label printed right after a result,
+ * "p = .018 (one-tailed)", is taken as that result's.
+ */
+
+/** Numbers checked in one run; a paper with more gets the first ones in reading order and says which were left. */
+const MAX_NUMBERS = 40;
+
+const SKIP_SECTION = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:references|bibliography)$/i;
+
+interface Claim {
+  id: string;
+  text: string;
+  kind: "quantitative" | "methodological";
+  location: string;
+  /** The section heading, so evidence can cite it as "Heading: quote". */
+  section: string;
+  numbers: string;
+}
+
+interface Finding {
+  claim_id: string;
+  status: "supported" | "contradicted" | "inconclusive" | "unverifiable";
+  rationale: string;
+  evidence: string[];
+}
+
+const RECORD_ID = "R1";
+
+const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten|report/i;
+
+const CRITIC_NEEDS_MODEL =
+  "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
+
+const CODE_NEEDS_MODEL =
+  "Comparing analysis code with the Methods section needs a live model, and a pasted paper has no code attached. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
+
+const HELP =
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
+
+/** Where the rules look for the paper's DOI, as paperHeader takes it. */
+const doiPlace = (paper: PaperDocument) =>
+  paper.sections.length > 1 || paper.sections[0]?.heading !== "Text" ? "before the first heading" : "in the first 2,000 characters (the paste has no headings)";
+
+function parseArray<T>(text: string): T[] | null {
+  try {
+    const v = JSON.parse(text) as unknown;
+    return Array.isArray(v) ? (v as T[]) : null;
+  } catch {
+    return null;
+  }
+}
+
+const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
+
+/**
+ * How many of the paper's reported numbers the claims cover, and the sections holding the
+ * rest. The paper is matched against the claims by section and matched text, so numbers left
+ * by the cap and numbers in a part that could not be read both count as not checked.
+ */
+function coverage(paper: PaperDocument, claims: Claim[]): { checked: number; total: number; unchecked: string[] } {
+  const left = new Map<string, number>();
+  for (const c of claims) if (c.kind === "quantitative") left.set(`${c.location}\u0000${c.numbers}`, (left.get(`${c.location}\u0000${c.numbers}`) ?? 0) + 1);
+  let total = 0;
+  const unchecked: string[] = [];
+  for (const s of paper.sections) {
+    if (SKIP_SECTION.test(s.heading.trim())) continue;
+    for (const x of findReportedNumbers(s.text)) {
+      total++;
+      const key = `${s.id}\u0000${x.text}`;
+      const n = left.get(key) ?? 0;
+      if (n > 0) left.set(key, n - 1);
+      else if (!unchecked.includes(s.heading)) unchecked.push(s.heading);
+    }
+  }
+  const checked = claims.filter((c) => c.kind === "quantitative").length;
+  return { checked, total: Math.max(total, checked), unchecked };
+}
+
+/** "It checked 40 of the 57 numbers it found; the other 17, in “Results” and “Discussion”, were not checked." or "". */
+function coverageSentence(cov: ReturnType<typeof coverage>, subject: "I" | "It"): string {
+  if (cov.total <= cov.checked) return "";
+  const rest = cov.total - cov.checked;
+  const where = cov.unchecked.length ? `, in ${cov.unchecked.map((h) => `“${h}”`).join(" and ")},` : "";
+  return `${subject} checked ${cov.checked} of the ${cov.total} numbers ${subject === "I" ? "I" : "it"} found; the other ${rest}${where} ${rest === 1 ? "was" : "were"} not checked.`;
+}
+
+export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  const step = stepOf(after);
+  if (step === 0) {
+    if (/critic/i.test(input)) return { text: CRITIC_NEEDS_MODEL };
+    if (!VERIFY_INTENT.test(input)) {
+      if (/design|causal|confound|control group/i.test(input)) return { text: CRITIC_NEEDS_MODEL };
+      if (/\bcode\b|script|repositor/i.test(input)) return { text: CODE_NEEDS_MODEL };
+      return { text: HELP };
+    }
+    return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "every reported test result, percentage with its count and total, and mean with its n" } }] };
+  }
+  const claimsText = lastToolText(after, "extract");
+  const claims = parseArray<Claim>(claimsText);
+  if (step === 1) {
+    if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
+    if (claims.every((c) => c.kind !== "quantitative") && !paper.doi) {
+      return {
+        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key in the model bar to have a live model read the paper.`,
+      };
+    }
+    return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: claimsText } }] };
+  }
+  const findingsText = lastToolText(after, "verify");
+  if (step === 2) {
+    if (!parseArray<Finding>(findingsText)) return { text: `Verification failed: ${findingsText}` };
+    return { toolCalls: [{ id: id("synth"), name: "synthesis_agent", arguments: { claims: claimsText, findings: findingsText } }] };
+  }
+  const published = lastToolText(after, "synth");
+  const findings = parseArray<Finding>(findingsText) ?? [];
+  const by = (s: Finding["status"]) => findings.filter((f) => f.status === s).map((f) => f.claim_id);
+  const contradicted = by("contradicted");
+  const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${ids.join(", ")}).` : "");
+  const parts = [
+    `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length, "item")}.`,
+    coverageSentence(coverage(paper, claims ?? []), "I"),
+    contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : "None is contradicted.",
+    count(by("supported"), "is consistent", "are consistent"),
+    count(by("inconclusive"), "needs a reader's judgement", "need a reader's judgement"),
+    count(by("unverifiable"), "could not be checked", "could not be checked"),
+    published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
+    "Design, causal and code claims need a live model: add an API key in the model bar.",
+  ];
+  return { text: parts.filter(Boolean).join(" ") };
+}
+
+interface Part {
+  heading: string;
+  text: string;
+  offset: number;
+  /** Set only on a part of a section too long to come whole. */
+  total: number | null;
+}
+
+/** Successful section reads of this invocation, by section id, in offset order. */
+function readParts(after: ChatMessage[]): Map<string, Part[]> {
+  const parts = new Map<string, Part[]>();
+  for (const m of after) {
+    if (m.role !== "tool" || !m.tool_call_id.startsWith("call_read_")) continue;
+    let d: JsonValue = null;
+    try {
+      const parsed = JSON.parse(m.content) as { outcome?: string; data?: JsonValue };
+      if (parsed.outcome === "succeeded") d = parsed.data ?? null;
+    } catch {
+      continue;
+    }
+    const sectionId = field(d, "section_id");
+    const text = field(d, "text");
+    if (typeof sectionId !== "string" || typeof text !== "string") continue;
+    const offset = field(d, "offset");
+    const total = field(d, "total_chars");
+    const list = parts.get(sectionId) ?? [];
+    list.push({ heading: String(field(d, "heading") ?? sectionId), text, offset: typeof offset === "number" ? offset : 0, total: typeof total === "number" ? total : null });
+    parts.set(sectionId, list.sort((a, b) => a.offset - b.offset));
+  }
+  return parts;
+}
+
+/** The section's text from its start, joined only while the parts meet; a part after a gap is left out. */
+function joined(list: Part[]): string {
+  let text = "";
+  for (const p of list) {
+    if (p.offset !== text.length) break;
+    text += p.text;
+  }
+  return text;
+}
+
+export function ruleExtractor(req: ModelRequest): ScriptedTurn {
+  const { after } = turnMessages(req);
+  const step = stepOf(after);
+  if (step === 0) return { toolCalls: [{ id: id("outline"), name: "website_get_paper_outline", arguments: {} }] };
+  const outline = result(after, "outline");
+  if (!outline?.ok) return { text: `I could not read the paper's outline: ${outline?.raw ?? "no result"}` };
+  const listed = field(outline.data, "sections");
+  const sections = (Array.isArray(listed) ? listed : [])
+    .map((s) => ({ id: field(s, "id"), heading: field(s, "heading") }))
+    .filter((s): s is { id: string; heading: string } => typeof s.id === "string" && typeof s.heading === "string" && !SKIP_SECTION.test(s.heading.trim()));
+  if (step === 1) return { toolCalls: sections.map((s) => ({ id: id("read"), name: "website_read_paper_section", arguments: { section_id: s.id } })) };
+
+  const parts = readParts(after);
+  if (step === 2) {
+    // Parts are cut at fixed offsets, so every other part of a long section can be asked for at once.
+    const rest = sections.flatMap((s) => {
+      const first = parts.get(s.id)?.[0];
+      if (!first || first.total === null || first.text.length === 0) return [];
+      const offsets: number[] = [];
+      for (let o = first.offset + first.text.length; o < first.total; o += first.text.length) offsets.push(o);
+      return offsets.map((offset) => ({ section_id: s.id, offset }));
+    });
+    if (rest.length) return { toolCalls: rest.map((args) => ({ id: id("read"), name: "website_read_paper_section", arguments: args })) };
+  }
+
+  const found: Claim[] = [];
+  for (const s of sections) {
+    const list = parts.get(s.id);
+    if (!list?.length) continue;
+    const text = joined(list);
+    for (const x of findReportedNumbers(text)) {
+      if (found.length >= MAX_NUMBERS) break;
+      found.push({ id: `C${found.length + 1}`, text: sentenceAround(text, x.index, x.text.length), kind: "quantitative", location: s.id, section: list[0]!.heading, numbers: x.text });
+    }
+  }
+  return { text: JSON.stringify(found, null, 2) };
+}
+
+function toolArguments(x: ReportedNumber): { name: string; arguments: Record<string, JsonValue> } {
+  switch (x.kind) {
+    case "test":
+      return {
+        name: "check_p_value",
+        arguments: { test: x.test, value: x.value, ...(x.df1 !== undefined ? { df1: x.df1 } : {}), ...(x.df2 !== undefined ? { df2: x.df2 } : {}), reported_p: x.reportedP, comparator: x.comparator },
+      };
+    case "percentage":
+      return { name: "check_percentage", arguments: { count: x.count, total: x.total, reported_percent: x.percent } };
+    case "mean":
+      return { name: "grim_check", arguments: { mean: x.mean, n: x.n } };
+  }
+}
+
+const CHECK_FAILED = "The check could not run:";
+/** Marks a result whose reported p fits only the one-tailed p; the synthesis groups them by it. */
+const ONE_TAILED_FIT = "fits the one-tailed p";
+const num = (v: JsonValue | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
+const fmtP = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
+/** The runtime's message without its "Error from <target>: " prefix; a target may hold "https:" but not ": ". */
+const reason = (raw: string) => raw.replace(/^Error from .*?: /, "");
+
+/** Does the reported p fit the one-tailed p (half the two-tailed range), by the rule check_p_value applies? */
+function fitsOneTailed(x: Extract<ReportedNumber, { kind: "test" }>, range: [number, number]): boolean {
+  if (x.test !== "t" && x.test !== "z" && x.test !== "r") return false;
+  const [lo, hi] = [range[0] / 2, range[1] / 2];
+  const reported = Number(x.reportedP);
+  const tol = 0.5 * 10 ** -decimalsOf(x.reportedP);
+  return x.comparator === "=" ? reported >= lo - tol && reported <= hi + tol : x.comparator === "<" ? lo < reported : hi > reported;
+}
+
+/**
+ * A direction label printed right after this result and nothing else: "p = .018 (one-tailed)"
+ * or "p = .018, one-tailed." A number after the label ("(two-tailed .036)") makes it another
+ * p's label. Any other wording ("one-tailed tests showed …", "(both
+ * one-tailed)", "Smith reported a one-tailed effect") needs reading, so it gives null.
+ */
+function adjacentLabel(sentence: string, numbers: string, occurrence: number): "one" | "two" | null {
+  const r = findReportedTests(sentence).filter((t) => t.text === numbers)[occurrence];
+  if (!r) return null;
+  const after = sentence.slice(r.index + r.text.length, r.index + r.text.length + 40);
+  const m = /^\s{0,2}[,(\[]\s{0,2}([^\s,;.()\[\]]{1,20})\s{0,2}(?:[)\],;]|\.(?!\d)|$)(?!\s{0,3}\.?\d)/.exec(after);
+  if (!m) return null;
+  const label = m[1]!;
+  const exact = (re: RegExp) => new RegExp(`^(?:${re.source})$`, "i").test(label);
+  return exact(ONE_TAILED) ? "one" : exact(TWO_TAILED) ? "two" : null;
+}
+
+/** The paper's first words (references aside) that `re` matches, with their sentence cited as "Heading: “sentence”". */
+function mention(paper: PaperDocument, re: RegExp): { words: string; cite: string } | null {
+  for (const s of paper.sections) {
+    if (SKIP_SECTION.test(s.heading.trim())) continue;
+    const m = re.exec(s.text);
+    if (m) return { words: m[0], cite: `${s.heading}: “${sentenceAround(s.text, m.index, m[0].length, 200)}”` };
+  }
+  return null;
+}
+
+const TOKEN = /[\p{L}\p{N}]+/gu;
+/** The words in order, case, punctuation, ligatures and OpenAlex's inline tags (<i>, <sub>) aside. */
+const words = (t: string) => t.normalize("NFKC").replace(/<\/?[a-z]{1,10}>/gi, " ").replace(/&/g, " and ").toLowerCase().match(TOKEN) ?? [];
+/** A header line's words without the DOI or link printed on it. */
+const lineWords = (t: string) => words(t.replace(/https?:\/\/\S+|\bdoi:?\s*10\.\S+|(?<![\w.])10\.\d{4,9}\/\S+/gi, " "));
+
+/**
+ * Which of the paper's header lines the record's title is, word for word: its first line, or its
+ * first two lines together (a title broken over two lines); null for neither. A title that only
+ * begins with the first line ("X: A meta-analysis" for a paper titled "X") is another work's.
+ */
+function titleLines(paper: PaperDocument, recordTitle: string): "first line" | "first two lines" | null {
+  const lines = paperHeader(paper.sections)
+    .split("\n")
+    .map((l) => l.trim())
+    .filter(Boolean);
+  const first = lines[0] ?? paper.title;
+  const title = words(recordTitle).join(" ");
+  if (!title) return null;
+  if (lineWords(first).join(" ") === title) return "first line";
+  if (lines[1] !== undefined && [...lineWords(first), ...lineWords(lines[1])].join(" ") === title) return "first two lines";
+  return null;
+}
+
+export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  const step = stepOf(after);
+  const claims = parseArray<Claim>(input) ?? [];
+  const parsed = new Map(claims.flatMap((c) => (c.kind === "quantitative" ? findReportedNumbers(c.numbers).slice(0, 1).map((x) => [c.id, x] as const) : [])));
+  if (step === 0) {
+    const calls = [...parsed].map(([claimId, x]) => ({ id: id(`v${claimId}`), ...toolArguments(x) }));
+    if (paper.doi) calls.push({ id: id("vrecord"), name: "website_lookup_scholarly_record", arguments: { doi: paper.doi } });
+    if (calls.length) return { toolCalls: calls };
+  }
+
+  const cite = (c: Claim) => `${c.section}: “${c.numbers}”`;
+  const findings: Finding[] = [];
+  const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
+  const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
+  // A sentence can print the same result twice; claims come in text order, so the n-th claim of a sentence and result is its n-th occurrence.
+  const seenIn = new Map<string, number>();
+  for (const c of claims) {
+    const x = parsed.get(c.id);
+    if (!x) continue;
+    const key = `${c.text}\u0000${c.numbers}`;
+    const occurrence = seenIn.get(key) ?? 0;
+    seenIn.set(key, occurrence + 1);
+    const r = result(after, `v${c.id}`);
+    if (!r?.ok) {
+      findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${CHECK_FAILED} ${reason(r?.raw ?? "no result")}`, evidence: [cite(c)] });
+      continue;
+    }
+    const explanation = String(field(r.data, "explanation") ?? "");
+    if (x.kind === "test") {
+      const tool = `check_p_value: ${explanation}`;
+      const p = num(field(r.data, "recomputedP"));
+      if (x.comparator === "=" && Number(x.reportedP) === 0) {
+        // statcheck's default (pZeroError): a p value is never exactly 0.
+        findings.push({
+          claim_id: c.id,
+          status: "contradicted",
+          rationale: `A p value cannot be exactly 0, so p = ${x.reportedP} is a reporting error; APA style writes p < .001. ${field(r.data, "consistent") === true ? `The recomputed p${p !== null ? `, ${fmtP(p)},` : ""} does round to ${x.reportedP}.` : explanation}`,
+          evidence: [cite(c), tool],
+        });
+        continue;
+      }
+      if (field(r.data, "consistent") === true) {
+        findings.push({ claim_id: c.id, status: "supported", rationale: `${explanation} This checks the reported numbers, not the conclusion drawn from them.`, evidence: [cite(c), tool] });
+        continue;
+      }
+      const range = field(r.data, "pRange");
+      const lo = Array.isArray(range) ? num(range[0]) : null;
+      const hi = Array.isArray(range) ? num(range[1]) : null;
+      if (p !== null && lo !== null && hi !== null && fitsOneTailed(x, [lo, hi])) {
+        const flips = field(r.data, "decisionError") === true ? " Two-tailed, this changes significance at α = .05." : "";
+        const base = `The reported p ${x.comparator} ${x.reportedP} ${ONE_TAILED_FIT} (${fmtP(p / 2)}), not the two-tailed p (${fmtP(p)}).${flips}`;
+        const label = adjacentLabel(c.text, c.numbers, occurrence);
+        findings.push(
+          label === "one"
+            ? { claim_id: c.id, status: "supported", rationale: `${base} The paper labels this result one-tailed, so it is consistent.`, evidence: [cite(c), tool] }
+            : label === "two"
+              ? { claim_id: c.id, status: "contradicted", rationale: `${base} The paper labels this result two-tailed.`, evidence: [cite(c), tool] }
+              : { claim_id: c.id, status: "inconclusive", rationale: `${base} It is consistent only if this test was planned one-tailed; check what the paper says about it.`, evidence: [cite(c), tool] },
+        );
+        continue;
+      }
+      // A corrected p is larger than the uncorrected one recomputed here. Where the paper talks about corrections, whether this
+      // p is one needs reading, so the result is left to the reader with the wording quoted.
+      const own = CORRECTION_EVIDENCE.exec(c.text);
+      if (hi !== null && x.comparator !== "<" && Number(x.reportedP) > hi && (own || paperCorrection)) {
+        const wording = own ? `its sentence has the words “${own[0]}”` : `the paper has the words “${paperCorrection!.words}” (${paperCorrection!.cite})`;
+        findings.push({
+          claim_id: c.id,
+          status: "inconclusive",
+          rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here, and ${wording}, which can describe such a correction, so check whether this p was corrected.`,
+          evidence: [cite(c), tool, ...(!own && paperCorrection ? [paperCorrection.cite] : [])],
+        });
+        continue;
+      }
+      const ownSphericity = x.test === "F" ? SPHERICITY_EVIDENCE.exec(c.text) : null;
+      if (hi !== null && x.comparator !== "<" && Number(x.reportedP) > hi && (ownSphericity || (x.test === "F" && paperSphericity))) {
+        const wording = ownSphericity ? `its sentence has the words “${ownSphericity[0]}”` : `the paper has the words “${paperSphericity!.words}” (${paperSphericity!.cite})`;
+        findings.push({
+          claim_id: c.id,
+          status: "inconclusive",
+          rationale: `${explanation} A sphericity correction (Greenhouse–Geisser or Huynh–Feldt) lowers the df and so gives a larger p than the one recomputed from the printed df, and ${wording}, which can describe one, so check whether this p was corrected.`,
+          evidence: [cite(c), tool, ...(!ownSphericity && paperSphericity ? [paperSphericity.cite] : [])],
+        });
+        continue;
+      }
+      const same = field(r.data, "decisionError") === true ? "" : " Whether it is significant at α = .05 does not change.";
+      findings.push({ claim_id: c.id, status: "contradicted", rationale: `${explanation}${same}`, evidence: [cite(c), tool] });
+    } else if (x.kind === "percentage") {
+      const ok = field(r.data, "consistent") === true;
+      findings.push({ claim_id: c.id, status: ok ? "supported" : "contradicted", rationale: explanation, evidence: [cite(c), `check_percentage: ${explanation}`] });
+    } else {
+      const ok = field(r.data, "consistent") === true;
+      const nearest = field(r.data, "nearestPossible");
+      const decimals = x.mean.split(".")[1]!.length;
+      const near = Array.isArray(nearest) ? nearest.flatMap((v) => (typeof v === "number" ? [v.toFixed(decimals)] : [])).join(" and ") : "";
+      findings.push(
+        ok
+          ? { claim_id: c.id, status: "supported", rationale: `A mean of ${x.mean} is possible for n = ${x.n}. GRIM can rule a mean out, not confirm it.`, evidence: [cite(c), `grim_check: ${explanation}`] }
+          : {
+              claim_id: c.id,
+              status: "inconclusive",
+              rationale: `If each value is a whole number (such as an age in whole years, one rating item or a count), a mean of ${x.mean} is impossible for n = ${x.n}${near ? `; the nearest possible means are ${near}` : ""}. A mean over several items or finer units can be ${x.mean}, so check how it was measured.`,
+              evidence: [cite(c), `grim_check: ${explanation}`],
+            },
+      );
+    }
+  }
+  if (paper.doi) findings.push(recordFinding(result(after, "vrecord"), paper));
+  return { text: JSON.stringify(findings, null, 2) };
+}
+
+/**
+ * The public record found for the paper's DOI. Its retraction status is applied only when the
+ * record's title is the paper's first line or first two lines (titleLines); otherwise the DOI
+ * may be another work's, such as the work a comment discusses.
+ */
+function recordFinding(r: ReturnType<typeof result>, paper: PaperDocument): Finding {
+  const doi = paper.doi ?? "";
+  if (!r?.ok) return { claim_id: RECORD_ID, status: "unverifiable", rationale: `The public record was not looked up: ${reason(r?.raw ?? "no result")}`, evidence: [`lookup_scholarly_record: ${reason(r?.raw ?? "not run")}`] };
+  const d = r.data;
+  if (field(d, "found") !== true) return { claim_id: RECORD_ID, status: "unverifiable", rationale: `OpenAlex has no record of doi:${doi}.`, evidence: ["lookup_scholarly_record: not found"] };
+  const recordTitle = typeof field(d, "title") === "string" ? String(field(d, "title")) : "";
+  const title = recordTitle ? `“${recordTitle}”` : "a record without a title";
+  const where = [field(d, "venue"), field(d, "year")].filter((v) => typeof v === "number" || (typeof v === "string" && v.trim())).join(", ");
+  const retracted = field(d, "is_retracted");
+  const status = retracted === true ? "retracted" : retracted === false ? "not retracted" : "its retraction status unknown";
+  const listed = `OpenAlex lists doi:${doi} as ${title}${where ? ` (${where})` : ""}, ${status}`;
+  const lines = titleLines(paper, recordTitle);
+  if (!lines) {
+    return {
+      claim_id: RECORD_ID,
+      status: "unverifiable",
+      rationale: `${listed}. That title's words are neither those of this paper's first line, “${paper.title}”, nor those of its first two lines together, so the DOI may be another work's, and the record is not applied to this paper; check the DOI.`,
+      evidence: [`lookup_scholarly_record: ${title}, not this paper's title`],
+    };
+  }
+  const matched = `${listed}; its title is this paper's ${lines}.`;
+  if (retracted === true) return { claim_id: RECORD_ID, status: "contradicted", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, retracted`] };
+  if (retracted === false) return { claim_id: RECORD_ID, status: "supported", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, not retracted`] };
+  return { claim_id: RECORD_ID, status: "inconclusive", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, retraction status unknown`] };
+}
+
+export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  if (stepOf(after) > 0) {
+    const r = lastToolText(after, "publish");
+    return { text: r.startsWith("Error") ? `The report could not be published: ${r}` : `The report is published on the page and covers ${String(field(result(after, "publish")?.data ?? null, "verdicts") ?? "its")} items.` };
+  }
+  let claims: Claim[] = [];
+  let findings: Finding[] = [];
+  try {
+    const args = JSON.parse(input) as { claims?: string; findings?: string };
+    claims = parseArray<Claim>(args.claims ?? "") ?? [];
+    findings = parseArray<Finding>(args.findings ?? "") ?? [];
+  } catch {
+    /* no arguments: publish what there is */
+  }
+  const claimText = new Map(claims.map((c) => [c.id, c.text]));
+  const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
+  // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
+  const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
+  const kinds = { test: 0, percentage: 0, mean: 0 };
+  for (const c of claims) {
+    const x = c.kind === "quantitative" && !failed.has(c.id) ? findReportedNumbers(c.numbers)[0] : undefined;
+    if (x) kinds[x.kind]++;
+  }
+  const ids = (pred: (f: Finding) => boolean) => findings.filter(pred).map((f) => f.claim_id);
+  const contradicted = findings.filter((f) => f.status === "contradicted");
+  const record = findings.find((f) => f.claim_id === RECORD_ID);
+  const decision = contradicted.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
+  const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !decision.includes(f.claim_id)).map((f) => f.claim_id);
+  const oneTailed = findings.filter((f) => f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT));
+  const oneTailedFlips = oneTailed.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
+  const numberFindings = findings.filter((f) => isNumber.has(f.claim_id));
+  const open = ids((f) => isNumber.has(f.claim_id) && (f.status === "inconclusive" || f.status === "unverifiable") && !(f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT)));
+  const list = (xs: string[]) => xs.join(", ");
+  const lead = [
+    record?.status === "contradicted" ? "OpenAlex marks this paper's DOI as retracted." : "",
+    decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
+    other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item contradicts" : "items contradict"} the paper's own numbers (${list(other)}).` : "",
+    oneTailed.length
+      ? `${plural(oneTailed.length, "reported p value")} ${oneTailed.length === 1 ? "fits" : "fit"} only a one-tailed test (${list(oneTailed.map((f) => f.claim_id))})${oneTailedFlips.length ? `; two-tailed, significance changes for ${list(oneTailedFlips)}` : ""}. Check whether ${oneTailed.length === 1 ? "it was" : "they were"} planned one-tailed.`
+      : "",
+  ].filter(Boolean);
+  const numbersLine = !numberFindings.length
+    ? ""
+    : numberFindings.every((f) => f.status === "supported")
+      ? "Every recomputed number matches what the paper reports."
+      : contradicted.some((f) => isNumber.has(f.claim_id))
+        ? ""
+        : "No recomputed number contradicts what the paper reports.";
+  const openLine = open.length ? `${plural(open.length, lead.length ? "other number" : "number")} could not be settled by the rules and ${open.length === 1 ? "is" : "are"} left to the reader (${list(open)}).` : "";
+  const found = numberFindings.length
+    ? `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")} and ${plural(kinds.mean, "mean")} found by pattern with this site's statistics tools${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
+    : "it found no reported number by pattern";
+  const printed = paper.doi ? null : findDoi(paperHeader(paper.sections));
+  const recordLine = !paper.doi
+    ? printed
+      ? `The DOI ${doiPlace(paper)} (doi:${printed}) looks like another work's, such as a data repository or a commented paper, so no public record was looked up.`
+      : `No DOI was printed ${doiPlace(paper)}, so no public record was looked up.`
+    : record?.status === "unverifiable" && /not looked up/.test(record.rationale)
+      ? "The DOI lookup on OpenAlex did not complete."
+      : record?.status === "unverifiable" && /nor those of its first two lines/.test(record.rationale)
+        ? "The DOI's record on OpenAlex has a title that is neither this paper's first line nor its first two lines, so it was not applied to this paper."
+        : "";
+  const summary = [
+    ...lead,
+    numbersLine,
+    openLine,
+    `This check ran without a model: ${found}${paper.doi && !/not looked up/.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
+    coverageSentence(coverage(paper, claims), "It"),
+    recordLine,
+    "Claims that need reading, such as design, causal or code claims and what the paper says about test direction or corrections, were not judged; a live model can check them.",
+  ].filter(Boolean);
+  return {
+    toolCalls: [
+      {
+        id: id("publish"),
+        name: "website_publish_report",
+        arguments: {
+          title: `Rule-based check: ${paper.title}`,
+          summary: summary.join(" "),
+          verdicts: findings.map((f) => ({
+            claim_id: f.claim_id,
+            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"})` : (claimText.get(f.claim_id) ?? f.claim_id),
+            status: f.status,
+            rationale: f.rationale,
+            evidence: f.evidence.length ? f.evidence : [f.rationale],
+          })),
+        },
+      },
+    ],
+  };
+}

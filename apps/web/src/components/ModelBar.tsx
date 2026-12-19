@@ -110,6 +110,10 @@ export function ModelBar({ session }: { session: Session }) {
           <span>
             Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. Your key stays in this browser and goes only to the provider.
           </span>
+        ) : mode === "rules" ? (
+          <span>
+            Rule-based check: with no key, the agents follow fixed rules on a pasted paper. They recompute APA-style test results, percentages and means and look up a DOI printed at the top. Save a key to have a live model read it.
+          </span>
         ) : (
           <span>
             Zero-Key Demo: a scripted replay of the model's choices on the demo paper. The tools, consent prompts, limits and the partner site run for real. Save a key to use a live model on any paper.

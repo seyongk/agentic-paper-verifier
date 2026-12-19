@@ -1,4 +1,5 @@
 import { SITE_ACTION_PREFIX, type InvocationRef, type JsonValue, type LoadedNetwork, type RuntimeEvent } from "@apv/core";
+import { RULE_MODEL } from "./providers.ts";
 
 // Turns the runtime's event stream into what the UI shows: graph node and edge states, log
 // rows, and the front agent's live text. Pure functions of the events, so every view stays
@@ -288,11 +289,13 @@ function readData(d: JsonValue, tool: string | null): string {
       }
       break;
     case "read_paper_section":
-      // The text is cut at 12000 characters, maybe inside a word.
+      // A long section comes in parts cut at fixed offsets; a part carries its offset and the section's length.
       if (isObject(d) && typeof d["heading"] === "string" && typeof d["text"] === "string") {
-        const cut = d["text"].length >= 12000;
-        const words = d["text"].split(/\s+/).filter(Boolean).length - (cut && !/\s$/.test(d["text"]) ? 1 : 0);
-        return `Section “${d["heading"]}”, ${cut ? "first " : ""}${plural(words, "word")}`;
+        const words = plural(d["text"].split(/\s+/).filter(Boolean).length, "word");
+        if (typeof d["offset"] !== "number" || typeof d["total_chars"] !== "number") return `Section “${d["heading"]}”, ${words}`;
+        const from = d["offset"] + 1;
+        const to = d["offset"] + d["text"].length;
+        return `Section “${d["heading"]}”, characters ${from.toLocaleString("en-US")}–${to.toLocaleString("en-US")} of ${d["total_chars"].toLocaleString("en-US")} (${words})`;
       }
       break;
     case "get_paper_outline":
@@ -372,7 +375,7 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
 function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow | null {
   switch (e.type) {
     case "run.started":
-      return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? "the scripted demo model" : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
+      return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? (e.router.model === RULE_MODEL ? "the rule-based check (no model)" : "the scripted demo model") : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
     case "network.loaded":
       return { id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin };
     case "network.invalid":
