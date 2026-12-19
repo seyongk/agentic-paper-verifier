@@ -65,7 +65,8 @@ export function classifyToolRef(
   if (isExternalRef(ref)) return { kind: "peer", ref };
   const spec = agents.get(ref);
   if (spec) {
-    if (isToolboxAgent(spec) && spec.toolbox.startsWith(SITE_ACTION_PREFIX)) {
+    // A published network can hold a toolbox value that is not a string; it names no site action.
+    if (isToolboxAgent(spec) && typeof spec.toolbox === "string" && spec.toolbox.startsWith(SITE_ACTION_PREFIX)) {
       return { kind: "site_action", action: spec.toolbox.slice(SITE_ACTION_PREFIX.length) };
     }
     if (isCodedTool(spec)) return { kind: "coded", name: ref };

@@ -9,7 +9,7 @@ import type {
   ValidationResult,
 } from "../types.ts";
 import { isLoopback, isPlainObject } from "../util.ts";
-import { classifyToolRef, isCodedTool, isLlmAgent, isToolboxAgent } from "./classify.ts";
+import { classifyToolRef, isCodedTool, isLlmAgent, isToolboxAgent, SITE_ACTION_PREFIX } from "./classify.ts";
 import { expandNetworkConfig, PLACEHOLDER_RE } from "./config.ts";
 
 /** Neuro SAN agent names: alphanumerics with `-` or `_` as word separators. */
@@ -33,9 +33,10 @@ export interface NetworkValidationOptions {
   frontMan?: string;
   /**
    * The page's registered site actions (bare names), when this is the page's own network: a
-   * bare `website_<name>` must then name one of them. Omit it for another site's network, whose
-   * actions this page cannot know; any `website_<name>` is then accepted, and the engine offers
-   * a site action only to a network from the action's own origin.
+   * bare `website_<name>`, and a toolbox entry's `website_<name>` value, must then name one of
+   * them. Omit it for another site's network, whose actions this page cannot know; any
+   * `website_<name>` is then accepted, and the engine offers a site action only to a network
+   * from the action's own origin.
    */
   siteActions?: ReadonlySet<string>;
   /** Symbolic peer links available to this network. */
@@ -142,6 +143,10 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
     }
     if (isToolboxAgent(spec)) {
       if ("tools" in spec) issues.error("toolbox_with_tools", path, `Toolbox agent "${spec.name}" cannot list tools.`);
+      const action = typeof spec.toolbox === "string" && spec.toolbox.startsWith(SITE_ACTION_PREFIX) ? spec.toolbox.slice(SITE_ACTION_PREFIX.length) : null;
+      if (action !== null && opts.siteActions && !opts.siteActions.has(action)) {
+        issues.error("missing_reference", `${path}/toolbox`, `Toolbox entry "${spec.name}" names "${spec.toolbox}", but this page registers no site action "${action}".`);
+      }
       continue;
     }
     if (!isLlmAgent(spec) || typeof spec.instructions !== "string" || spec.instructions.trim() === "") {
