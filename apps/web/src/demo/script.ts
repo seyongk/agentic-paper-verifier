@@ -214,42 +214,36 @@ function verifier(req: ModelRequest): ScriptedTurn {
     {
       claim_id: "C1",
       status: c1?.ok && field(c1.data, "consistent") === false ? "contradicted" : "inconclusive",
-      confidence: 0.92,
       rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
       evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`],
     },
     {
       claim_id: "C2",
       status: c2?.ok && field(c2.data, "decisionError") === true ? "contradicted" : "inconclusive",
-      confidence: 0.94,
       rationale: `Recomputed p = ${p3(field(c2?.data ?? null, "recomputedP"))} for F(2, 116) = 2.91: not significant at α = .05, although reported as p < .05.`,
       evidence: [`check_p_value: p = ${p3(field(c2?.data ?? null, "recomputedP"))}, decision error`],
     },
     {
       claim_id: "C3",
       status: c3?.ok && field(c3.data, "consistent") === true ? "supported" : "inconclusive",
-      confidence: 0.8,
       rationale: `Recomputed p = ${p3(field(c3?.data ?? null, "recomputedP"))} for r(58) = −.31 matches the reported p = .016. This checks the arithmetic, not the causal interpretation.`,
       evidence: [`check_p_value: p = ${p3(field(c3?.data ?? null, "recomputedP"))}, consistent`],
     },
     {
       claim_id: "C4",
       status: c4?.ok && field(c4.data, "consistent") === false ? "contradicted" : "inconclusive",
-      confidence: 0.88,
       rationale: String(field(c4?.data ?? null, "explanation") ?? "GRIM check unavailable.") + " Ages in whole years are integer data, so the mean or the n is misreported.",
       evidence: [`grim_check: ${String(field(c4?.data ?? null, "explanation") ?? "unavailable")}`],
     },
     {
       claim_id: "C5",
       status: c5?.ok && field(c5.data, "consistent") === false ? "contradicted" : "inconclusive",
-      confidence: 0.95,
       rationale: `${String(field(c5?.data ?? null, "explanation") ?? "Percentage check unavailable.")} 73.2% equals 41 of 56, which suggests the percentage was computed on a different sample.`,
       evidence: [`check_percentage: ${String(field(c5?.data ?? null, "explanation") ?? "unavailable")}`],
     },
     {
       claim_id: "C6",
       status: code?.ok ? "contradicted" : "unverifiable",
-      confidence: 0.9,
       rationale: code?.ok
         ? `The code excludes responses beyond 2.0 SD (line ${cutoffLine}), not 2.5 SD, and runs a one-tailed test (line ${oneTailedLine}), not the two-tailed test Methods describes.`
         : "The analysis code could not be read.",
@@ -258,14 +252,12 @@ function verifier(req: ModelRequest): ScriptedTurn {
     {
       claim_id: "C7",
       status: "inconclusive",
-      confidence: 0.72,
       rationale: "A waiting-list control with no activity cannot separate the training from expectancy or engagement effects, and the primary tests behind the claim are misreported (C1, C2).",
       evidence: ["Methods: control group received no activity", "C1 and C2 findings"],
     },
     {
       claim_id: "C8",
       status: "unverifiable",
-      confidence: 0.6,
       rationale:
         recordFound === false
           ? "The paper gives no registry or identifier for the preregistration, and OpenAlex has no record of its DOI."
@@ -286,7 +278,7 @@ function synthesis(req: ModelRequest): ScriptedTurn {
     return { text: r.startsWith("Error") ? `The report could not be published: ${r}` : "The report is published on the page and covers 8 claims." };
   }
   let claims: typeof CLAIMS = CLAIMS;
-  let findings: Array<{ claim_id: string; status: string; confidence: number; rationale: string; evidence: string[] }> = [];
+  let findings: Array<{ claim_id: string; status: string; rationale: string; evidence: string[] }> = [];
   try {
     const args = JSON.parse(input) as { claims?: string; findings?: string };
     if (args.claims) claims = JSON.parse(args.claims);
@@ -304,7 +296,7 @@ function synthesis(req: ModelRequest): ScriptedTurn {
           title: `Verification report: ${DEMO_PAPER.title.split(":")[0]}`,
           summary:
             "The headline result does not hold as reported: the primary p value comes from an undisclosed one-tailed test, and the digit-span interaction is not significant when recomputed. Sample descriptions contain arithmetic errors (an impossible mean age and a wrong percentage), and the analysis code contradicts the stated exclusion rule. The causal claim is not supported by a waiting-list design, and the preregistration cannot be verified.",
-          verdicts: findings.map((f) => ({ claim_id: f.claim_id, claim: text.get(f.claim_id) ?? f.claim_id, status: f.status, confidence: f.confidence, rationale: f.rationale, evidence: f.evidence })),
+          verdicts: findings.map((f) => ({ claim_id: f.claim_id, claim: text.get(f.claim_id) ?? f.claim_id, status: f.status, rationale: f.rationale, evidence: f.evidence })),
         },
       },
     ],

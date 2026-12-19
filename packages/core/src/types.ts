@@ -631,8 +631,6 @@ export type ClaimStatus = "supported" | "contradicted" | "inconclusive" | "unver
 export interface ClaimVerdict {
   claimId: string;
   status: ClaimStatus;
-  /** 0–1. */
-  confidence: number;
   rationale: string;
   evidence: EvidenceItem[];
 }
