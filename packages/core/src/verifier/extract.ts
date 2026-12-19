@@ -182,17 +182,19 @@ const FAMILY = String.raw`(?:multiple\s{1,3}(?:comparisons?|testing|tests|hypoth
  * makes it one ("Holm's method", "the Benjamini–Hochberg (1995) procedure", "Tukey's HSD",
  * "Dunnett's test"), "Holm-adjusted", corrected or adjusted "for multiple comparisons", "for
  * multiplicity" or "for the number of tests performed", "corrected p values", or "p values were
- * (Holm-)adjusted". A match is quoted as words that can describe a correction, so it must be
- * complete: it never stops just before words that make it something else ("adjusted for multiple
- * confounders", "BMI-adjusted p values", "Holm (2015) adjusted scores"). A surname alone ("Holm
- * and Larsen (2018)"), Greenhouse–Geisser and covariate adjustment do not match; "no Bonferroni
- * correction" does.
+ * (Holm-)adjusted", and neuroimaging's FWE, cluster-, whole-brain-, small-volume-, permutation-
+ * and TFCE-corrected p values. A match leaves a larger p to the reader, who is shown the words
+ * and their sentence and asked whether they describe a correction applied to that p; the rule
+ * never says they do. So an extra match costs only a verdict. The pattern still skips covariate
+ * wording ("adjusted for multiple confounders", "BMI-adjusted p values", "Holm (2015) adjusted
+ * scores"), so those results keep their strong verdict. A surname alone ("Holm and Larsen
+ * (2018)") and Greenhouse–Geisser do not match; "no Bonferroni correction" does.
  */
 export const CORRECTION_EVIDENCE = new RegExp(
   [
-    String.raw`(?<![A-Za-z])(?:bonferroni|false${DASH}discovery|fdr|family(?:${DASH})?wise|games${DASH}howell|newman${DASH}keuls|honest(?:ly)?${DASH}significant${DASH}difference|benjamini${DASH}(?:(?:and|&)${DASH})?(?:hochberg|yekutieli))(?![A-Za-z])(?![\-‐‑–](?:corrected|adjusted))`,
+    String.raw`(?<![A-Za-z])(?:bonferroni|false${DASH}discovery|fdr|fwer?|p[\s_]?(?:fwe|fdr)|family(?:${DASH})?wise|games${DASH}howell|newman${DASH}keuls|honest(?:ly)?${DASH}significant${DASH}difference|benjamini${DASH}(?:(?:and|&)${DASH})?(?:hochberg|yekutieli))(?![A-Za-z])(?![\-‐‑–](?:corrected|adjusted))`,
     String.raw`(?<![A-Za-z])${NAME}(?:['’]s)?(?:${DASH}(?:\(\d{4}[a-z]?\)|${NAME}(?:['’]s)?|and|&)){0,3}?${DASH}${PROC}(?![A-Za-z])`,
-    String.raw`(?<![A-Za-z])(?:${NAME}|fdr|family(?:${DASH})?wise|multiplicity)[\-‐‑–](?:corrected|adjusted)(?:\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z]))?`,
+    String.raw`(?<![A-Za-z])(?:${NAME}|fdr|fwer?|family(?:${DASH})?wise|multiplicity|cluster(?:${DASH}(?:level|wise))?|whole${DASH}brain|small${DASH}volume|svc|permutation|tfce)${DASH}(?:corrected|adjusted)(?:\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z]))?`,
     String.raw`(?<![A-Za-z])(?:correct|adjust|control|account)[a-z]{0,6}\s{1,3}for\s{1,3}(?:the\s{1,3})?${FAMILY}`,
     String.raw`(?<![A-Za-z])multiple\s{1,3}(?:comparisons?|testing|tests)\s{1,3}(?:were|was)\s{1,3}(?:corrected|adjusted|controlled|accounted)`,
     String.raw`${NOT_MULTIPLE}(?<![A-Za-z])(?:corrected|adjusted)\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z])`,
