@@ -4,13 +4,13 @@ Devpost에서 "Create project"로 제출물을 만드는 사람이 각 칸에 �
 
 ## 붙여 넣기 전에 확인할 것
 
-- 공식 양식 미확인: Devpost 챌린지 페이지와 Rules 페이지는 자동 수집을 막아(HTTP 403) 원문을 읽지 못했다. 이 문서는 Devpost의 표준 프로젝트 양식(프로젝트 이름 60자, 한 줄 소개 200자, About the project, Built with, Try it out 링크, 영상 링크, 이미지)에 맞췄다. 양식의 칸 이름이 다르면 같은 내용을 해당 칸에 옮긴다.
+- 규정: 사용자가 2026-12-19 원문으로 확인했다(`docs/GOAL.md`의 "심사가 실제로 보는 것"). 필수 제출물은 사이트 URL과 심사용 접근, 영어 설명, 데모 영상, 스크린샷 1장 이상이다. 제출 양식의 칸 이름은 확인하지 못했다. 이 문서는 Devpost의 표준 프로젝트 양식(프로젝트 이름 60자, 한 줄 소개 200자, About the project, Built with, Try it out 링크, 영상 링크, 이미지)에 맞췄으므로, 칸 이름이 다르면 같은 내용을 해당 칸에 옮긴다.
 - 사이트 URL: 심사 일괄 검사는 제출물에서 코드·영상·호스팅 플랫폼 주소가 아닌 첫 URL만 검사한다(규격 리포 `conformance/judging.md`). 사이트 URL을 묻는 칸과 Try it out 링크 모두 `https://agentic-paper-verifier.pages.dev/`를 맨 앞에 둔다.
-- 챌린지 추가 질문: 외부 공고에 따르면 Otari 계정 이메일을 묻는다(사용량과 제출물을 맞추는 용도). 한 참가자의 정리에는 "Otari를 쓰며 겪은 문제 하나와 개선 제안" 질문도 있다. 둘 다 Otari 키를 발급받은 사용자만 답할 수 있으므로 이 문서에 초안을 두지 않는다.
-- 트랙: 챌린지 사이트는 두 트랙(기존 웹사이트의 에이전트화, 기술 구성요소 구축)을 소개한다. 양식에서 트랙을 고르게 되어 있으면 각 트랙 설명을 읽고 고른다. 이 제출물은 새로 만든 에이전틱 웹사이트이고, 그 안에 직접 만든 브라우저 런타임과 다른 사이트가 가져다 쓰는 통계 도구 번들이 들어 있다.
-- 코드 링크: 리포가 비공개라 본문에 코드 링크를 넣지 않았다. 공개 여부와 라이선스는 사용자가 정한다. 공개하면 Try it out 링크의 사이트 URL 뒤에 리포 주소를 더한다.
+- 챌린지 추가 질문(개요 페이지, Otari를 쓰는 프로젝트): Otari 계정 이메일과, Otari를 쓰며 겪은 문제 하나와 개선 제안. 이메일은 사용자가 넣는다. 문제와 제안은 아래 "Otari feedback" 초안을 쓰거나 사용자가 겪은 다른 문제로 바꾼다.
+- 트랙: 규정에 트랙이나 부문이 없다(상은 1·2·3등과 직원상).
+- 코드 링크: 규정은 코드 저장소를 요구하지 않는다. 리포가 비공개라 본문에 코드 링크를 넣지 않았다. 공개 여부와 라이선스는 사용자가 정한다. 공개하면 Try it out 링크의 사이트 URL 뒤에 리포 주소를 더한다.
 - 영상 링크: `docs/DEMO.md`대로 녹화해 YouTube에 공개로 올린 뒤 넣는다.
-- 실제 모델 확인: 본문은 실제 모델로 검증한 결과를 주장하지 않는다. Otari 키를 받으면 공개 논문 한 편을 붙여 넣어 실제 모델로 끝까지 돌려 보고, 잘 되면 그 예를 What it does에 한 줄 더한다.
+- 실제 모델 확인: 본문은 실제 모델로 검증한 결과를 주장하지 않는다. 2026-12-19에 받은 Otari 키는 잔액이 $0.00이라 HTTP 402로 거절되어 아직 실제 모델로 돌리지 못했다. 잔액을 채우면 공개 논문 한 편을 붙여 넣어 실제 모델로 끝까지 돌려 보고, 잘 되면 그 예를 What it does에 한 줄 더한다.
 
 ## Project name
 
@@ -93,6 +93,14 @@ typescript, react, vite, tailwindcss, react-flow, web-workers, subresource-integ
 ```text
 https://agentic-paper-verifier.pages.dev/
 https://apv-methods-critic.pages.dev/
+```
+
+## Otari feedback
+
+개요 페이지의 "a problem you faced when using Otari and how it could improve" 질문에 넣는 초안이다. 2026-12-19에 새로 만든 키의 첫 요청이 HTTP 402로 거절된 일에 근거한다. 잔액을 채운 뒤 다른 문제를 겪으면 그것으로 바꾼다.
+
+```text
+Our first request with a newly created key failed with HTTP 402 "Insufficient funds ($0.00)", so the specification's conformance checker could not make its real-model request. A small trial credit for new keys, or a note at key creation that the balance starts at zero, would make a developer's first test call either work or fail for a reason they already know.
 ```
 
 ## Image gallery
