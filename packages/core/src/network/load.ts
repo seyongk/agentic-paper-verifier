@@ -135,7 +135,9 @@ export async function loadNetwork(site: LoadedSite, name: string, opts: LoadNetw
   if (!result.ok || !result.value) {
     opts.onIssues?.(result.issues, definitionUrl);
     const first = result.issues.find((i) => i.severity === "error");
-    throw new RuntimeError("invalid_network", `Network "${name}" from ${origin} is invalid: ${first?.message ?? "unknown error"}`, origin);
+    // Say why the site's coded tools were dropped, when the manifest check did that.
+    const why = first?.code === "unsupported_executable" ? site.manifestIssues.find((i) => i.path === "/coded_tools") : undefined;
+    throw new RuntimeError("invalid_network", `Network "${name}" from ${origin} is invalid: ${first?.message ?? "unknown error"}${why ? ` (${why.message})` : ""}`, origin);
   }
   const agents = new Map<string, AgentSpec>(result.value.tools.map((a) => [a.name, a]));
   const usesCoded = bundle !== null && result.value.tools.some(isCodedTool);

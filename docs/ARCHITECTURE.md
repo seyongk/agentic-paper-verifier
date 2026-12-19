@@ -67,13 +67,13 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | - | - |
 | `loadSite(siteBase, fetch?)` | Fetch and validate a site's `agent-manifest.json` and optional `links.json` |
 | `loadNetwork(site, name, { siteActions, fetch })` | Fetch, expand and validate one network; returns `LoadedNetwork` |
-| `validateManifest`, `validateNetworkDefinition`, `validateLinks` | Pure validators returning `ValidationResult` with `ValidationIssue[]` (`code`, `severity`, `path`, `message`) |
+| `validateManifest`, `validateNetworkDefinition`, `validateLinks` | Pure validators returning `ValidationResult` with `ValidationIssue[]` (`code`, `severity`, `path`, `message`). The spec names no manifest fields for router metadata, peer policy or coded tools, so `validateManifest` never rejects a site over them: a shape it cannot use is read in the strictest way with a warning (no router; `peer_policy` `{ mode: "closed" }` keeping any denied origins it lists; empty `allowed_peers`; no coded tools). A missing `peer_policy` is read as closed without a warning |
 | `new AgentRuntime(host).run(request)` | Run a loaded network; returns `RunResult`, streams `RuntimeEvent`s to `host.onEvent` |
 | `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, any compatible server) |
 | `AnthropicRouter(profile)` | Native Claude Messages API router (`@anthropic-ai/sdk`, loaded on first use). Replays its own assistant turns from `providerContent` so thinking blocks go back unchanged, and asks for server-side refusal fallbacks (`fallbacks: "default"`) |
 | `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled Zero-Key Demo |
 | `createVerifierActions(env)` | The six verifier site actions, bound to the page's current paper |
-| `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI digest before any run, times calls out (15 s) |
+| `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI metadata before any run, times calls out (15 s) |
 | `WorkerExecutor(workerUrl)` | Browser executor for `CodedToolSandbox`: one module Worker per bundle from `coded-tool-worker.js`; a bundle's worker is terminated and restarted when one of its calls is aborted or times out |
 
 ### One run
@@ -124,7 +124,11 @@ coded-tool bundles runs them from `verifier-tools.js`.
 - Coded tools. A network's `class` tools run only when its manifest declares
   `coded_tools.bundle` on the network's own origin and the host passes `codedTools`;
   otherwise the network is rejected before any model call (`unsupported_executable`).
-  The bundle is untrusted code: its digest is checked before it runs, and it runs in its
+  The bundle is untrusted code: its digest is checked before it runs (W3C SRI matching:
+  one or more space-separated digests, and the bundle must match one of the strongest
+  algorithm listed; a non-empty `integrity` with no `sha256`, `sha384` or `sha512` digest
+  drops the site's coded tools instead of running them unchecked, while an absent, `null`
+  or empty one means no check), and it runs in its
   own worker (one per bundle, so one site's code cannot change another's results). The
   worker's CSP blocks network access, module loads other than blob: URLs, and string
   evaluation. What the CSP does not cover the worker removes before tool code loads:
