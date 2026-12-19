@@ -1,0 +1,83 @@
+import { useEffect, useRef } from "react";
+import { Globe2, Network, Plug, ShieldAlert } from "lucide-react";
+import type { ConsentKind } from "@apv/core";
+import { humanize } from "../lib/trace.ts";
+import type { Session } from "../session.ts";
+import { Button, JsonView } from "./ui.tsx";
+
+const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: string }> = {
+  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser on your model. That site gets no key and no private context." },
+  mcp_discovery: { title: "Connect to an MCP server?", icon: Plug, body: "The server is asked which tools it offers." },
+  mcp_call: { title: "Call a tool on an MCP server?", icon: Plug, body: "The arguments below are sent to that server." },
+  third_party_fetch: { title: "Contact a third-party service?", icon: Globe2, body: "This page's tool sends the request below to that service." },
+  action_confirm: { title: "Confirm this action?", icon: ShieldAlert, body: "This action cannot be undone." },
+};
+
+/**
+ * The runtime asks before contacting another origin and before irreversible actions. A
+ * native <dialog>: Escape answers No, as does closing it.
+ */
+export function ConsentDialog({ session }: { session: Session }) {
+  const ref = useRef<HTMLDialogElement>(null);
+  const current = session.consents[0];
+
+  useEffect(() => {
+    const d = ref.current;
+    if (!d) return;
+    if (current && !d.open) d.showModal();
+    if (!current && d.open) d.close();
+  }, [current]);
+
+  if (!current) return <dialog ref={ref} className="hidden" />;
+  const { request } = current;
+  const copy = COPY[request.kind];
+  const Icon = copy.icon;
+  const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
+  const sameOrigin = request.origin === location.origin;
+
+  return (
+    <dialog
+      ref={ref}
+      aria-labelledby="apv-consent-title"
+      onCancel={(e) => {
+        e.preventDefault();
+        answer(false);
+      }}
+      className="m-auto w-[min(92vw,30rem)] rounded-2xl border border-line bg-surface p-0 text-fg shadow-2xl"
+    >
+      <div className="p-5">
+        <div className="flex items-start gap-3">
+          <span className="grid size-9 shrink-0 place-items-center rounded-xl bg-warn-soft text-warn">
+            <Icon className="size-5" aria-hidden />
+          </span>
+          <div className="min-w-0">
+            <h2 id="apv-consent-title" className="text-[15px] leading-5 font-semibold">
+              {copy.title}
+            </h2>
+            <p className="mt-1 text-[12.5px] leading-[18px] text-muted">
+              {humanize(request.agent)} asks to {request.purpose.charAt(0).toLowerCase() + request.purpose.slice(1)}
+            </p>
+          </div>
+        </div>
+        <div className="mt-4 rounded-xl border border-line bg-surface-2 p-3">
+          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
+          <div className="mt-0.5 font-mono text-[13px] break-all text-peer">{request.origin}</div>
+          <p className="mt-2 text-[12px] leading-[18px] text-muted">{copy.body}</p>
+          {request.detail !== undefined && (
+            <details className="mt-2">
+              <summary className="cursor-pointer text-[12px] text-muted">Details</summary>
+              <JsonView value={request.detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />
+            </details>
+          )}
+        </div>
+      </div>
+      <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
+        <Button onClick={() => answer(false)}>No</Button>
+        {request.kind !== "action_confirm" && <Button onClick={() => answer(true, "session")}>Allow for this visit</Button>}
+        <Button variant="primary" onClick={() => answer(true)} autoFocus>
+          Allow
+        </Button>
+      </div>
+    </dialog>
+  );
+}

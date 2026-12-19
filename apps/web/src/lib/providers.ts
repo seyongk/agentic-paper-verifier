@@ -1,0 +1,51 @@
+import type { ProviderId } from "@apv/core";
+
+export interface ProviderPreset {
+  id: ProviderId;
+  label: string;
+  baseUrl: string;
+  model: string;
+  keyPrefixes: string[];
+  keyUrl: string;
+}
+
+// Base URLs, default models and key prefixes follow the spec repository's reference runtime
+// (examples/*/runtime/ui.js), so a key typed by a visitor or by the conformance check goes
+// to the provider that issued it.
+export const PROVIDERS: ProviderPreset[] = [
+  { id: "otari", label: "Otari", baseUrl: "https://api.otari.ai/api/v1", model: "alibaba/qwen3.8-flash", keyPrefixes: ["otk_"], keyUrl: "https://otari.ai/dashboard#/keys" },
+  { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-5.5", keyPrefixes: ["sk-proj-", "sk-svcacct-", "sk-"], keyUrl: "https://platform.openai.com/api-keys" },
+  { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1", model: "claude-opus-5-5", keyPrefixes: ["sk-ant-"], keyUrl: "https://console.anthropic.com/settings/keys" },
+  { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "models/gemini-3.8-flash", keyPrefixes: ["AIza", "AQ."], keyUrl: "https://aistudio.google.com/apikey" },
+  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "google/gemma-4-31b-it:free", keyPrefixes: ["sk-or-"], keyUrl: "https://openrouter.ai/settings/keys" },
+  { id: "custom", label: "Other (OpenAI-compatible)", baseUrl: "", model: "", keyPrefixes: [], keyUrl: "" },
+];
+
+const OTARI_EU = { prefix: "otk_v1_eu_", baseUrl: "https://eu.api.otari.ai/api/v1" };
+
+export function presetOf(id: ProviderId): ProviderPreset {
+  return PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]!;
+}
+
+/** The provider whose longest key prefix matches, or null. */
+export function providerForKey(key: string): ProviderPreset | null {
+  const k = key.trim();
+  let best: ProviderPreset | null = null;
+  let len = 0;
+  for (const p of PROVIDERS) {
+    for (const prefix of p.keyPrefixes) {
+      if (k.startsWith(prefix) && prefix.length > len) {
+        best = p;
+        len = prefix.length;
+      }
+    }
+  }
+  return best;
+}
+
+/** Otari keys belong to one region; EU keys go to the EU gateway. */
+export function baseUrlFor(id: ProviderId, key: string, customBaseUrl: string): string {
+  if (id === "otari" && key.trim().startsWith(OTARI_EU.prefix)) return OTARI_EU.baseUrl;
+  if (id === "custom") return customBaseUrl.trim();
+  return presetOf(id).baseUrl;
+}

@@ -1,0 +1,188 @@
+import { useEffect, useMemo, useRef, useState } from "react";
+import { ArrowUp, ChevronDown, FileCheck2, MessagesSquare, Square } from "lucide-react";
+import type { PublishedReport, ReportStatus } from "@apv/core/verifier";
+import { humanize, liveAnswer } from "../lib/trace.ts";
+import type { Session } from "../session.ts";
+import { ModelBar } from "./ModelBar.tsx";
+import { Badge, Button, Panel, cx } from "./ui.tsx";
+
+const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
+
+export function ChatPanel({ session, className }: { session: Session; className?: string }) {
+  const { chat, running, events, eventsVersion, network } = session;
+  const [draft, setDraft] = useState("");
+  const scroller = useRef<HTMLDivElement>(null);
+  const live = useMemo(() => (running ? liveAnswer(events) : ""), [events, eventsVersion, running]);
+  const working = useMemo(() => {
+    if (!running) return "";
+    for (let i = events.length - 1; i >= 0; i--) {
+      const e = events[i]!;
+      if (e.type === "agent.started") return `${humanize(e.ref.agent)} is working`;
+      if (e.type === "tool.called") return `${humanize(e.ref.agent)} called ${e.kind === "agent" ? humanize(e.tool) : e.tool}`;
+      if (e.type === "consent.requested") return "Waiting for your answer";
+    }
+    return "Starting";
+  }, [events, eventsVersion, running]);
+  const samples = (network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [];
+
+  useEffect(() => {
+    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+  }, [chat.length, live, running]);
+
+  const submit = () => {
+    if (!draft.trim() || running) return;
+    session.send(draft);
+    setDraft("");
+  };
+
+  return (
+    <Panel title="Conversation" icon={<MessagesSquare className="size-4" />} className={className} bodyClassName="flex flex-col">
+      <ModelBar session={session} />
+      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" aria-live="polite">
+        {chat.length === 0 && (
+          <div className="rounded-xl border border-dashed border-line p-3">
+            <p className="text-[13px] leading-5 text-muted">
+              Ask the agents to check the paper on the left. They read it, recompute its statistics, compare its code with its Methods section, look up its public record, and publish a report. Every step shows in the graph and the activity log.
+            </p>
+            <div className="mt-2.5 flex flex-wrap gap-1.5">
+              {samples.map((q) => (
+                <button key={q} type="button" onClick={() => session.send(q)} disabled={running || !network} className="rounded-full border border-line bg-surface px-2.5 py-1 text-left text-[12px] text-fg hover:border-accent hover:text-accent disabled:opacity-50">
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {chat.map((m) =>
+          m.role === "user" ? (
+            <div key={m.id} className="ml-8">
+              {m.note && <p className="mb-1 text-right text-[11px] text-peer">{m.note}</p>}
+              <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 text-accent-fg">{m.text}</div>
+            </div>
+          ) : m.role === "error" ? (
+            <div key={m.id} role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 text-bad">
+              {m.text}
+            </div>
+          ) : (
+            <div key={m.id} className="space-y-2">
+              <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
+                <p className="text-[13px] leading-5 whitespace-pre-wrap">{m.text}</p>
+                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
+                  <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : "Scripted demo"}</Badge>
+                  {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
+                </div>
+              </div>
+              {m.report && <ReportCard report={m.report} />}
+            </div>
+          ),
+        )}
+        {running && (
+          <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
+            {live && <p className="mb-1 text-[13px] leading-5 whitespace-pre-wrap">{live}</p>}
+            <p className="flex items-center gap-2 text-[12px] text-muted">
+              <span className="apv-pulse size-2 rounded-full bg-accent" />
+              {working}…
+            </p>
+          </div>
+        )}
+      </div>
+      <form
+        className="flex items-end gap-2 border-t border-line p-2.5"
+        onSubmit={(e) => {
+          e.preventDefault();
+          submit();
+        }}
+      >
+        <textarea
+          data-agent-check="input"
+          aria-label="Message to the agents"
+          rows={2}
+          value={draft}
+          onChange={(e) => setDraft(e.target.value)}
+          onKeyDown={(e) => {
+            if (e.key === "Enter" && !e.shiftKey && !e.nativeEvent.isComposing) {
+              e.preventDefault();
+              submit();
+            }
+          }}
+          placeholder="Ask the agents to verify this paper…"
+          className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[13px] leading-5 placeholder:text-faint"
+        />
+        {running ? (
+          <Button onClick={session.stop} aria-label="Stop" className="h-10">
+            <Square className="size-3.5" aria-hidden /> Stop
+          </Button>
+        ) : (
+          <Button type="submit" variant="primary" data-agent-check="send" disabled={!draft.trim() || !network} className="h-10">
+            <ArrowUp className="size-4" aria-hidden /> Send
+          </Button>
+        )}
+      </form>
+    </Panel>
+  );
+}
+
+export function ReportCard({ report }: { report: PublishedReport }) {
+  const counts = report.verdicts.reduce<Record<string, number>>((acc, v) => ((acc[v.status] = (acc[v.status] ?? 0) + 1), acc), {});
+  return (
+    <article className="overflow-hidden rounded-xl border border-line bg-surface">
+      <header className="border-b border-line px-3 py-2">
+        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+          <FileCheck2 className="size-3.5" aria-hidden /> Verification report
+        </div>
+        <h3 className="mt-0.5 text-[13.5px] leading-5 font-semibold">{report.title}</h3>
+        <div className="mt-1.5 flex flex-wrap gap-1">
+          {(Object.keys(STATUS_TONE) as ReportStatus[]).map((s) =>
+            counts[s] ? (
+              <Badge key={s} tone={STATUS_TONE[s]}>
+                {counts[s]} {s}
+              </Badge>
+            ) : null,
+          )}
+        </div>
+      </header>
+      <ul className="divide-y divide-line">
+        {report.verdicts.map((v) => (
+          <li key={v.claim_id}>
+            <details className="group px-3 py-2">
+              <summary className="flex cursor-pointer list-none items-start gap-2">
+                <span className="mt-0.5 font-mono text-[11px] text-faint">{v.claim_id}</span>
+                <span className="flex-1 text-[12.5px] leading-[18px]">{v.claim}</span>
+                <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
+                  {v.status}
+                </Badge>
+                <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
+              </summary>
+              <div className="mt-1.5 space-y-1.5 pl-7 text-[12px] leading-[18px] text-muted">
+                <p>{v.rationale}</p>
+                {v.evidence.length > 0 && (
+                  <ul className="space-y-0.5">
+                    {v.evidence.map((ev, i) => (
+                      <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
+                        {ev}
+                      </li>
+                    ))}
+                  </ul>
+                )}
+                <ConfidenceBar value={v.confidence} />
+              </div>
+            </details>
+          </li>
+        ))}
+      </ul>
+    </article>
+  );
+}
+
+function ConfidenceBar({ value }: { value: number }) {
+  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
+  return (
+    <div className="flex items-center gap-2 text-[11px]">
+      <span>Confidence</span>
+      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
+        <span className={cx("block h-full rounded-full bg-accent")} style={{ width: `${pct}%` }} />
+      </span>
+      <span>{pct}%</span>
+    </div>
+  );
+}

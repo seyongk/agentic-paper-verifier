@@ -1,0 +1,63 @@
+import { useCallback, useState } from "react";
+import { Braces, Moon, Sun } from "lucide-react";
+import { ActivityLog } from "./components/ActivityLog.tsx";
+import { AgentGraph } from "./components/AgentGraph.tsx";
+import { ChatPanel } from "./components/ChatPanel.tsx";
+import { ConsentDialog } from "./components/ConsentDialog.tsx";
+import { Inspector } from "./components/Inspector.tsx";
+import { PaperPanel } from "./components/PaperPanel.tsx";
+import { Badge, Button } from "./components/ui.tsx";
+import { storage } from "./lib/storage.ts";
+import { useSession } from "./session.ts";
+
+export function App() {
+  const session = useSession();
+  const [theme, setTheme] = useState(storage.theme);
+  const [inspecting, setInspecting] = useState(false);
+  const closeInspector = useCallback(() => setInspecting(false), []);
+  const toggleTheme = () => {
+    const next = theme === "dark" ? "light" : "dark";
+    storage.saveTheme(next);
+    setTheme(next);
+  };
+
+  return (
+    <div className="flex h-full min-h-0 flex-col">
+      <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
+        <div className="flex items-center gap-2.5">
+          <svg viewBox="0 0 32 32" className="size-7" aria-hidden>
+            <rect width="32" height="32" rx="8" fill="var(--accent)" />
+            <path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="var(--accent-fg)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
+          </svg>
+          <div className="leading-tight">
+            <h1 className="text-[15px] font-semibold tracking-tight">Paper &amp; Pipeline Verifier</h1>
+            <p className="hidden text-[11.5px] text-muted sm:block">Open agents that check a paper against its own numbers, code and public record</p>
+          </div>
+        </div>
+        <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1">
+          {session.mode === "live" ? "Live model" : "Zero-Key Demo"}
+        </Badge>
+        <div className="ml-auto flex items-center gap-1">
+          <Button variant="ghost" size="sm" onClick={() => setInspecting(true)}>
+            <Braces className="size-4" aria-hidden /> Agent Inspector
+          </Button>
+          <Button variant="ghost" size="sm" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
+            {theme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}
+          </Button>
+        </div>
+      </header>
+
+      <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)] lg:overflow-hidden">
+        <ChatPanel session={session} className="order-first h-[78vh] lg:order-last lg:h-auto" />
+        <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
+        <div className="grid min-h-0 gap-3 lg:grid-rows-[57fr_43fr]">
+          <AgentGraph session={session} theme={theme} className="h-[52vh] lg:h-auto" />
+          <ActivityLog session={session} className="h-[40vh] lg:h-auto" />
+        </div>
+      </main>
+
+      <ConsentDialog session={session} />
+      {inspecting && <Inspector session={session} onClose={closeInspector} />}
+    </div>
+  );
+}
