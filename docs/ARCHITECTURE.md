@@ -20,7 +20,7 @@ the two disagree, fix both in the same commit.
 | `apps/mcp-effect-size` | Claude Code | The Effect Size MCP server: a stateless Streamable HTTP endpoint at `/mcp` on a Cloudflare Worker, serving `check_effect_size` and `power_t_test` from `packages/core/src/verifier/effect.ts` |
 | `apps/web/test` | Claude Code | End-to-end tests of the site, run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
 | `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files |
-| `packages/validator-cli` | Codex | `apv-validate`, an open-source CLI that validates any site's published agent files |
+| `packages/validator-cli` | Codex (first version by Claude Code on 2026-12-20, while Codex was unavailable) | `apv-validate`, an open-source CLI that validates any site's published agent files |
 | deployment config | Codex | Static hosting with HTTPS and the CORS headers below |
 
 `@apv/core` ships TypeScript source (`exports` point at `.ts` files). Node 22.18+ runs it
@@ -288,10 +288,15 @@ check passes; record the command and its result in the commit or in
   the demo (both flows: verification and partner call, with consent approved and
   declined) through `AgentRuntime` with a stub `fetch`.
 - `packages/validator-cli`: `apv-validate <site-url>` loads a site the way the runtime
-  does, using `loadSite`, `validateManifest`, `validateNetworkDefinition` and
-  `validateLinks` from `@apv/core` rather than its own rules, prints the issues, and
+  does, using `fetchPublicJson`, `validateManifest`, `validateLinks`,
+  `resolveCodedTools` and `validateNetworkDefinition` from `@apv/core` rather than its
+  own rules, prints the issues, and
   exits 0 when there are no errors, 1 when there are, 2 when the site cannot be read.
-  `--json` prints `{ site, networks: [{ name, issues }], issues }`.
+  `--json` prints `{ site, networks: [{ name, url, issues }], issues }`, or
+  `{ site, error }` when the site cannot be read. It cannot check CORS headers or the
+  site actions a page registers. A `links.json` the
+  runtime ignores (unreadable or invalid) is reported as warnings, and the networks are then
+  checked with no links, as `loadSite` leaves them.
 - Deployment: static hosting over HTTPS that serves `apps/web/dist` with
   `Access-Control-Allow-Origin: *` on `agent-manifest.json`, `*.network.json`,
   `links.json` and `verifier-tools.js`, the page CSP everywhere but `coded-tool-worker.js`, which gets the worker CSP, and the partner site on a second origin; set `APV_METHODS_CRITIC_URL` to

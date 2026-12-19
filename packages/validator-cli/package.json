@@ -1,0 +1,20 @@
+{
+  "name": "@apv/validator-cli",
+  "version": "0.1.0",
+  "description": "apv-validate: check an agentic website's published agent files with the same rules the @apv/core runtime applies before it runs a network.",
+  "private": true,
+  "type": "module",
+  "bin": {
+    "apv-validate": "src/cli.ts"
+  },
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit",
+    "test": "node --test \"test/*.test.mts\""
+  },
+  "dependencies": {
+    "@apv/core": "0.1.0"
+  }
+}
