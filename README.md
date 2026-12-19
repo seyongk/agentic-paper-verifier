@@ -12,7 +12,9 @@ The site follows the
 [Worldwide Agentic Web MVP specification](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)
 and was built for the Open Agentic Web Challenge. It publishes its agent network as JSON and
 runs it in the browser with a TypeScript runtime (`packages/core`). The visitor chooses the
-model and brings the key, so the site runs no server code and pays for no model calls.
+model and brings the key, so the site pays for no model calls. Its only server code is the
+stateless Effect Size MCP server, whose tools take only the numbers they are asked to check
+and whose code stores nothing.
 
 A Verification Lead plans the check and delegates to three agents:
 
