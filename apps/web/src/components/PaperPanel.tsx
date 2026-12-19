@@ -8,6 +8,9 @@ import { Badge, Button, Panel, cx } from "./ui.tsx";
 
 type Reading = { active: boolean; by: string };
 
+/** Marks the evidence a verdict cites: a stronger tint than the warn-soft token, and a bar at the left. */
+const MARK = "bg-[color-mix(in_srgb,var(--warn)_20%,transparent)]";
+
 /** Sections and code files the agents read in the current run, from the tool calls in the trace. */
 function useReadings(session: Session) {
   const { events, eventsVersion } = session;
@@ -46,19 +49,24 @@ export function PaperPanel({ session, className }: { session: Session; className
     body.current?.querySelector(`[data-read="${CSS.escape(activeKey)}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [activeKey]);
 
-  // A verdict's evidence asked to be shown: scroll to it and flash it for a moment.
-  const [flash, setFlash] = useState<Session["paperFocus"]>(null);
+  // A verdict's evidence asked to be shown: scroll to it and keep it marked until other evidence
+  // is shown, the paper changes or a run starts. The paper effect comes first, so a focus that
+  // arrives with a new paper still wins.
+  const [mark, setMark] = useState<Session["paperFocus"]>(null);
+  useEffect(() => setMark(null), [paper]);
+  useEffect(() => {
+    if (session.running) setMark(null);
+  }, [session.running]);
   useEffect(() => {
     const focus = session.paperFocus;
     if (!focus) return;
     setPasting(false);
-    setFlash(focus);
+    setMark(focus);
     const scroll = requestAnimationFrame(() => {
       const box = body.current?.querySelector(`[data-read="${CSS.escape(focus.key)}"]`);
       (focus.line ? box?.querySelector(`[data-line="${focus.line}"]`) : box)?.scrollIntoView({ behavior: "smooth", block: "center" });
     });
-    const done = setTimeout(() => setFlash(null), 4500);
-    return () => (cancelAnimationFrame(scroll), clearTimeout(done));
+    return () => cancelAnimationFrame(scroll);
   }, [session.paperFocus]);
 
   const usePasted = () => {
@@ -113,7 +121,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                   data-read={`s:${s.id}`}
                   className={cx(
                     "mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
-                    flash?.key === `s:${s.id}` ? "border-warn bg-warn-soft" : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
+                    mark?.key === `s:${s.id}` ? cx("border-warn", MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
                   )}
                 >
                   <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
@@ -138,7 +146,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">
                     {f.content.split("\n").map((line, i) => (
-                      <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", flash?.key === `c:${f.path}` && flash.line === i + 1 && "bg-warn-soft font-semibold text-warn")}>
+                      <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", mark?.key === `c:${f.path}` && mark.line === i + 1 && cx(MARK, "font-semibold shadow-[inset_2px_0_0_var(--warn)] [&>span:first-child]:text-fg"))}>
                         <span className="w-8 shrink-0 pr-2 text-right text-faint select-none">{i + 1}</span>
                         <span className="min-w-0 pr-3 whitespace-pre-wrap wrap-anywhere">{line}</span>
                       </div>

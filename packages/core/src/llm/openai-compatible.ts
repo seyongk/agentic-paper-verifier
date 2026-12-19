@@ -111,6 +111,7 @@ function providerMessage(status: number, host: string, body: string): string {
   }
   if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
   if (status === 401 || status === 403) return `The AI provider at ${host} did not accept the key (HTTP ${status}). ${detail}`;
+  if (status === 402) return `The AI provider at ${host} needs credit on this account before it will answer (HTTP 402). ${detail}`;
   if (status === 429) return `The AI provider at ${host} is rate-limiting or out of credit (HTTP 429). ${detail}`;
   return `The AI provider at ${host} returned HTTP ${status}. ${detail}`;
 }
