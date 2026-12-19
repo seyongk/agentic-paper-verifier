@@ -106,6 +106,18 @@ cd agentic-web
 node conformance/check_site.mjs http://localhost:5173/ --local-site
 ```
 
+Check any agentic site's published files with the runtime's own rules, without a browser:
+
+```sh
+node packages/validator-cli/src/cli.ts https://agentic-paper-verifier.pages.dev/
+```
+
+`apv-validate` reads `agent-manifest.json`, `links.json` and every network the manifest
+lists, prints each issue with its path, and exits 0 when there are no errors, 1 when there
+are, and 2 when the site cannot be read. `--json` prints the same report as JSON. A
+`links.json` the runtime would ignore is a warning. It does not check CORS headers, which only
+a browser enforces.
+
 ## Calling it from another agentic site
 
 | What | URL |
@@ -127,6 +139,7 @@ whether a reported result is consistent, but not have its own paper read.
 | `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, end-to-end tests in `test/` |
 | `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
 | `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
+| `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |
 | `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
 | `docs/ARCHITECTURE.md` | The contracts: published files, runtime API, safety rules, modes and deployment |
 
