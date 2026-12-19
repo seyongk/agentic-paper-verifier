@@ -146,7 +146,7 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
         {report.verdicts.map((v) => (
           <li key={v.claim_id}>
             <details className="group px-3 py-2">
-              <summary className="flex cursor-pointer list-none items-start gap-2">
+              <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
                 <span className="mt-0.5 font-mono text-[11px] text-faint">{v.claim_id}</span>
                 <span className="flex-1 text-[12.5px] leading-[18px]">{v.claim}</span>
                 <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
