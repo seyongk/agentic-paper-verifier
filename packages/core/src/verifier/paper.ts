@@ -33,7 +33,11 @@ export interface PassageHit {
   score: number;
 }
 
-const HEADING_RE = /^(?:\d+(?:\.\d+)*\.?\s+)?(abstract|introduction|background|methods?|materials and methods|participants|procedure|measures|results|analysis|statistical analysis|discussion|conclusions?|limitations|references|data availability|code availability|appendix[^\n]*|table \d+[^\n]*)$/i;
+const HEADING_RE = /^(?:\d+(?:\.\d+)*\.?\s+)?(abstract|introduction|background|methods?|materials and methods|participants|procedure|measures|results|analysis|statistical analysis|discussion|conclusions?|limitations|references|data availability|code availability|appendix[^\n]*)$/i;
+const REFERENCES_RE = /^(?:\d+(?:\.\d+)*\.?\s+)?references$/i;
+// A "Table 2 …" caption starts a section only after the references, where manuscripts put their tables. In the body it does not:
+// plain text does not show where a table ends, so the paragraphs after it would be cited as the table's.
+const TABLE_RE = /^table \d+/i;
 
 function slug(text: string, used: Set<string>): string {
   const base = text.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/^-|-$/g, "") || "section";
@@ -68,11 +72,13 @@ export function parsePlainTextPaper(text: string, title?: string): PaperDocument
     if (body) sections.push({ id: slug(heading, used), heading, text: body });
     buf = [];
   };
+  let afterReferences = false;
   for (const line of lines) {
     const trimmed = line.trim();
-    if (trimmed.length < 80 && HEADING_RE.test(trimmed)) {
+    if (trimmed.length < 80 && (HEADING_RE.test(trimmed) || (afterReferences && TABLE_RE.test(trimmed)))) {
       flush();
       heading = trimmed;
+      afterReferences ||= REFERENCES_RE.test(trimmed);
     } else {
       buf.push(line);
     }
