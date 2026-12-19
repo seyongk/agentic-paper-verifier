@@ -35,10 +35,10 @@ export function netKey(name: string, origin: string): string {
   return `net:${name}@${origin}`;
 }
 
-/** Node key for a network address such as `https://peer.example/methods_critic`. */
-export function netKeyOfUrl(url: string): string | null {
+/** Node key for a network address such as `https://peer.example/methods_critic`; `base` resolves a site-relative one. */
+export function netKeyOfUrl(url: string, base?: string): string | null {
   try {
-    const u = new URL(url);
+    const u = new URL(url, base);
     const name = decodeURIComponent(u.pathname.replace(/\/+$/, "").split("/").pop() ?? "");
     return name ? netKey(name, u.origin) : null;
   } catch {
@@ -125,7 +125,8 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
           to = g ? `tool:${g}` : `tool:${e.tool}`;
           toolNode = true;
         } else if (e.kind === "peer_network") {
-          to = netKeyOfUrl(e.target);
+          // The target is the reference as written; a site-relative one belongs to the caller's site.
+          to = netKeyOfUrl(e.target, e.ref.networkOrigin);
           // A call into this site's own network lands on its front agent's node.
           if (main && to === netKey(main.name, main.origin)) to = `agent:${main.frontMan}`;
           else if (to && !dynamicNodes.has(to)) {

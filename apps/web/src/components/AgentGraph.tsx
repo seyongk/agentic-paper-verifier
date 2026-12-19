@@ -25,9 +25,16 @@ const STATIC_POS: Record<string, { x: number; y: number }> = {
   "tool:report": { x: 800, y: 330 },
 };
 const PARTNER_POS = { x: 750, y: 150 };
-// Sites that join during a run (a caller, an MCP server) go in a row above the lead, so the
-// layout grows in height, not width, and the fitted graph stays readable.
-const DYNAMIC_POS = [{ x: 375, y: -150 }, { x: 125, y: -150 }, { x: 625, y: -150 }];
+// Sites that join during a run. One called during the run (a peer, an MCP server) goes one row
+// below the node that first called it, after the nodes already there, so that edge runs down
+// between two rows instead of across the lead. One with no recorded caller (a site calling this
+// one) goes in a row above the lead.
+const CALLER_ROW = -150;
+const CALLER_X = [375, 125, 625];
+const ROWS = [...new Set([CALLER_ROW, PARTNER_POS.y, ...Object.values(STATIC_POS).map((p) => p.y)])].sort((a, b) => a - b);
+const ROW_GAP = 20;
+/** Rendered node widths: keep in step with the w-[…] classes in ApvNode. */
+const widthOf = (kind: Kind) => (kind === "tool" ? 180 : 230);
 
 const STROKE: Record<Status, string> = { idle: "var(--line)", active: "var(--accent)", done: "color-mix(in srgb, var(--accent) 55%, var(--line))", failed: "var(--warn)" };
 
@@ -106,11 +113,26 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
     }
   }
 
-  let extra = 0;
+  // The first node seen calling each target.
+  const calledBy = new Map<string, string>();
+  for (const key of trace.edges.keys()) {
+    const [source, target] = key.split("->") as [string, string];
+    if (!calledBy.has(target)) calledBy.set(target, source);
+  }
+  let callers = 0;
   for (const [key, d] of trace.dynamicNodes) {
     if (seen.has(key)) continue;
-    const pos = DYNAMIC_POS[extra] ?? { x: 1030, y: 150 + (extra - DYNAMIC_POS.length) * 120 };
-    extra++;
+    const from = calledBy.get(key);
+    const src = from === undefined ? undefined : nodes.find((n) => n.id === from)?.position;
+    let pos: { x: number; y: number };
+    if (!src) {
+      pos = { x: CALLER_X[callers] ?? 875 + (callers - CALLER_X.length) * 250, y: CALLER_ROW };
+      callers++;
+    } else {
+      const y = ROWS.find((r) => r > src.y) ?? src.y + 150;
+      const row = nodes.filter((n) => n.position.y === y);
+      pos = { x: row.length ? Math.max(...row.map((n) => n.position.x + widthOf(n.data.kind))) + ROW_GAP : src.x, y };
+    }
     addNode(key, pos, { label: d.label, sub: `${d.kind === "mcp" ? "MCP server" : "Other site"} · ${new URL(d.origin).host}`, tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network" });
   }
 
