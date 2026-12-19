@@ -207,6 +207,25 @@ const short = (v: unknown, max = 140) => {
   return s.length > max ? `${s.slice(0, max - 1)}…` : s;
 };
 
+/** Tool arguments as `key: value` pairs; string values (often JSON an agent wrote) lose their line breaks and escapes. */
+const briefArgs = (args: unknown) =>
+  args && typeof args === "object" && !Array.isArray(args)
+    ? short(Object.entries(args).map(([k, v]) => `${k}: ${typeof v === "string" ? v.replace(/\s+/g, " ") : JSON.stringify(v)}`).join(" · "))
+    : short(args);
+
+/** An agent's input: a single inquiry string, or its arguments as JSON text (see `argsToPrompt` in core), cut at 2000 characters. */
+const briefInput = (input: string) => {
+  if (input.startsWith("{")) {
+    try {
+      return briefArgs(JSON.parse(input));
+    } catch {
+      // Cut JSON: show it without its escapes.
+      return short(input.replace(/\\[nt]/g, " ").replace(/\\"/g, '"').replace(/\s+/g, " "));
+    }
+  }
+  return short(input.replace(/\s+/g, " "));
+};
+
 function who(ref: InvocationRef, main: LoadedNetwork | null): string {
   const name = humanize(ref.agent);
   return main && ref.networkOrigin !== main.origin ? `${name} (${new URL(ref.networkOrigin).host})` : name;
@@ -227,7 +246,7 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
         rows.push({ id, t: e.t, tone: "bad", kind: "network", title: `Rejected network ${e.network}`, detail: e.issues.map((x) => x.message).join(" "), origin: e.origin });
         break;
       case "agent.started":
-        rows.push({ id, t: e.t, tone: e.ref.depth > 0 ? "peer" : (AGENT_INFO[e.ref.agent]?.tone ?? "muted"), kind: "agent", title: `${who(e.ref, main)} started`, detail: short(e.input) });
+        rows.push({ id, t: e.t, tone: e.ref.depth > 0 ? "peer" : (AGENT_INFO[e.ref.agent]?.tone ?? "muted"), kind: "agent", title: `${who(e.ref, main)} started`, detail: briefInput(e.input) });
         break;
       case "agent.completed":
         rows.push({ id, t: e.t, tone: "ok", kind: "agent", title: `${who(e.ref, main)} finished`, detail: short(e.output) });
@@ -236,7 +255,7 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
         rows.push({ id, t: e.t, tone: "bad", kind: "agent", title: `${who(e.ref, main)} failed`, detail: e.error.message });
         break;
       case "tool.called":
-        rows.push({ id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: short(e.args), data: e.args });
+        rows.push({ id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), data: e.args });
         break;
       case "tool.completed":
         rows.push({ id, t: e.t, tone: "ok", kind: "tool", title: `${AGENT_INFO[e.tool] ? humanize(e.tool) : e.tool} returned`, detail: short(e.result), data: e.result });
