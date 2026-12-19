@@ -373,22 +373,23 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       // p is one needs reading, so the result is left to the reader with the wording quoted.
       const own = CORRECTION_EVIDENCE.exec(c.text);
       if (hi !== null && x.comparator !== "<" && Number(x.reportedP) > hi && (own || paperCorrection)) {
-        const wording = own ? `its sentence has the words “${own[0]}”` : `the paper has the words “${paperCorrection!.words}” (${paperCorrection!.cite})`;
+        // The words are quoted, never interpreted: whether they describe a correction applied to this p needs reading.
+        const wording = own ? `Its sentence has the words “${own[0]}”` : `The paper has the words “${paperCorrection!.words}” (${paperCorrection!.cite})`;
         findings.push({
           claim_id: c.id,
           status: "inconclusive",
-          rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here, and ${wording}, which can describe such a correction, so check whether this p was corrected.`,
+          rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here. ${wording}; check whether they describe a correction applied to this p.`,
           evidence: [cite(c), tool, ...(!own && paperCorrection ? [paperCorrection.cite] : [])],
         });
         continue;
       }
       const ownSphericity = x.test === "F" ? SPHERICITY_EVIDENCE.exec(c.text) : null;
       if (hi !== null && x.comparator !== "<" && Number(x.reportedP) > hi && (ownSphericity || (x.test === "F" && paperSphericity))) {
-        const wording = ownSphericity ? `its sentence has the words “${ownSphericity[0]}”` : `the paper has the words “${paperSphericity!.words}” (${paperSphericity!.cite})`;
+        const wording = ownSphericity ? `Its sentence has the words “${ownSphericity[0]}”` : `The paper has the words “${paperSphericity!.words}” (${paperSphericity!.cite})`;
         findings.push({
           claim_id: c.id,
           status: "inconclusive",
-          rationale: `${explanation} A sphericity correction (Greenhouse–Geisser or Huynh–Feldt) lowers the df and so gives a larger p than the one recomputed from the printed df, and ${wording}, which can describe one, so check whether this p was corrected.`,
+          rationale: `${explanation} A sphericity correction (Greenhouse–Geisser or Huynh–Feldt) lowers the df and so gives a larger p than the one recomputed from the printed df. ${wording}; check whether they describe a correction applied to this p.`,
           evidence: [cite(c), tool, ...(!ownSphericity && paperSphericity ? [paperSphericity.cite] : [])],
         });
         continue;
