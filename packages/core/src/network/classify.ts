@@ -45,14 +45,18 @@ export function isExternalRef(ref: string): boolean {
 /**
  * Classify one entry of an agent's `tools` list.
  *
- * Order matters and mirrors Neuro SAN: MCP descriptors and MCP URLs, then external
- * networks, then internal agents, then site actions (a toolbox tool named by reference),
- * then symbolic peer links from links.json, then unbound link slots.
+ * Order matters. Up to the agents it mirrors Neuro SAN: MCP descriptors and MCP URLs, then
+ * external networks, then internal agents (a toolbox agent naming `website_<name>` is a site
+ * action). Then, as the Stage 1 checker orders them, symbolic peer links from links.json,
+ * unbound link slots, and last a bare `website_<name>`, which Neuro SAN would call missing.
+ * The bare form is a site action whether or not this page registers it: the spec does not say
+ * how a network names one, and the checker accepts the prefixed name. Whether the action exists
+ * is the validator's question (`siteActions`) and the engine's (it offers only the page's own
+ * registered actions, to a network from the page's origin).
  */
 export function classifyToolRef(
   ref: ToolReference,
   agents: ReadonlyMap<string, AgentSpec>,
-  siteActions: ReadonlySet<string>,
   links: Readonly<Record<string, string>>,
   slots: ReadonlySet<string> = new Set(),
 ): ToolRefKind {
@@ -67,11 +71,11 @@ export function classifyToolRef(
     if (isCodedTool(spec)) return { kind: "coded", name: ref };
     return { kind: "agent", name: ref };
   }
-  if (ref.startsWith(SITE_ACTION_PREFIX) && siteActions.has(ref.slice(SITE_ACTION_PREFIX.length))) {
-    return { kind: "site_action", action: ref.slice(SITE_ACTION_PREFIX.length) };
-  }
   const url = links[ref];
   if (url) return { kind: "link", name: ref, url };
   if (slots.has(ref)) return { kind: "slot", name: ref };
+  if (ref.startsWith(SITE_ACTION_PREFIX) && ref.length > SITE_ACTION_PREFIX.length) {
+    return { kind: "site_action", action: ref.slice(SITE_ACTION_PREFIX.length) };
+  }
   return { kind: "missing", ref };
 }

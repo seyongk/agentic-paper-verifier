@@ -286,11 +286,10 @@ export class AgentRuntime {
       out.schemas.push({ type: "function", function: { name: toolName, description, parameters: normalizeSchema(parameters) } });
     };
     const net = scope.network;
-    const siteActionNames = new Set(scope.siteActions.keys());
     const slots = new Set(Object.keys(net.definition.link_slots ?? {}));
 
     for (const toolRef of spec.tools ?? []) {
-      const c = classifyToolRef(toolRef, net.agents, siteActionNames, scope.links, slots);
+      const c = classifyToolRef(toolRef, net.agents, scope.links, slots);
       switch (c.kind) {
         case "agent": {
           const sub = net.agents.get(c.name);
@@ -311,7 +310,10 @@ export class AgentRuntime {
           break;
         }
         case "site_action": {
-          const action = scope.siteActions.get(c.action);
+          // A page's actions belong to its own network: another site's network, even one run at
+          // top level, never gets them, whatever names it lists.
+          const found = scope.siteActions.get(c.action);
+          const action = found && found.origin === net.origin ? found : undefined;
           if (!action) {
             if (scope.depth > 0) out.notes.push(`The website action "${c.action}" works only on ${net.origin} itself, so it is not available here.`);
             else out.notes.push(`The website action "${c.action}" is not available on this page.`);

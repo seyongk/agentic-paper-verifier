@@ -31,7 +31,12 @@ class Issues {
 export interface NetworkValidationOptions {
   /** `front_man` from the manifest entry; must name the network's front agent. */
   frontMan?: string;
-  /** Registered site actions (bare names) that `website_<name>` references may use. */
+  /**
+   * The page's registered site actions (bare names), when this is the page's own network: a
+   * bare `website_<name>` must then name one of them. Omit it for another site's network, whose
+   * actions this page cannot know; any `website_<name>` is then accepted, and the engine offers
+   * a site action only to a network from the action's own origin.
+   */
   siteActions?: ReadonlySet<string>;
   /** Symbolic peer links available to this network. */
   links?: Readonly<Record<string, string>>;
@@ -118,7 +123,6 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
     agents.set(spec.name, spec);
   }
 
-  const siteActions = opts.siteActions ?? new Set<string>();
   const links = opts.links ?? {};
   const slots = new Set(Object.keys(config.link_slots ?? {}));
 
@@ -151,9 +155,11 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
     }
     for (const [j, ref] of (spec.tools ?? []).entries()) {
       const refPath = `${path}/tools/${j}`;
-      const c = classifyToolRef(ref, agents, siteActions, links, slots);
+      const c = classifyToolRef(ref, agents, links, slots);
       if (c.kind === "missing") {
         issues.error("missing_reference", refPath, `Agent "${spec.name}" references "${c.ref}", which is not an agent, a site action or a link.`);
+      } else if (c.kind === "site_action" && typeof ref === "string" && !agents.has(ref) && opts.siteActions && !opts.siteActions.has(c.action)) {
+        issues.error("missing_reference", refPath, `Agent "${spec.name}" references "${ref}", but this page registers no site action "${c.action}".`);
       } else if (c.kind === "agent" && c.name === spec.name) {
         issues.error("missing_reference", refPath, `Agent "${spec.name}" lists itself as a tool.`);
       } else if (c.kind === "peer" && /^https?:/i.test(c.ref)) {
