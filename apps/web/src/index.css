@@ -1,4 +1,6 @@
 @import "tailwindcss";
+/* Tests are not page markup: words in them ("table") would add utility classes. */
+@source not "../test";
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
