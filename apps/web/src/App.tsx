@@ -47,7 +47,7 @@ export function App() {
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)] lg:overflow-hidden">
+      <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(260px,21fr)_minmax(396px,52fr)_minmax(320px,27fr)] 2xl:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)] lg:overflow-hidden">
         <ChatPanel session={session} className="order-first h-[78vh] lg:order-last lg:h-auto" />
         <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
         <div className="grid min-h-0 gap-3 lg:grid-rows-[57fr_43fr]">
