@@ -1,0 +1,10 @@
+node_modules/
+dist/
+coverage/
+*.tsbuildinfo
+.env
+.env.*
+.DS_Store
+.vscode/
+# Conformance check output (holds fetched files and evidence; never commit)
+conformance-results/

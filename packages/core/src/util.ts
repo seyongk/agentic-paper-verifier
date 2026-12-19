@@ -1,0 +1,49 @@
+import type { JsonObject, JsonValue } from "./types.ts";
+
+export function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return typeof v === "object" && v !== null && !Array.isArray(v);
+}
+
+export function deepClone<T>(v: T): T {
+  return structuredClone(v);
+}
+
+let counter = 0;
+/** Short unique id; uses crypto.randomUUID where available. */
+export function newId(prefix: string): string {
+  const rnd = globalThis.crypto?.randomUUID?.().slice(0, 8) ?? (++counter).toString(36);
+  return `${prefix}_${rnd}`;
+}
+
+export function hasOwn(obj: object, key: string): boolean {
+  return Object.prototype.hasOwnProperty.call(obj, key);
+}
+
+/** Parse a model's tool-call argument string; an empty string means `{}`. */
+export function parseArguments(raw: string): JsonObject {
+  const text = raw.trim();
+  if (text === "") return {};
+  const parsed: unknown = JSON.parse(text);
+  if (!isPlainObject(parsed)) throw new Error("Tool arguments must be a JSON object.");
+  return parsed as JsonObject;
+}
+
+/** Stringify a tool result for the model; strings pass through unchanged. */
+export function toModelText(v: JsonValue): string {
+  return typeof v === "string" ? v : JSON.stringify(v);
+}
+
+export function originOf(url: string): string {
+  return new URL(url).origin;
+}
+
+/** True for loopback hosts, where http is allowed during local development (spec §3.2). */
+export function isLoopback(url: URL): boolean {
+  const h = url.hostname;
+  return h === "localhost" || h === "127.0.0.1" || h === "[::1]" || h === "::1";
+}
+
+/** Truncate long text for traces and UI previews. */
+export function preview(text: string, max = 400): string {
+  return text.length <= max ? text : `${text.slice(0, max)}…`;
+}

@@ -1,0 +1,129 @@
+import { RuntimeError } from "../errors.ts";
+import type { AgentManifest, AgentSpec, LinksFile, LoadedNetwork, ManifestNetworkEntry, ValidationIssue } from "../types.ts";
+import { isLoopback } from "../util.ts";
+import { validateLinks, validateManifest, validateNetworkDefinition } from "./validate.ts";
+
+/**
+ * Fetch a public agent artifact. No cookies or credentials (spec §3.4), no referrer, and no
+ * redirects: a redirect could reach an origin the user did not approve (spec §5), so it fails.
+ */
+export async function fetchPublicJson(url: string, doFetch: typeof fetch, signal?: AbortSignal): Promise<unknown> {
+  const u = new URL(url);
+  if (u.protocol !== "https:" && !(u.protocol === "http:" && isLoopback(u))) {
+    throw new RuntimeError("peer_fetch_failed", `${url} must use https.`, u.origin);
+  }
+  let res: Response;
+  try {
+    res = await doFetch(url, {
+      credentials: "omit",
+      redirect: "error",
+      referrerPolicy: "no-referrer",
+      headers: { Accept: "application/json" },
+      ...(signal ? { signal } : {}),
+    });
+  } catch (err) {
+    if (signal?.aborted) throw signal.reason ?? err;
+    throw new RuntimeError(
+      "peer_fetch_failed",
+      `Could not read ${url}: the site may be down, may redirect, or may not allow cross-origin reads (CORS).`,
+      u.origin,
+    );
+  }
+  if (!res.ok) throw new RuntimeError("peer_fetch_failed", `${url} returned HTTP ${res.status}.`, u.origin);
+  try {
+    return await res.json();
+  } catch {
+    throw new RuntimeError("peer_fetch_failed", `${url} is not valid JSON.`, u.origin);
+  }
+}
+
+/** Resolve a peer-network URL to its site base (folder) and network name (spec §3.2 step 1). */
+export function parsePeerRef(ref: string, base: string): { siteBase: string; name: string; key: string; origin: string } {
+  const target = new URL(ref, base.endsWith("/") ? base : `${base}/`);
+  const segment = target.pathname.split("/").filter(Boolean).pop();
+  if (!segment) throw new RuntimeError("peer_not_found", `"${ref}" does not name a network.`, target.origin);
+  let name = segment;
+  try {
+    name = decodeURIComponent(segment);
+  } catch {
+    /* keep the raw segment */
+  }
+  const siteBase = new URL("./", target).href;
+  return { siteBase, name, key: `${siteBase}::${name}`, origin: target.origin };
+}
+
+export interface LoadedSite {
+  siteBase: string;
+  manifestUrl: string;
+  manifest: AgentManifest;
+  links: LinksFile | null;
+  manifestIssues: ValidationIssue[];
+}
+
+/** Read a site's manifest and, when published, its links.json. */
+export async function loadSite(siteBase: string, doFetch: typeof fetch = fetch, signal?: AbortSignal): Promise<LoadedSite> {
+  const base = siteBase.endsWith("/") ? siteBase : `${siteBase}/`;
+  const manifestUrl = new URL("agent-manifest.json", base).href;
+  const raw = await fetchPublicJson(manifestUrl, doFetch, signal);
+  const result = validateManifest(raw);
+  if (!result.ok || !result.value) {
+    throw new RuntimeError("invalid_network", `agent-manifest.json at ${base} is invalid: ${result.issues.map((i) => i.message).join(" ")}`, new URL(base).origin);
+  }
+  let links: LinksFile | null = null;
+  try {
+    const rawLinks = await fetchPublicJson(new URL("links.json", base).href, doFetch, signal);
+    const lr = validateLinks(rawLinks);
+    if (lr.ok && lr.value) links = lr.value;
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    links = null; // links.json is optional
+  }
+  return { siteBase: base, manifestUrl, manifest: result.value, links, manifestIssues: result.issues };
+}
+
+/** Pick the manifest entry whose name matches exactly; never a different network (spec §3.2 step 5). */
+export function findNetworkEntry(manifest: AgentManifest, name: string, origin: string): ManifestNetworkEntry {
+  const entry = manifest.networks.find((n) => n.name === name);
+  if (!entry) {
+    throw new RuntimeError("peer_not_found", `${origin} publishes no network named "${name}".`, origin);
+  }
+  return entry;
+}
+
+export interface LoadNetworkOptions {
+  siteActions?: ReadonlySet<string>;
+  fetch?: typeof fetch;
+  signal?: AbortSignal;
+  /** Called with validation issues before an invalid network is rejected. */
+  onIssues?: (issues: ValidationIssue[], definitionUrl: string) => void;
+}
+
+/** Fetch and validate one network listed in a site's manifest. Rejects before any model call. */
+export async function loadNetwork(site: LoadedSite, name: string, opts: LoadNetworkOptions = {}): Promise<LoadedNetwork> {
+  const origin = new URL(site.siteBase).origin;
+  const entry = findNetworkEntry(site.manifest, name, origin);
+  const definitionUrl = new URL(entry.hocon, site.siteBase).href;
+  const raw = await fetchPublicJson(definitionUrl, opts.fetch ?? fetch, opts.signal);
+  const links = site.links?.networks[name] ?? {};
+  const result = validateNetworkDefinition(raw, {
+    frontMan: entry.front_man,
+    links,
+    ...(opts.siteActions ? { siteActions: opts.siteActions } : {}),
+  });
+  if (!result.ok || !result.value) {
+    opts.onIssues?.(result.issues, definitionUrl);
+    const first = result.issues.find((i) => i.severity === "error");
+    throw new RuntimeError("invalid_network", `Network "${name}" from ${origin} is invalid: ${first?.message ?? "unknown error"}`, origin);
+  }
+  const agents = new Map<string, AgentSpec>(result.value.tools.map((a) => [a.name, a]));
+  return {
+    name,
+    siteBase: site.siteBase,
+    origin,
+    definitionUrl,
+    definition: result.value,
+    frontMan: entry.front_man,
+    agents,
+    links: { ...links },
+  };
+}
