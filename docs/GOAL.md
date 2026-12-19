@@ -59,20 +59,22 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 코어 런타임: 네트워크 검증, 에이전트 루프, OpenAI 호환 라우터, 동의, 실행 한도, sly_data 필터, 피어 로딩, 사이트 액션, MCP 클라이언트. 근거: Node 종단 시험에서 데모 검증 흐름(도구 17회 호출, 판정 C1·C2·C4·C5·C6 contradicted, C3 supported)과 파트너 호출 흐름(동의 후 5174 출처 로딩)이 끝까지 돈다. 통계 함수는 SciPy와 1e-6 안에서 일치
 - [x] 공개 파일: `agent-manifest.json`, `paper_verifier.network.json`, `links.json`(`2c1432e`). dev 서버가 `Access-Control-Allow-Origin: *`로 내보낸다(`curl -D -`로 확인)
 - [x] 웹 UI 기본 골격(`7e98793`): 논문 패널(읽는 절 강조), 에이전트 그래프, 활동 로그, 대화와 보고서 카드, BYOK 모델 바(`data-agent-check` 표시), Zero-Key Demo, 동의 `<dialog>`, Agent Inspector(공개 JSON 3개와 검증 결과), 호출 시뮬레이터(외부 사이트가 우리를 부르는 경우, 파트너 링크 연결, 임의 네트워크 검사), 다크·라이트 테마. 근거: `tsc --noEmit`, `vite build` 통과, 서버 렌더링에서 표시 4개가 하나씩 있음. 실제 브라우저 화면 확인은 아래 항목에 막혀 있다
-- [ ] 브라우저 실행 환경: 이 머신은 비특권 user namespace가 막혀(AppArmor) Chrome·Firefox 샌드박스가 뜨지 않는다(`firefox --headless`: `unshare(CLONE_NEWPID): EPERM`). 샌드박스를 끄는 우회는 하지 않는다. 사용자 승인으로 환경을 정한 뒤 화면 확인과 적합성 검사를 한다
-- [ ] 로컬 적합성 검사 통과(명령과 결과 기록)
-- [ ] 사용자: GitHub에서 빈 비공개 리포 `seyongk/agentic-paper-verifier` 생성(SSH push는 이미 된다) 또는 `gh auth login`
+- [x] 브라우저 실행 환경: Playwright 1.66.0의 Chromium 160(`~/.cache/ms-playwright/chromium-1259/chrome-linux-arm64/chrome`)에 한정한 AppArmor 프로필 `/etc/apparmor.d/playwright-chromium`(`userns` 허용, Ubuntu 브라우저 프로필과 같은 형식)을 사용자가 sudo로 넣었다. 샌드박스를 켠 채 뜬다(`--headless=new --dump-dom` 성공). Playwright를 올리면 경로가 바뀌므로 프로필도 고친다
+- [x] 실제 브라우저 화면 확인: 1920x1080에서 라이트·다크 모두 검증 흐름(동의 대화상자, 보고서 8개 판정), 파트너 호출, Agent Inspector가 동작한다(Playwright `chromiumSandbox: true`로 구동). 콘솔 오류는 OpenAlex가 가상 DOI에 돌려준 404 하나뿐이고 도구가 `found: false`로 처리한다
+- [x] 로컬 적합성 검사 PASS: `node conformance/check_site.mjs http://localhost:5173/ --local-site --chrome <위 경로>`(규격 리포 `b33d11b`). 파일 검사 23개 PASS, S2(HTTPS)는 로컬이라 WARN, 페이지 검사 P1·P3·P5·P6 PASS, P2(실제 모델 수용)는 `CONFORMANCE_OTARI_API_KEY`가 없어 INFO, P4는 되돌릴 수 없는 액션이 없어 INFO
+- [x] GitHub 비공개 리포 `seyongk/agentic-paper-verifier`에 `main` push(`abea812`부터)
 
 ### 최종 폴리싱
 
 - [ ] Anthropic 네이티브 어댑터(`@anthropic-ai/sdk`, 사고 블록 재전달). 지금은 Anthropic의 OpenAI 호환 엔드포인트로 동작한다
 - [ ] 통계 도구를 다른 사이트에서도 쓰게 하는 coded tool 번들(Web Worker, SRI)
 - [ ] HTTPS 배포와 공개 URL 적합성 검사 통과
-- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기
-- [ ] 사용자: Devpost 계정 생성과 "Join hackathon"(지금 해 두기), 규정의 한국 참가 자격 확인
+- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기. 화면 확인에서 본 것: 그래프 노드 이름이 잘린다("Evidence & Code Veri…", "Statistics…"), 활동 로그의 에이전트 호출 인자가 이스케이프된 JSON 문자열로 보인다
+- [ ] 사용자: Otari 키 발급(비용 여부 확인). 그 키를 `CONFORMANCE_OTARI_API_KEY` 환경 변수로 두고 적합성 검사를 다시 돌려 P2(실제 모델이 페이지 요청을 받는지)를 확인한다. 키는 명령 인자나 파일에 남기지 않는다
+- [ ] 사용자: Devpost 챌린지 페이지 `https://cognizant-agenticweb.devpost.com/`(규격 리포에 적힌 주소)에서 "Join hackathon", 규정의 한국 참가 자격 확인. 계정 생성과 로그인은 끝남(2026-12-19)
 - [ ] 사용자: 데모 영상(2분 미만) 녹화, 2027-01-11 저녁(KST)까지 제출
 
 ## 열린 결정
 
 - 키 없는 체험: 결정함. 매니페스트의 기본 라우터는 실제 공급자(Otari, 방문자 키)로 두고, 키가 없을 때 화면에서 "Zero-Key Demo"(모델 선택만 대본으로 재생하고 도구·동의·파트너 호출은 실제로 실행)를 쓴다. 적합성 검사는 가짜 키를 넣어 실제 라우터 경로로 검사하므로 1단계에 영향이 없다. 비용이 드는 게시자 부담 프록시는 쓰지 않는다(쓰려면 사용자 승인).
-- 브라우저 실행 환경(사용자 승인 필요): 샌드박스를 켠 채 Chrome을 돌릴 방법을 정한다. 후보는 (1) 사용자가 sudo로 AppArmor 설정을 바꿔 user namespace를 허용, (2) 샌드박스를 유지하는 컨테이너, (3) 사용자의 다른 머신에서 검사.
+- 브라우저 실행 환경: 결정함(2026-12-19, 사용자 승인). 시스템 전체 설정(`kernel.apparmor_restrict_unprivileged_userns`)은 그대로 두고, 검사용 Chromium 바이너리 하나에만 AppArmor 프로필로 user namespace를 허용했다. 되돌리기: `sudo apparmor_parser -R /etc/apparmor.d/playwright-chromium && sudo rm /etc/apparmor.d/playwright-chromium`.
