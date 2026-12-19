@@ -69,9 +69,11 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [ ] Anthropic 네이티브 어댑터(`@anthropic-ai/sdk`, 사고 블록 재전달). 지금은 Anthropic의 OpenAI 호환 엔드포인트로 동작한다
 - [ ] 통계 도구를 다른 사이트에서도 쓰게 하는 coded tool 번들(Web Worker, SRI)
 - [ ] HTTPS 배포와 공개 URL 적합성 검사 통과
-- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기. 화면 확인에서 본 것: 그래프 노드 이름이 잘린다("Evidence & Code Veri…", "Statistics…"), 활동 로그의 에이전트 호출 인자가 이스케이프된 JSON 문자열로 보인다
+- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기. 화면 확인에서 찾은 노드 이름 잘림과 로그의 이스케이프된 JSON은 고쳤다
 - [ ] 사용자: Otari 키 발급(비용 여부 확인). 그 키를 `CONFORMANCE_OTARI_API_KEY` 환경 변수로 두고 적합성 검사를 다시 돌려 P2(실제 모델이 페이지 요청을 받는지)를 확인한다. 키는 명령 인자나 파일에 남기지 않는다
-- [ ] 사용자: Devpost 챌린지 페이지 `https://cognizant-agenticweb.devpost.com/`(규격 리포에 적힌 주소)에서 "Join hackathon", 규정의 한국 참가 자격 확인. 계정 생성과 로그인은 끝남(2026-12-19)
+- [x] Devpost 참가 신청(2026-12-19, 사용자). 챌린지 페이지 `https://cognizant-agenticweb.devpost.com/`에 마감 "2027년 1월 12일 @ 1:00am GMT+9", 상금 "$10,000 in cash"로 나온다
+- [ ] 사용자: 규정(Rules 탭)에서 한국 참가 자격 확인
+- [ ] 사용자: 사이트 URL이 정해지면 Devpost에서 "Create project"로 제출 초안을 만든다(지금은 하지 않아도 된다)
 - [ ] 사용자: 데모 영상(2분 미만) 녹화, 2027-01-11 저녁(KST)까지 제출
 
 ## 열린 결정
