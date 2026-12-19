@@ -58,16 +58,16 @@ export function ChatPanel({ session, className }: { session: Session; className?
           m.role === "user" ? (
             <div key={m.id} className="ml-8">
               {m.note && <p className="mb-1 text-right text-[11px] text-peer">{m.note}</p>}
-              <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 text-accent-fg">{m.text}</div>
+              <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 wrap-break-word text-accent-fg">{m.text}</div>
             </div>
           ) : m.role === "error" ? (
-            <div key={m.id} role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 text-bad">
+            <div key={m.id} role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 wrap-break-word text-bad">
               {m.text}
             </div>
           ) : (
             <div key={m.id} className="space-y-2">
               <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
-                <p className="text-[13px] leading-5 whitespace-pre-wrap">{m.text}</p>
+                <p className="text-[13px] leading-5 whitespace-pre-wrap wrap-break-word">{m.text}</p>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
@@ -79,7 +79,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
         )}
         {running && (
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
-            {live && <p className="mb-1 text-[13px] leading-5 whitespace-pre-wrap">{live}</p>}
+            {live && <p className="mb-1 text-[13px] leading-5 whitespace-pre-wrap wrap-break-word">{live}</p>}
             <p className="flex items-center gap-2 text-[12px] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
               {working}…
