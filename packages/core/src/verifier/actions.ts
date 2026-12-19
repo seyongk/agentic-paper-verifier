@@ -16,6 +16,29 @@ export type ReportStatus = "supported" | "contradicted" | "inconclusive" | "unve
 
 /** Longest part of a section that `read_paper_section` returns at once. */
 const SECTION_PART = 12000;
+/** Characters of numbered code lines returned per read; a longer file comes in parts of whole lines. */
+const CODE_PART = 16000;
+
+/**
+ * The part of a code file that starts at line `from` (1-based): whole numbered lines up to
+ * CODE_PART characters, so a part never ends inside a line the reader would then misread.
+ * A line too long to fit alone is cut and named in `cut`. `next` is the 0-based index after the part.
+ */
+function codePart(lines: string[], from: number): { rows: string[]; next: number; cut?: number } {
+  const rows: string[] = [];
+  let size = 0;
+  let next = from - 1;
+  let cut: number | undefined;
+  for (; next < lines.length; next++) {
+    const row = `${String(next + 1).padStart(3)}  ${lines[next]}`;
+    // `size` counts each row with the newline after it, so this is the joined length with `row` added.
+    if (rows.length && size + row.length > CODE_PART) break;
+    if (row.length > CODE_PART) cut = next + 1;
+    rows.push(row.slice(0, CODE_PART));
+    size += row.length + 1;
+  }
+  return cut === undefined ? { rows, next } : { rows, next, cut };
+}
 
 /** The report the Synthesis agent publishes to the page through `publish_report`. */
 export interface PublishedReport {
@@ -113,8 +136,15 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
     },
     {
       name: "read_code_file",
-      description: "Read an analysis code file attached to the loaded paper, by its path from get_paper_outline.",
-      inputSchema: { type: "object", properties: { path: { type: "string", description: "File path, e.g. \"analysis/main.py\"." } }, required: ["path"] },
+      description: `Read an analysis code file attached to the loaded paper, by its path from get_paper_outline, with numbered lines. A file whose numbered lines pass ${CODE_PART.toLocaleString("en-US")} characters comes in parts of whole lines; every part lists part_starts, the from_line of each part, so you can ask for all the remaining parts at once.`,
+      inputSchema: {
+        type: "object",
+        properties: {
+          path: { type: "string", description: "File path, e.g. \"analysis/main.py\"." },
+          from_line: { type: "integer", description: "Line to start at; 1 or left out for the start of the file.", minimum: 1 },
+        },
+        required: ["path"],
+      },
       effect: "read",
       origin,
       handler: async (args) => {
@@ -122,8 +152,27 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         if (!paper) return noPaper();
         const file = (paper.code ?? []).find((f) => f.path === String(args["path"]));
         if (!file) return { outcome: "failed", data: `No code file "${String(args["path"])}". Files: ${(paper.code ?? []).map((f) => f.path).join(", ") || "none"}.` };
-        const numbered = file.content.split("\n").map((l, i) => `${String(i + 1).padStart(3)}  ${l}`).join("\n");
-        return ok({ path: file.path, language: file.language ?? "text", content: numbered.slice(0, 16000) });
+        const lines = file.content.split("\n");
+        const from = typeof args["from_line"] === "number" ? args["from_line"] : 1;
+        if (!Number.isInteger(from) || from < 1 || from > lines.length) {
+          return { outcome: "failed", data: `Line ${String(args["from_line"])} is outside this file, which has ${lines.length} lines.` };
+        }
+        const { rows, next, cut } = codePart(lines, from);
+        const head = { path: file.path, language: file.language ?? "text", content: rows.join("\n") };
+        if (from === 1 && next === lines.length && cut === undefined) return ok(head);
+        // Where every part from line 1 starts, so a reader can ask for the rest in one step
+        // rather than one step per part.
+        const starts: number[] = [];
+        for (let at = 1; at <= lines.length; at = codePart(lines, at).next + 1) starts.push(at);
+        return ok({
+          ...head,
+          first_line: from,
+          last_line: next,
+          total_lines: lines.length,
+          ...(next < lines.length ? { next_line: next + 1 } : {}),
+          part_starts: starts,
+          ...(cut !== undefined ? { line_cut_short: cut } : {}),
+        });
       },
     },
     {

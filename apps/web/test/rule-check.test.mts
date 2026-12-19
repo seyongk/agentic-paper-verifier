@@ -492,6 +492,58 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(ms.length === 4 && ms.every((x: any) => x.status === "inconclusive") && ms.slice(1).every((x: any) => x.evidence[0].startsWith("Table 1:")), `a table after the references is read and its note quoted (${ms.map((x: any) => x.status).join(",")})`);
 }
 
+// 22. Round 25: attached analysis code. The rules name it as unread; read_code_file returns a long file in parts of whole lines.
+{
+  const head = "Effects of practice on Stroop interference\nA. Author\nhttps://doi.org/10.1234/abcd.5678\n\nResults\nInterference was smaller after practice, t(29) = 2.10, p = .045.\n";
+  openalex = { title: "Effects of practice on Stroop interference", publication_year: 2022, is_retracted: false };
+  const withCode: PaperDocument = { ...parsePlainTextPaper(head), code: [{ path: "analysis.py", language: "python", content: "import scipy.stats as st\nprint(st.ttest_rel(a, b))" }] };
+  const checked = await run(withCode);
+  expect(/The rules do not read code, so “analysis\.py” was not read\./.test(checked.res.answer), `the answer names the unread attached file (${checked.res.answer.slice(-160)})`);
+  expect(/and the attached code \(“analysis\.py”\) was not read; a live model/.test(checked.report?.summary ?? ""), "the summary names the unread attached file");
+  const two = await run({ ...withCode, code: [...withCode.code!, { path: "models.R", language: "r", content: "lm(y ~ x)" }] });
+  expect(/so “analysis\.py” and “models\.R” were not read\./.test(two.res.answer) && /\(“analysis\.py” and “models\.R”\) was not read/.test(two.report?.summary ?? ""), "two attached files are listed with “and”");
+  const asked = await run(withCode, "Does the analysis code match the Methods?");
+  expect(/add an API key in the model bar to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
+  const bare = await run({ ...parsePlainTextPaper("A note\n\nResults\nIt worked."), code: withCode.code! });
+  expect(/to have a live model read the paper and “analysis\.py”\./.test(bare.res.answer), `nothing to recompute: the answer still names the attached file (${bare.res.answer.slice(-90)})`);
+  const none = await run(parsePlainTextPaper(head), "Does the analysis code match the Methods?");
+  expect(/this paper has no code attached/.test(none.res.answer) && !/do not read code/.test((await run(parsePlainTextPaper(head))).res.answer), "without code: no attached-file wording");
+
+  const lines = Array.from({ length: 2000 }, (_, i) => `x_${i + 1} = compute(${i + 1})  # step ${i + 1}`);
+  const paper: PaperDocument = { ...parsePlainTextPaper(head), code: [{ path: "long.py", language: "python", content: lines.join("\n") }, { path: "wide.py", language: "python", content: `a = 1\n${"y".repeat(20000)}\nb = 2` }, { path: "short.py", language: "python", content: "a = 1\nb = 2" }] };
+  const read = createVerifierActions({ origin: "http://localhost:5173", getPaper: () => paper, onReport: () => {}, fetch: fakeFetch }).find((a) => a.name === "read_code_file")!;
+  const call = async (args: Record<string, unknown>) => (await read.handler(args as any, {} as any)) as any;
+  const short = await call({ path: "short.py" });
+  expect(JSON.stringify(short.data) === JSON.stringify({ path: "short.py", language: "python", content: "  1  a = 1\n  2  b = 2" }), "a short file comes whole, without part fields");
+  const seen: number[] = [];
+  let part = await call({ path: "long.py" });
+  let parts = 0;
+  while (part.outcome === "succeeded" && parts < 20) {
+    parts++;
+    const nums = String(part.data.content).split("\n").map((r) => Number(r.trim().split(/\s+/)[0]));
+    expect(part.data.content.length <= 16000 && nums[0] === part.data.first_line && nums.at(-1) === part.data.last_line && part.data.total_lines === 2000, `part ${parts}: lines ${part.data.first_line}-${part.data.last_line}, ${part.data.content.length} chars`);
+    seen.push(...nums);
+    if (!part.data.next_line) break;
+    part = await call({ path: "long.py", from_line: part.data.next_line });
+  }
+  expect(parts > 1 && seen.length === 2000 && seen.every((n, i) => n === i + 1), `a long file comes in ${parts} parts that hold every line once`);
+  // The first part names every part's start, so the rest can be asked for in one model step.
+  const first = await call({ path: "long.py" });
+  const starts: number[] = first.data.part_starts;
+  const atOnce = await Promise.all(starts.map((n) => call({ path: "long.py", from_line: n })));
+  const joined = atOnce.map((r) => r.data.content).join("\n").split("\n").map((r: string) => Number(r.trim().split(/\s+/)[0]));
+  expect(starts.length === parts && starts[0] === 1 && atOnce.every((r) => JSON.stringify(r.data.part_starts) === JSON.stringify(starts)) && joined.length === 2000 && joined.every((n: number, i: number) => n === i + 1), `part_starts ${JSON.stringify(starts)} fetch every line once, in one step`);
+  const exact = `${"z".repeat(7995)}\n${"z".repeat(7994)}`; // two numbered rows of 8,000 and 7,999 characters and a newline
+  const fits = await createVerifierActions({ origin: "http://localhost:5173", getPaper: () => ({ ...paper, code: [{ path: "exact.py", content: exact }] }), onReport: () => {}, fetch: fakeFetch }).find((a) => a.name === "read_code_file")!.handler({ path: "exact.py" }, {} as any) as any;
+  expect(fits.data.content.length === 16000 && fits.data.first_line === undefined, `numbered lines of exactly 16,000 characters come whole (${fits.data.content.length})`);
+  const before = await call({ path: "wide.py" });
+  const wide = await call({ path: "wide.py", from_line: before.data.next_line });
+  expect(before.data.last_line === 1 && before.data.line_cut_short === undefined, "a part stops before an over-long line rather than cutting it");
+  expect(wide.data.line_cut_short === 2 && wide.data.last_line === 2 && wide.data.next_line === 3 && wide.data.content.length === 16000, `an over-long line comes alone, cut and named (${JSON.stringify({ ...wide.data, content: undefined })})`);
+  const past = await call({ path: "long.py", from_line: 2001 });
+  expect(past.outcome === "failed" && /outside this file, which has 2000 lines/.test(past.data), "a line past the end fails and says how many lines there are");
+}
+
 // 7. The sample paper itself still runs the scripted demo.
 {
   const { res, verdicts } = await run(DEMO_PAPER);
