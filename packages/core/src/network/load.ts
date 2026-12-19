@@ -109,6 +109,7 @@ export function resolveCodedTools(site: LoadedSite): { bundleUrl: string; integr
 }
 
 export interface LoadNetworkOptions {
+  /** The page's registered site actions, for its own network only (see `NetworkValidationOptions.siteActions`). */
   siteActions?: ReadonlySet<string>;
   /** True when the host can run coded tools (`RuntimeHost.codedTools`). */
   codedTools?: boolean;
