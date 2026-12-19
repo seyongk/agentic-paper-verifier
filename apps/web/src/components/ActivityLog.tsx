@@ -34,7 +34,7 @@ export function ActivityLog({ session, className }: { session: Session; classNam
       >
         {rows.length === 0 && <p className="px-3 py-2 text-[12px] text-faint">Each agent step, tool call, consent answer and limit appears here as it happens.</p>}
         {rows.map((r) => (
-          <Row key={r.id} r={r} />
+          <LogLine key={r.id} r={r} />
         ))}
       </div>
     </Panel>
@@ -43,7 +43,7 @@ export function ActivityLog({ session, className }: { session: Session; classNam
 
 /** One log line. `logRows` hands back the same object for an event, so a line renders once. Its
  *  full value stays in the page while closed, so find-in-page can reach and open it. */
-const Row = memo(function Row({ r }: { r: LogRow }) {
+export const LogLine = memo(function LogLine({ r }: { r: LogRow }) {
   const line = (
     <>
       <span className="w-11 shrink-0 text-right font-mono text-[10.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
