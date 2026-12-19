@@ -329,6 +329,11 @@ export interface ModelRequest {
 export type ModelChunk =
   | { type: "text"; delta: string }
   | { type: "tool_call"; call: ChatToolCall }
+  /**
+   * `finishReason` is the provider's own value, except that the Anthropic router maps its known
+   * stop reasons to `stop`, `tool_calls`, `length` and `refusal` and passes others through. The
+   * engine fails the agent on `length` or `max_tokens` (cut off at the output or context-window limit).
+   */
   | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue };
 
 /** A model transport. Implementations: OpenAI-compatible HTTP (+SSE), native Anthropic Messages API, scripted demo. */

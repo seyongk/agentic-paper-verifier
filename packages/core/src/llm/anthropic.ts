@@ -98,7 +98,14 @@ export function withoutDeclinedPartial(content: Anthropic.Beta.BetaContentBlock[
   return content.filter((b, i) => i >= cut || (b.type === "text" && b.text !== "") || b.type === "fallback");
 }
 
-const FINISH: Record<string, string> = { end_turn: "stop", tool_use: "tool_calls", max_tokens: "length", refusal: "refusal" };
+// Both limits cut the turn off mid-output, so both map to `length`, which the engine refuses to use.
+const FINISH: Record<string, string> = {
+  end_turn: "stop",
+  tool_use: "tool_calls",
+  max_tokens: "length",
+  model_context_window_exceeded: "length",
+  refusal: "refusal",
+};
 
 export interface AnthropicRouterOptions {
   fetch?: typeof fetch;
@@ -196,9 +203,10 @@ export class AnthropicRouter implements LlmRouter {
     const stop = message.stop_reason ?? "end_turn";
     const content = withoutDeclinedPartial(message.content);
     const toolUses = content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
-    // A refusal or the token limit can cut a tool_use off mid-input; never run that turn's tools.
-    if (stop === "max_tokens" && toolUses.length) {
-      throw new RuntimeError("model_error", `The model's tool call was cut off at the ${params.max_tokens}-token output limit.`, this.origin);
+    // A refusal, the output limit or the context window can cut a tool_use off mid-input; never run that turn's tools.
+    if (FINISH[stop] === "length" && toolUses.length) {
+      const limit = stop === "max_tokens" ? `the ${params.max_tokens}-token output limit` : "the model's context window";
+      throw new RuntimeError("model_error", `The model's tool call was cut off at ${limit}.`, this.origin);
     }
     if (stop !== "refusal") {
       for (const block of toolUses) {

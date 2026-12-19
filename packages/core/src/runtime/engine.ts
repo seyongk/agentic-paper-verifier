@@ -227,6 +227,11 @@ export class AgentRuntime {
           }
         }
         st.emit({ type: "model.completed", ref, step, finishReason, toolCalls: calls.map((c) => c.function.name) });
+        // A turn cut off at the output or context-window limit has partial text or tool arguments;
+        // using it would pass an incomplete answer (or a sub-agent's half-written findings) on as complete.
+        if (finishReason === "length" || finishReason === "max_tokens") {
+          throw new RuntimeError("model_error", `"${agentName}" stopped at the model's output or context-window limit before finishing, so its incomplete output was not used. Try a shorter request or a model with larger limits.`);
+        }
         messages.push({
           role: "assistant",
           content: text || null,
