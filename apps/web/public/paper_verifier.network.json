@@ -70,13 +70,13 @@
           "required": ["claims"]
         }
       },
-      "instructions": "You verify claims about the research paper loaded on the {site_name} page, using deterministic checks rather than opinion.\n{evidence_rules}\nFor each claim, run every check that applies:\n- a reported test statistic with p: website_check_p_value, copying statistic, df and p exactly as printed;\n- a mean of integer data (ages, Likert items, counts) with its n: website_grim_check;\n- a percentage with a count and total: website_check_percentage;\n- a claim about the analysis (tests used, exclusions, one- or two-tailed): read the code with website_read_code_file and compare it line by line with the Methods text;\n- the paper's public record (DOI, retraction): website_lookup_scholarly_record, which contacts OpenAlex after the visitor agrees.\nReturn a JSON array, one item per claim: {\"claim_id\", \"status\": \"supported\"|\"contradicted\"|\"inconclusive\"|\"unverifiable\", \"confidence\" 0-1, \"rationale\" in one or two sentences, \"evidence\": short strings citing the tool and the numbers it returned, with code line numbers when relevant}. A claim with no applicable check and no support in the text is unverifiable, not supported.",
+      "instructions": "You verify claims about the research paper loaded on the {site_name} page, using deterministic checks rather than opinion.\n{evidence_rules}\nFor each claim, run every check that applies:\n- a reported test statistic with p: check_p_value, copying statistic, df and p exactly as printed;\n- a mean of integer data (ages, Likert items, counts) with its n: grim_check;\n- a percentage with a count and total: check_percentage;\n- a claim about the analysis (tests used, exclusions, one- or two-tailed): read the code with website_read_code_file and compare it line by line with the Methods text;\n- the paper's public record (DOI, retraction): website_lookup_scholarly_record, which contacts OpenAlex after the visitor agrees.\nReturn a JSON array, one item per claim: {\"claim_id\", \"status\": \"supported\"|\"contradicted\"|\"inconclusive\"|\"unverifiable\", \"confidence\" 0-1, \"rationale\" in one or two sentences, \"evidence\": short strings citing the tool and the numbers it returned, with code line numbers when relevant}. A claim with no applicable check and no support in the text is unverifiable, not supported.",
       "tools": [
         "website_search_paper",
         "website_read_paper_section",
-        "website_check_p_value",
-        "website_grim_check",
-        "website_check_percentage",
+        "check_p_value",
+        "grim_check",
+        "check_percentage",
         "website_read_code_file",
         "website_lookup_scholarly_record"
       ]
@@ -100,9 +100,30 @@
     { "name": "website_get_paper_outline", "toolbox": "website_get_paper_outline" },
     { "name": "website_read_paper_section", "toolbox": "website_read_paper_section" },
     { "name": "website_search_paper", "toolbox": "website_search_paper" },
-    { "name": "website_check_p_value", "toolbox": "website_check_p_value" },
-    { "name": "website_grim_check", "toolbox": "website_grim_check" },
-    { "name": "website_check_percentage", "toolbox": "website_check_percentage" },
+    {
+      "name": "check_p_value",
+      "class": "verifier_tools.CheckPValue",
+      "function": {
+        "description": "Recompute a p value from a reported test statistic and degrees of freedom (statcheck method) and say whether the reported p is consistent. Copy numbers exactly as printed in the paper. Runs as a sandboxed coded tool.",
+        "parameters": {"type": "object", "properties": {"test": {"type": "string", "enum": ["t", "F", "chi2", "z", "r"], "description": "Test statistic type."}, "value": {"type": "string", "description": "Statistic as printed, e.g. \"2.10\"."}, "df1": {"type": "number", "description": "Degrees of freedom (first df for F; n − 2 for r). Omit for z."}, "df2": {"type": "number", "description": "Second degrees of freedom, for F only."}, "reported_p": {"type": "string", "description": "p as printed, e.g. \".02\"."}, "comparator": {"type": "string", "enum": ["=", "<", ">"], "description": "How p was reported."}}, "required": ["test", "value", "reported_p", "comparator"]}
+      }
+    },
+    {
+      "name": "grim_check",
+      "class": "verifier_tools.GrimCheck",
+      "function": {
+        "description": "GRIM test: is a reported mean of integer data (e.g. ages, Likert items) possible for the sample size? Copy the mean exactly as printed. Runs as a sandboxed coded tool.",
+        "parameters": {"type": "object", "properties": {"mean": {"type": "string", "description": "Mean as printed, e.g. \"20.47\"."}, "n": {"type": "integer", "description": "Sample size.", "minimum": 1}, "items": {"type": "integer", "description": "Items averaged per participant; default 1.", "minimum": 1}}, "required": ["mean", "n"]}
+      }
+    },
+    {
+      "name": "check_percentage",
+      "class": "verifier_tools.CheckPercentage",
+      "function": {
+        "description": "Check that a reported percentage matches its count and total. Runs as a sandboxed coded tool.",
+        "parameters": {"type": "object", "properties": {"count": {"type": "number", "description": "Count, e.g. 41."}, "total": {"type": "number", "description": "Total, e.g. 60."}, "reported_percent": {"type": "string", "description": "Percentage as printed, without %, e.g. \"73.2\"."}}, "required": ["count", "total", "reported_percent"]}
+      }
+    },
     { "name": "website_read_code_file", "toolbox": "website_read_code_file" },
     { "name": "website_lookup_scholarly_record", "toolbox": "website_lookup_scholarly_record" },
     { "name": "website_publish_report", "toolbox": "website_publish_report" }

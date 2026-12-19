@@ -12,6 +12,7 @@
   "scripts": {
     "dev": "npm run dev -w @apv/web",
     "build": "npm run build -w @apv/core && npm run build -w @apv/web",
+    "build:coded-tools": "node scripts/build-coded-tools.mjs",
     "typecheck": "npm run typecheck --workspaces --if-present",
     "test": "npm run test --workspaces --if-present"
   },

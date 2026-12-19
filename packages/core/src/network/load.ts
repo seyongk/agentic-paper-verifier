@@ -1,6 +1,7 @@
 import { RuntimeError } from "../errors.ts";
 import type { AgentManifest, AgentSpec, LinksFile, LoadedNetwork, ManifestNetworkEntry, ValidationIssue } from "../types.ts";
 import { isLoopback } from "../util.ts";
+import { isCodedTool } from "./classify.ts";
 import { validateLinks, validateManifest, validateNetworkDefinition } from "./validate.ts";
 
 /**
@@ -90,8 +91,27 @@ export function findNetworkEntry(manifest: AgentManifest, name: string, origin: 
   return entry;
 }
 
+/**
+ * The site's declared coded-tool bundle, resolved against its site base. Only a bundle on the
+ * site's own origin is used: fetching one elsewhere would contact a party nobody approved.
+ */
+export function resolveCodedTools(site: LoadedSite): { bundleUrl: string; integrity: string | null } | null {
+  const meta = site.manifest.coded_tools;
+  if (!meta) return null;
+  let url: URL;
+  try {
+    url = new URL(meta.bundle, site.siteBase);
+  } catch {
+    return null;
+  }
+  if (url.origin !== new URL(site.siteBase).origin) return null;
+  return { bundleUrl: url.href, integrity: meta.integrity ?? null };
+}
+
 export interface LoadNetworkOptions {
   siteActions?: ReadonlySet<string>;
+  /** True when the host can run coded tools (`RuntimeHost.codedTools`). */
+  codedTools?: boolean;
   fetch?: typeof fetch;
   signal?: AbortSignal;
   /** Called with validation issues before an invalid network is rejected. */
@@ -105,9 +125,11 @@ export async function loadNetwork(site: LoadedSite, name: string, opts: LoadNetw
   const definitionUrl = new URL(entry.hocon, site.siteBase).href;
   const raw = await fetchPublicJson(definitionUrl, opts.fetch ?? fetch, opts.signal);
   const links = site.links?.networks[name] ?? {};
+  const bundle = opts.codedTools ? resolveCodedTools(site) : null;
   const result = validateNetworkDefinition(raw, {
     frontMan: entry.front_man,
     links,
+    codedTools: bundle !== null,
     ...(opts.siteActions ? { siteActions: opts.siteActions } : {}),
   });
   if (!result.ok || !result.value) {
@@ -116,7 +138,9 @@ export async function loadNetwork(site: LoadedSite, name: string, opts: LoadNetw
     throw new RuntimeError("invalid_network", `Network "${name}" from ${origin} is invalid: ${first?.message ?? "unknown error"}`, origin);
   }
   const agents = new Map<string, AgentSpec>(result.value.tools.map((a) => [a.name, a]));
+  const usesCoded = bundle !== null && result.value.tools.some(isCodedTool);
   return {
+    ...(usesCoded ? { codedTools: bundle } : {}),
     name,
     siteBase: site.siteBase,
     origin,

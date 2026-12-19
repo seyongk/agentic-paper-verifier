@@ -1,7 +1,7 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { Background, BackgroundVariant, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, useReactFlow, type Edge, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
-import { isLlmAgent, type LoadedNetwork } from "@apv/core";
+import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
 import { AGENT_INFO, TOOL_GROUPS, deriveTrace, groupOfTool, humanize, netKeyOfUrl, type NodeState, type Status, type Tone } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Panel, TONE, cx } from "./ui.tsx";
@@ -85,7 +85,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
       const from = `agent:${spec.name}`;
       let to: string | null = null;
       if (network.agents.has(ref) && isLlmAgent(network.agents.get(ref)!)) to = `agent:${ref}`;
-      else if (ref.startsWith("website_")) {
+      else if (ref.startsWith("website_") || (network.agents.has(ref) && isCodedTool(network.agents.get(ref)!))) {
         const g = groupOfTool(ref);
         if (g) {
           to = `tool:${g}`;

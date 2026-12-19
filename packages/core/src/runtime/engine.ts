@@ -1,6 +1,6 @@
 import { RuntimeError, toErrorInfo } from "../errors.ts";
 import { McpHttpClient } from "../mcp/client.ts";
-import { classifyToolRef, isLlmAgent } from "../network/classify.ts";
+import { classifyToolRef, isCodedTool, isLlmAgent } from "../network/classify.ts";
 import { loadNetwork, loadSite, parsePeerRef } from "../network/load.ts";
 import type {
   ActionResult,
@@ -48,7 +48,8 @@ type ToolTarget =
   | { kind: "agent"; agent: string }
   | { kind: "site_action"; action: SiteActionDefinition }
   | { kind: "peer_network"; ref: string; label: string }
-  | { kind: "mcp"; client: McpHttpClient; tool: string; schema: McpToolDescriptor["inputSchema"] };
+  | { kind: "mcp"; client: McpHttpClient; tool: string; schema: McpToolDescriptor["inputSchema"] }
+  | { kind: "coded_tool"; name: string; className: string };
 
 interface PreparedTools {
   schemas: ModelToolSchema[];
@@ -280,6 +281,17 @@ export class AgentRuntime {
           add(c.name, description, sub.function?.parameters ?? DEFAULT_INQUIRY_SCHEMA, { kind: "agent", agent: c.name });
           break;
         }
+        case "coded": {
+          const sub = net.agents.get(c.name);
+          if (!sub || !isCodedTool(sub)) break;
+          if (!net.codedTools || !this.host.codedTools) {
+            out.notes.push(`The coded tool "${c.name}" is not available in this browser.`);
+            break;
+          }
+          const description = sub.function?.description ?? sub.description ?? c.name;
+          add(c.name, description, sub.function?.parameters ?? { type: "object", properties: {} }, { kind: "coded_tool", name: c.name, className: sub.class });
+          break;
+        }
         case "site_action": {
           const action = scope.siteActions.get(c.action);
           if (!action) {
@@ -382,7 +394,9 @@ export class AgentRuntime {
           ? target.schema
           : target.kind === "agent"
             ? (scope.network.agents.get(target.agent)?.function?.parameters ?? DEFAULT_INQUIRY_SCHEMA)
-            : DEFAULT_INQUIRY_SCHEMA;
+            : target.kind === "coded_tool"
+              ? (scope.network.agents.get(target.name)?.function?.parameters ?? { type: "object", properties: {} })
+              : DEFAULT_INQUIRY_SCHEMA;
     const problems = validateArgs(normalizeSchema(schema), args);
     const targetLabel = this.targetLabel(scope, target);
     st.emit({ type: "tool.called", ref, callId, tool, kind: kindOf(target), target: targetLabel, args });
@@ -415,6 +429,8 @@ export class AgentRuntime {
         return target.ref;
       case "mcp":
         return `${target.client.origin} · ${target.tool}`;
+      case "coded_tool":
+        return `${scope.network.origin} · ${target.name} (sandboxed)`;
     }
   }
 
@@ -437,6 +453,13 @@ export class AgentRuntime {
         const res = await target.client.callTool(target.tool, args, st.signal);
         if (res.isError) throw new RuntimeError("tool_error", res.text || "The MCP tool reported an error.", target.client.origin);
         return { text: res.text, outcome: "succeeded", result: preview(res.text, 4000) };
+      }
+      case "coded_tool": {
+        // prepareTools offers coded tools only when both are present.
+        const bundle = scope.network.codedTools!;
+        const data = await this.host.codedTools!.run({ ...bundle, className: target.className, args, signal: st.signal });
+        const payload: JsonObject = { outcome: "succeeded", data };
+        return { text: toModelText(payload), outcome: "succeeded", result: payload };
       }
     }
   }
@@ -494,6 +517,7 @@ export class AgentRuntime {
       peer = await loadNetwork(site, peerRef.name, {
         fetch: this.doFetch,
         signal: st.signal,
+        codedTools: this.host.codedTools !== undefined,
         onIssues: (issues) => st.emit({ type: "network.invalid", network: peerRef.name, origin: peerRef.origin, issues }),
       });
       st.peers.set(peerRef.key, peer);

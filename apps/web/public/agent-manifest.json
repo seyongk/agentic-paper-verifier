@@ -35,15 +35,16 @@
     "direct_mcp_requires_cors": true,
     "public_mcp_facade": false
   },
+  "coded_tools": {
+    "bundle": "verifier-tools.js",
+    "integrity": "sha384-ryehePHMtvyElOXtWl4OIGkRCnu71HdoDr4BQOewt5oIiDYT/6u1eI/IOMlsitW+"
+  },
   "actions": {
     "version": 1,
     "agentTools": [
       "get_paper_outline",
       "read_paper_section",
       "search_paper",
-      "check_p_value",
-      "grim_check",
-      "check_percentage",
       "read_code_file",
       "lookup_scholarly_record",
       "publish_report"
@@ -53,9 +54,6 @@
         "get_paper_outline",
         "read_paper_section",
         "search_paper",
-        "check_p_value",
-        "grim_check",
-        "check_percentage",
         "read_code_file",
         "lookup_scholarly_record"
       ],
