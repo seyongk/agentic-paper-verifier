@@ -97,4 +97,13 @@ https://apv-methods-critic.pages.dev/
 
 ## Image gallery
 
-스크린샷은 따로 준비한다(`docs/GOAL.md`의 개선 후보). 공개 사이트를 1920x1080 라이트 테마로 찍은 화면을 쓴다.
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 2026-12-19에 공개 사이트를 1920x1080(16:9)으로 Zero-Key Demo에서 찍은 PNG다(장당 약 0.5 MB). Devpost의 이미지 크기·비율 권장값은 확인하지 못했으므로, 올리는 화면이 제한을 알려 주면 그에 맞춘다.
+
+| 파일 | 캡션 |
+| - | - |
+| `1-evidence-code-line.png` | `On the fictional sample paper with planted errors, clicking a code citation in the report jumps to that line: line 16 runs a one-tailed test, while the Methods section says two-tailed.` |
+| `2-consent.png` | `Before a tool contacts a third-party service, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
+| `3-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network ran in this browser only after the visitor agreed.` |
+| `4-published-network.png` | `The Agent Inspector shows the network definition the site publishes, validated, with its cross-origin header.` |
+| `5-called-by-another-site.png` | `A call simulated from the Agent Inspector: a pretend site (caller.example) uses our network as a tool, and our statistics check, a sandboxed coded tool, recomputes the p value in the visitor's browser.` |
+| `6-report-dark.png` | `Dark theme: the claim-by-claim report, with the Methods passage a verdict cites highlighted in the paper.` |
