@@ -7,7 +7,7 @@ export const DEFAULT_LIMITS: ExecutionLimits = {
   maxRemoteCalls: 12,
   maxConcurrency: 4,
   maxElapsedMs: 180_000,
-  maxStepsPerAgent: 10,
+  maxStepsPerAgent: 12,
   maxHistoryMessages: 20,
 };
 
