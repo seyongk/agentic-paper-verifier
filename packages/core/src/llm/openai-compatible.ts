@@ -147,6 +147,8 @@ export class OpenAICompatibleRouter implements LlmRouter {
     }
     const headers: Record<string, string> = { "Content-Type": "application/json", Accept: "text/event-stream" };
     if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
+    // Anthropic's OpenAI-compatible endpoint refuses browser CORS requests without this opt-in.
+    if (this.origin === "https://api.anthropic.com") headers["anthropic-dangerous-direct-browser-access"] = "true";
     const body: Record<string, unknown> = {
       model: request.model,
       // providerContent belongs to other routers; strict providers reject unknown fields.
