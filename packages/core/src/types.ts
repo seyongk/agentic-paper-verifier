@@ -268,7 +268,7 @@ export type ProviderId = "openai" | "anthropic" | "gemini" | "openrouter" | "ota
 export interface RouterProfile {
   mode: "default" | "byok" | "demo";
   provider: ProviderId;
-  /** OpenAI-compatible base URL, e.g. `https://api.openai.com/v1`. Empty for `demo`. */
+  /** OpenAI-compatible base URL, e.g. `https://api.openai.com/v1`; `AnthropicRouter` uses only its origin. Empty for `demo`. */
   baseUrl: string;
   model: string;
   /** BYOK credential. Sent only to `baseUrl`, only in the Authorization header. */
@@ -313,7 +313,7 @@ export type ModelChunk =
   | { type: "tool_call"; call: ChatToolCall }
   | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue };
 
-/** A model transport. Implementations: OpenAI-compatible HTTP (+SSE), scripted demo. */
+/** A model transport. Implementations: OpenAI-compatible HTTP (+SSE), native Anthropic Messages API, scripted demo. */
 export interface LlmRouter {
   readonly profile: Omit<RouterProfile, "apiKey">;
   /** Origin model requests go to, for observability; `null` for an in-page router. */

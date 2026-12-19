@@ -61,7 +61,8 @@ there; the LLM agents still run.
 | `loadNetwork(site, name, { siteActions, fetch })` | Fetch, expand and validate one network; returns `LoadedNetwork` |
 | `validateManifest`, `validateNetworkDefinition`, `validateLinks` | Pure validators returning `ValidationResult` with `ValidationIssue[]` (`code`, `severity`, `path`, `message`) |
 | `new AgentRuntime(host).run(request)` | Run a loaded network; returns `RunResult`, streams `RuntimeEvent`s to `host.onEvent` |
-| `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, Anthropic's compatible endpoint, any compatible server) |
+| `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, any compatible server) |
+| `AnthropicRouter(profile)` | Native Claude Messages API router (`@anthropic-ai/sdk`, loaded on first use). Replays its own assistant turns from `providerContent` so thinking blocks go back unchanged, and asks for server-side refusal fallbacks (`fallbacks: "default"`) |
 | `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled Zero-Key Demo |
 | `createVerifierActions(env)` | The nine verifier site actions, bound to the page's current paper |
 
@@ -164,7 +165,7 @@ test fixtures:
 
 | Mode | Router | When |
 | - | - | - |
-| Live | `OpenAICompatibleRouter` with the visitor's key and provider | After the visitor saves a key |
+| Live | `AnthropicRouter` for Anthropic, `OpenAICompatibleRouter` for the other providers, with the visitor's key | After the visitor saves a key |
 | Zero-Key Demo | `ScriptedRouter` with the demo script ([`script.ts`](../apps/web/src/demo/script.ts)) | Before a key is saved, on the demo paper. Labelled on screen as a scripted replay: only the model's choices are scripted; site actions, consent, limits and the partner call run for real |
 
 The provider is detected from the key's prefix and can be changed in the provider
