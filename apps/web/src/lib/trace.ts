@@ -352,16 +352,18 @@ function who(ref: InvocationRef, main: LoadedNetwork | null): string {
   return main && ref.networkOrigin !== main.origin ? `${name} (${new URL(ref.networkOrigin).host})` : name;
 }
 
-/** Rows already built, per event (the buffer only appends): the log is rebuilt on every frame of a run. */
-let rowCache = { main: null as LoadedNetwork | null, rows: new WeakMap<RuntimeEvent, LogRow | null>() };
+/** Rows already built, per network and event (a buffer only appends): a log is rebuilt on every frame of a run. */
+const rowCaches = new WeakMap<object, WeakMap<RuntimeEvent, LogRow | null>>();
+const NO_NETWORK = {};
 
 export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | null): LogRow[] {
-  if (rowCache.main !== main) rowCache = { main, rows: new WeakMap() };
+  let cache = rowCaches.get(main ?? NO_NETWORK);
+  if (!cache) rowCaches.set(main ?? NO_NETWORK, (cache = new WeakMap()));
   const rows: LogRow[] = [];
   events.forEach((e, i) => {
     const id = `${e.runId}:${i}`;
-    let row = rowCache.rows.get(e);
-    if (row === undefined || (row && row.id !== id)) rowCache.rows.set(e, (row = logRow(e, id, main)));
+    let row = cache.get(e);
+    if (row === undefined || (row && row.id !== id)) cache.set(e, (row = logRow(e, id, main)));
     if (row) rows.push(row);
   });
   return rows;

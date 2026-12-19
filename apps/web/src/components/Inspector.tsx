@@ -14,11 +14,14 @@ import {
   type ValidationIssue,
 } from "@apv/core";
 import { VERIFIER_ACTIONS } from "@apv/core/verifier";
+import { DEMO_PAPER } from "../demo/paper.ts";
 import { CALLER_MARKER } from "../demo/script.ts";
 import { NETWORK_NAME, type Session } from "../session.ts";
+import { InteropChecks, type CheckState } from "./InteropChecks.tsx";
 import { Badge, Button, JsonView, cx } from "./ui.tsx";
 
-type Tab = "manifest" | "network" | "links" | "simulator";
+type Tab = "manifest" | "network" | "links" | "simulator" | "interop";
+type FileTab = Exclude<Tab, "simulator" | "interop">;
 
 interface FileView {
   url: string;
@@ -56,14 +59,29 @@ function callerNetwork(target: string): LoadedNetwork {
   };
 }
 
+/** Host and network name of a partner link, as the runtime would read it; null unless it names
+ *  a second origin the runtime can load from (https, or http on this computer; see fetchPublicJson). */
+function peerOf(link: string | undefined): { host: string; name: string } | null {
+  if (!link) return null;
+  try {
+    const ref = parsePeerRef(link, location.href);
+    const base = new URL(ref.siteBase);
+    const loopback = base.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(base.hostname);
+    return (base.protocol === "https:" || loopback) && base.origin !== location.origin ? { host: base.host, name: ref.name } : null;
+  } catch {
+    return null;
+  }
+}
+
 export function Inspector({ session, onClose }: { session: Session; onClose: () => void }) {
   const [tab, setTab] = useState<Tab>("manifest");
-  const [files, setFiles] = useState<Partial<Record<Exclude<Tab, "simulator">, FileView>>>({});
+  const [files, setFiles] = useState<Partial<Record<FileTab, FileView>>>({});
+  const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
   useEffect(() => {
     const base = new URL("/", location.href);
     const hocon = session.site?.manifest.networks.find((n) => n.name === NETWORK_NAME)?.hocon ?? "./paper_verifier.network.json";
-    const get = async (key: Exclude<Tab, "simulator">, path: string, check: (raw: unknown) => ValidationIssue[]) => {
+    const get = async (key: FileTab, path: string, check: (raw: unknown) => ValidationIssue[]) => {
       const url = new URL(path, base).href;
       try {
         const raw: unknown = await (await fetch(url, { credentials: "omit" })).json();
@@ -88,8 +106,12 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
     ["network", "paper_verifier.network.json"],
     ["links", "links.json"],
     ["simulator", "Call simulator"],
+    ["interop", "§6 checks"],
   ];
-  const file = tab === "simulator" ? null : files[tab];
+  const file = tab === "simulator" || tab === "interop" ? null : files[tab];
+  const partner = peerOf(session.userLinks["methods_critic"] ?? session.network?.links["methods_critic"]);
+  // Without a key the scripted model only verifies the sample paper, so the flow buttons would do nothing else.
+  const canAsk = !session.running && session.network !== null && (session.mode === "live" || session.paper?.id === DEMO_PAPER.id);
   const errors = file?.issues.filter((i) => i.severity === "error") ?? [];
   const warnings = file?.issues.filter((i) => i.severity === "warning") ?? [];
 
@@ -114,7 +136,7 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={cx("rounded-md px-2.5 py-1 text-[12px] whitespace-nowrap", t === "simulator" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
+              className={cx("rounded-md px-2.5 py-1 text-[12px] whitespace-nowrap", t === "simulator" || t === "interop" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
             >
               {label}
             </button>
@@ -123,6 +145,14 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {tab === "simulator" ? (
             <Simulator session={session} onClose={onClose} />
+          ) : tab === "interop" ? (
+            <InteropChecks
+              results={checks}
+              setResults={setChecks}
+              partner={partner}
+              onShowFile={setTab}
+              onAsk={canAsk ? (q) => (onClose(), session.send(q)) : null}
+            />
           ) : file ? (
             <>
               <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
