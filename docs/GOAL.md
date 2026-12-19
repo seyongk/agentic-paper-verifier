@@ -75,6 +75,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 모델이 출력 한도(`max_tokens`)에서 끊은 최종 답을 완성된 답처럼 받는 문제를 고친다(두 라우터 공통). 끊긴 답이면 실행을 실패로 돌리거나 화면에 알린다.
 - 다른 사이트 매니페스트의 `coded_tools.integrity`가 여러 해시(`sha384-A sha512-B`)이거나 `null`이면 그 사이트 전체를 불러오지 못한다. SRI 규칙대로 지원하는 가장 강한 해시를 고르고, `null`은 값 없음으로 받는다.
 - coded tool 워커는 자기 CSP 중 문자열 실행 차단만 스스로 확인한다. 네트워크 차단(`connect-src 'none'`)도 콘솔 오류를 내지 않고 확인할 방법을 찾아 넣는다.
+- 실행 중 불려 온 사이트(다른 사이트를 부르는 쪽이 아니라 불리는 쪽, 예: MCP 서버)도 리드 위 줄에 놓여, 그 연결선이 리드 노드를 가로지를 수 있다. 부르는 쪽과 불리는 쪽을 구분해 배치한다.
 - Devpost 제출 설명문 초안을 만든다. Devpost 프로젝트 설명 양식(작업 전에 양식을 확인한다)에 맞춰, 사용자가 그대로 붙여 넣을 수 있게 쓴다.
 
 ## 진행 상태
@@ -99,12 +100,12 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] Anthropic 네이티브 어댑터(`762c1b1`, `AnthropicRouter`, `@anthropic-ai/sdk` 1.21.0). 근거: 가짜 Messages API로 돌린 시험 10개 통과(변환, 스트리밍, 사고 블록 재전달, 거절, 출력 한도에서 끊긴 도구 호출, 키 거부, 키 없음, 중단, 답하는 중 fallback, 빈 입력). 데모 전체(모델 호출 16회, 도구 17회, 파트너 호출)를 이 라우터로 돌려 판정 8개가 기존과 같다. 공개 사이트에서 실제 Chromium으로 가짜 키를 보내 api.anthropic.com이 401과 `access-control-allow-origin: *`를 돌려준다(CORS 통과). 독립 검토(서브에이전트, Codex는 사용 한도)에서 중대 지적 1건(답하는 중 fallback 앞 블록 처리)을 고친 뒤 재검토 0건. 배포 후 공개 URL 적합성 검사 PASS
 - [x] 통계 도구를 다른 사이트에서도 쓰게 하는 coded tool 번들(Web Worker, SRI)(`70ceaa7`). p 값·GRIM·백분율 검사를 `verifier-tools.js`의 coded tool로 옮기고, 매니페스트의 `coded_tools.integrity`(sha384)로 실행 전에 확인한다. 번들마다 워커를 따로 두고, 워커는 CSP(네트워크·문자열 실행 차단)에 더해 도구 코드가 로드되기 전에 `navigator`, IndexedDB, 캐시, `BroadcastChannel`, 옛 파일시스템 API, blob URL 생성을 지운다. 근거: 공개 사이트에서 실제 Chromium으로 악성 번들을 돌려 외부 요청 0건, 저장소·문자열 실행 모두 차단. Zero-Key Demo 판정 8개가 기존과 같다. Inspector 호출 시뮬레이터(다른 사이트가 이 네트워크를 부름)가 방문자 브라우저 워커에서 `t(58) = 2.10, p = .02`를 다시 계산해 불일치를 찾는다. 공개 URL 적합성 검사 PASS(N12 포함). 독립 검토(서브에이전트, Codex는 사용 한도)에서 중대 지적 1건(모든 번들이 워커 하나를 같이 써서 다른 사이트 번들이 판정을 바꿀 수 있음)을 고친 뒤 재검토 중대 지적 0건
 - [x] HTTPS 배포와 공개 URL 적합성 검사 PASS(2026-12-19): 본 사이트 `https://agentic-paper-verifier.pages.dev/`, 파트너 사이트 `https://apv-methods-critic.pages.dev/`(Cloudflare Pages, 사용자 계정). `node conformance/check_site.mjs https://agentic-paper-verifier.pages.dev/ --chrome <Chromium 경로>`에서 S2(HTTPS)까지 PASS, P2·P4는 로컬과 같은 이유로 INFO. 실제 브라우저에서 검증 흐름과 파트너 호출이 공개 주소로 동작한다
-- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기. 화면 확인에서 찾은 노드 이름 잘림과 로그의 이스케이프된 JSON은 고쳤다
+- [x] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기(`393f283`, `427c301`). 녹화 대본은 `docs/DEMO.md`(장면 6개, 영어 내레이션 253단어). 화면: 보고서 근거를 누르면 논문 패널이 그 코드 줄이나 절로 이동해 강조하고(보고서가 검증한 논문이 열려 있을 때만), 긴 코드 줄은 줄바꿈하며, 실행 중 붙는 다른 사이트 노드는 리드 위에 놓여 그래프가 작아지지 않는다. 근거: 공개 사이트에서 대본 순서 전체를 1920x1080·1920x960 라이트, 1536x864·1920x1080 다크, 1280x720으로 촬영해 확인했고, 공개 URL 적합성 검사 PASS. 독립 검토(서브에이전트)에서 중대 지적 3건(내레이션의 과장 "every statistic", 다른 논문을 불러온 뒤에도 근거 링크가 새 논문을 가리킴, 배포 전 대본)을 고친 뒤 재검토 0건
 - [ ] 사용자: Otari 키 발급(비용 여부 확인). 그 키를 `CONFORMANCE_OTARI_API_KEY` 환경 변수로 두고 적합성 검사를 다시 돌려 P2(실제 모델이 페이지 요청을 받는지)를 확인한다. 키는 명령 인자나 파일에 남기지 않는다
 - [x] Devpost 참가 신청(2026-12-19, 사용자). 챌린지 페이지 `https://cognizant-agenticweb.devpost.com/`에 마감 "2027년 1월 12일 @ 1:00am GMT+9", 상금 "$10,000 in cash"로 나온다
 - [ ] 사용자: 규정(Rules 탭)에서 한국 참가 자격 확인
 - [ ] 사용자: Devpost에서 "Create project"로 제출 초안을 만든다. 사이트 URL은 본 사이트 `https://agentic-paper-verifier.pages.dev/`를 맨 앞에 둔다(심사 일괄 검사는 코드·영상·플랫폼 주소가 아닌 첫 URL만 검사한다, 규격 리포 `conformance/judging.md`)
-- [ ] 사용자: 데모 영상(2분 미만) 녹화, 2027-01-11 저녁(KST)까지 제출
+- [ ] 사용자: `docs/DEMO.md`대로 데모 영상(2분 미만, 본인 영어 내레이션)을 녹화해 YouTube에 공개로 올리고, 2027-01-11 저녁(KST)까지 제출
 
 ## 열린 결정
 
