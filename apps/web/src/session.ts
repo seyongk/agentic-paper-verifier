@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AgentRuntime,
+  AnthropicRouter,
   ConsentMemory,
   OpenAICompatibleRouter,
   ScriptedRouter,
@@ -135,13 +136,14 @@ export function useSession() {
 
   const makeRouter = useCallback((): LlmRouter => {
     if (!apiKey) return new ScriptedRouter(createDemoPolicy(() => paperRef.current?.id ?? null));
-    return new OpenAICompatibleRouter({
-      mode: "byok",
+    const profile = {
+      mode: "byok" as const,
       provider: settings.provider,
       baseUrl: baseUrlFor(settings.provider, apiKey, settings.baseUrl),
       model: settings.model || presetOf(settings.provider).model,
       apiKey,
-    });
+    };
+    return settings.provider === "anthropic" ? new AnthropicRouter(profile) : new OpenAICompatibleRouter(profile);
   }, [apiKey, settings]);
 
   /** Save a key; a recognised prefix picks its provider, as visitors expect. */

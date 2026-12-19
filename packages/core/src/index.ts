@@ -13,6 +13,8 @@ export { DEFAULT_LIMITS, MAX_LIMITS, resolveLimits } from "./runtime/limits.ts";
 export { filterSlyData, downstreamRule, upstreamRule, fromDownstreamRule } from "./runtime/sly.ts";
 export { DEFAULT_INQUIRY_SCHEMA, normalizeSchema, sanitizeToolName, validateArgs, argsToPrompt } from "./runtime/schemas.ts";
 export { OpenAICompatibleRouter, ToolCallAssembler } from "./llm/openai-compatible.ts";
+export { AnthropicRouter, toAnthropicMessages } from "./llm/anthropic.ts";
+export type { AnthropicRouterOptions } from "./llm/anthropic.ts";
 export { McpHttpClient } from "./mcp/client.ts";
 export { ScriptedRouter } from "./llm/scripted.ts";
 export type { ScriptedTurn, ScriptPolicy, ScriptedRouterOptions } from "./llm/scripted.ts";
