@@ -34,6 +34,8 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 | 1:16-1:38 | 오른쪽 위 `Agent Inspector`를 연다. `paper_verifier.network.json` 탭의 `Valid` 표시를 보여 준다. `Call simulator` 탭에서 `Run simulated call`을 누르고 동의 대화상자에서 `Allow`를 누른다. 답에 "inconsistent with reported p = .02"가 나오는 것을 보여 준다. | "Everything is published as open JSON: the manifest, the agent network and its links. Any agentic site can use this network as a tool. Here a simulated caller site asks about a p value, and our statistics tool runs in the caller's browser, in a sandboxed worker." |
 | 1:38-1:50 | 모델 바의 공급자 목록을 펼쳐 Otari, OpenAI, Anthropic, Google Gemini, OpenRouter, Other (OpenAI-compatible)를 보여 주고 닫는다. 주소창이 보이지 않으면 주소를 말로 읽는다. | "Bring your own key from five providers or any OpenAI-compatible endpoint; it goes only to the one you pick. Built on the Worldwide Agentic Web specification. Try it at agentic-paper-verifier.pages.dev." |
 
+시간이 남으면 넣을 수 있는 장면: 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 부른다. 매번 `Allow`로 답하면 동의 창이 세 번(서버 연결 1번, 도구 호출 2번) 뜨고, `Allow for this visit`을 고르면 줄어든다. 동의를 바로 누르면 약 7초 걸린다(로컬 측정). 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
+
 ## 녹화 뒤 확인
 
 - 길이가 2분 미만인지 확인한다(YouTube 업로드 화면에 표시된다).

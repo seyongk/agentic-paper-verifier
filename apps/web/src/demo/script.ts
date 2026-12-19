@@ -10,7 +10,7 @@ import { field, id, lastToolText, offers, result, stepOf, turnMessages } from ".
  * site actions actually returned, so the report reflects real computation.
  */
 
-type Agent = "lead" | "extractor" | "verifier" | "synthesis" | "critic" | "caller";
+type Agent = "lead" | "extractor" | "verifier" | "synthesis" | "effect" | "critic" | "caller";
 
 /** Marker of the external caller network that the Inspector's call simulator builds. */
 export const CALLER_MARKER = "You are the assistant of another website";
@@ -20,6 +20,7 @@ const MARKERS: Array<[Agent, string]> = [
   ["extractor", "You extract checkable claims"],
   ["verifier", "You verify claims about the research paper"],
   ["synthesis", "You write the verification report"],
+  ["effect", "You check effect sizes"],
   ["critic", "You are Methods Critic"],
   ["caller", CALLER_MARKER],
 ];
@@ -68,6 +69,14 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
     return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key in the model bar to verify your own paper." };
   }
   const wantsCritic = /critic|design|causal|confound|control group/i.test(input);
+  // An effect size question that names the critic or the design goes to the critic instead.
+  if (!wantsCritic && WANTS_EFFECT.test(input)) {
+    if (step === 0) return { toolCalls: [{ id: id("effect"), name: "evidence_verifier", arguments: { claims: EFFECT_CLAIM } }] };
+    const r = lastToolText(after, "effect");
+    if (r.startsWith("Error")) return { text: `I could not check the effect size: ${r.replace(/^Error from .*?: /, "")}` };
+    return { text: `Evidence & Code Verifier asked the Effect Size Checker, whose tools come from an MCP server on another site:\n\n${r}` };
+  }
+
   const offersCritic = (req.tools ?? []).some((t) => t.function.name === "methods_critic");
   if (wantsCritic) {
     if (!offersCritic) return { text: "The Methods Critic partner is not connected in this deployment, so I cannot ask it. Run a full verification instead, or connect a partner in Agent Inspector." };
@@ -142,6 +151,11 @@ function verifier(req: ModelRequest): ScriptedTurn {
     if (step === 0) return { toolCalls: [{ id: id("peerp"), name: "check_p_value", arguments: test }] };
     const r = result(after, "peerp");
     return { text: r?.ok ? String(field(r.data, "explanation") ?? r.raw) : `${CANNOT_RECOMPUTE} ${r?.raw ?? "the tool gave no result."}` };
+  }
+  if (WANTS_EFFECT.test(input)) {
+    if (!offers(req, (n) => n === "effect_size_checker")) return { text: "The Effect Size Checker is not part of this network." };
+    if (step === 0) return { toolCalls: [{ id: id("es"), name: "effect_size_checker", arguments: { request: EFFECT_REQUEST } }] };
+    return { text: lastToolText(after, "es") };
   }
   if (step === 0) {
     return {
@@ -270,6 +284,38 @@ function synthesis(req: ModelRequest): ScriptedTurn {
   };
 }
 
+/** The fifth sample query: an effect size and power question, answered through the Effect Size MCP server. */
+const WANTS_EFFECT = /effect size|cohen|\bpower\b/i;
+const EFFECT_CLAIM = "Check the effect size and power behind C1 (Results): t(58) = 2.10, p = .02, d = 0.54, independent groups of 30 each (Methods: 60 participants randomised 1:1).";
+const EFFECT_REQUEST = "Independent groups, n1 = 30, n2 = 30 (Methods). Reported t = 2.10 and d = 0.54 (Results). Check d against t, and give the power to detect d = 0.54 at alpha = .05, two-tailed.";
+
+/** The Effect Size Checker: both MCP tools at once, then their explanations as they came back. */
+function effectChecker(req: ModelRequest): ScriptedTurn {
+  const { after } = turnMessages(req);
+  if (!offers(req, (n) => n === "check_effect_size") || !offers(req, (n) => n === "power_t_test")) {
+    return { text: "The Effect Size MCP server is not available in this run (it was not approved, or could not be reached), so nothing was checked." };
+  }
+  if (stepOf(after) === 0) {
+    return {
+      toolCalls: [
+        { id: id("esd"), name: "check_effect_size", arguments: { design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.54" } },
+        { id: id("esp"), name: "power_t_test", arguments: { design: "independent", d: 0.54, n1: 30, n2: 30 } },
+      ],
+    };
+  }
+  // An MCP tool's result arrives as the text the server returned (here JSON), not wrapped like a site action's.
+  const line = (tag: string, tool: string) => {
+    const text = lastToolText(after, tag);
+    if (!text || text.startsWith("Error")) return `${tool}: not run (${text || "no result"})`;
+    try {
+      return `${tool}: ${String(field(JSON.parse(text) as JsonValue, "explanation") ?? text)}`;
+    } catch {
+      return `${tool}: ${text}`;
+    }
+  };
+  return { text: `${line("esd", "check_effect_size")}\n${line("esp", "power_t_test")}` };
+}
+
 const CRITIC_ANSWER =
   "The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) Sixty participants give low power for a medium effect; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.";
 
@@ -312,6 +358,8 @@ export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPo
         return verifier(req);
       case "synthesis":
         return synthesis(req);
+      case "effect":
+        return effectChecker(req);
       case "critic":
         return { text: CRITIC_ANSWER };
       case "caller":
