@@ -2,6 +2,7 @@ import { readFileSync } from "node:fs";
 import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
+import { isLoopback } from "../../packages/core/src/util.ts";
 
 // The public agent artifacts (agent-manifest.json, *.network.json) live in public/ so they
 // are served unchanged at the site base. Dev and preview servers send CORS headers on them,
@@ -11,11 +12,13 @@ const corsHeaders = { "Access-Control-Allow-Origin": "*" };
 /**
  * links.json binds the network's symbolic peer names to peer-network URLs. The partner's
  * address differs per deployment, so it comes from APV_METHODS_CRITIC_URL at build time
- * (dev default: the local partner site on port 5174). Without it, the slot stays unbound
- * and the runtime simply does not offer that partner.
+ * (dev default: the local partner site on port 5174). A build without it fails: a deploy with
+ * the slot silently unbound still passes Stage 1 conformance, so the mistake would go unseen.
+ * "none" leaves the slot unbound on purpose, and the runtime then does not offer that partner.
  */
-function linksJson(command: "serve" | "build"): Plugin {
-  const url = process.env["APV_METHODS_CRITIC_URL"] ?? (command === "serve" ? "http://localhost:5174/methods_critic" : undefined);
+export function linksJson(command: "serve" | "build"): Plugin {
+  const set = process.env["APV_METHODS_CRITIC_URL"]?.trim();
+  const url = set?.toLowerCase() === "none" ? undefined : set || (command === "serve" ? "http://localhost:5174/methods_critic" : undefined);
   const body = `${JSON.stringify({ version: 1, networks: { paper_verifier: url ? { methods_critic: url } : {} } }, null, 2)}\n`;
   return {
     name: "apv-links-json",
@@ -27,7 +30,11 @@ function linksJson(command: "serve" | "build"): Plugin {
       });
     },
     generateBundle() {
-      if (!url) this.warn("APV_METHODS_CRITIC_URL is not set: links.json leaves methods_critic unbound.");
+      if (!set) this.error("Set APV_METHODS_CRITIC_URL to the partner network's URL (see docs/ARCHITECTURE.md), or to none to leave methods_critic unbound.");
+      // The runtime's own rule (packages/core/src/network/load.ts): https, or http on loopback.
+      const parsed = url ? URL.parse(url) : null;
+      if (url && !(parsed && !parsed.username && !parsed.password && (parsed.protocol === "https:" || (parsed.protocol === "http:" && isLoopback(parsed)))))
+        this.error(`APV_METHODS_CRITIC_URL must be an https URL (or http on localhost) without a user name: ${url}`);
       this.emitFile({ type: "asset", fileName: "links.json", source: body });
     },
   };
