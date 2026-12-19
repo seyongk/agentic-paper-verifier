@@ -47,9 +47,10 @@ export interface AgentManifest {
   brand?: string;
   networks: ManifestNetworkEntry[];
   /** Top-site inference metadata. A peer's router metadata is informational only (spec §4). */
-  llm_router: LlmRouterMetadata;
+  llm_router?: LlmRouterMetadata;
   /** Peer origins this site's networks may contact, after consent. */
   allowed_peers?: string[];
+  /** Always set after validation: a missing or unusable policy is read as `{ mode: "closed" }`, keeping any denied origins it lists. */
   peer_policy: PeerPolicy;
   agent_mcp?: AgentMcpMetadata;
   theme?: { primary?: string; logo?: string };
@@ -124,7 +125,10 @@ export interface DeploymentMetadata {
 export interface CodedToolsMetadata {
   /** Bundle location, relative to the site base or absolute on the same origin. */
   bundle: string;
-  /** Subresource Integrity digest of the bundle, `sha256-`, `sha384-` or `sha512-` + base64. */
+  /**
+   * Subresource Integrity metadata: one or more space-separated `sha256-`, `sha384-` or
+   * `sha512-` base64 digests. The bundle must match a digest of the strongest algorithm listed.
+   */
   integrity?: string;
 }
 

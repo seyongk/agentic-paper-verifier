@@ -1,5 +1,5 @@
 import { RuntimeError } from "../errors.ts";
-import { SRI_RE } from "../network/validate.ts";
+import { parseSriMetadata, SRI_ALGORITHMS } from "../network/validate.ts";
 import type { CodedToolRequest, CodedToolRunner, JsonObject, JsonValue } from "../types.ts";
 import { isLoopback } from "../util.ts";
 
@@ -92,15 +92,20 @@ export function assertSelfContained(code: string, url: string): void {
   }
 }
 
-/** Check a Subresource Integrity digest against the bundle text; any mismatch rejects it. */
+/**
+ * Check Subresource Integrity metadata against the bundle text (W3C SRI "do bytes match
+ * metadataList"): the bundle must match one digest of the strongest algorithm listed. Unlike
+ * W3C SRI, metadata with no supported digest rejects the bundle instead of skipping the check.
+ */
 export async function verifyIntegrity(code: string, integrity: string, url: string): Promise<void> {
   const origin = new URL(url).origin;
-  if (!SRI_RE.test(integrity)) throw new RuntimeError("tool_error", `Unsupported integrity value for ${url}.`, origin);
-  const [algo = "", expected = ""] = integrity.split("-", 2);
-  const name = { sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" }[algo] ?? "SHA-384";
+  const parsed = parseSriMetadata(integrity);
+  if (parsed.length === 0) throw new RuntimeError("tool_error", `Unsupported integrity value for ${url}.`, origin);
+  const strongest = SRI_ALGORITHMS[Math.max(...parsed.map((m) => SRI_ALGORITHMS.indexOf(m.alg)))] ?? "sha384";
+  const name = { sha256: "SHA-256", sha384: "SHA-384", sha512: "SHA-512" }[strongest];
   const digest = new Uint8Array(await crypto.subtle.digest(name, new TextEncoder().encode(code)));
   const actual = btoa(String.fromCharCode(...digest));
-  if (actual !== expected) {
+  if (!parsed.some((m) => m.alg === strongest && m.val === actual)) {
     throw new RuntimeError("tool_error", `The coded-tool bundle ${url} does not match its published integrity digest, so it was not run.`, origin);
   }
 }

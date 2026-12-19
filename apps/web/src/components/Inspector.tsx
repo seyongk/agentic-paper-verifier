@@ -168,15 +168,17 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
 
   const inspect = async () => {
     setProbeResult(null);
+    let manifestIssues: ValidationIssue[] = [];
     try {
       const ref = parsePeerRef(probe.trim(), location.href);
       const site = await loadSite(ref.siteBase);
+      manifestIssues = site.manifestIssues.map((i) => ({ ...i, path: `agent-manifest.json${i.path}` }));
       const net = await loadNetwork(site, ref.name, { codedTools: true });
-      const issues = validateNetworkDefinition(net.definition, { frontMan: net.frontMan, codedTools: true }).issues;
+      const issues = [...manifestIssues, ...validateNetworkDefinition(net.definition, { frontMan: net.frontMan, codedTools: true }).issues];
       const agents = net.definition.tools.map((a) => `${a.name} (${isLlmAgent(a) ? "LLM agent" : isToolboxAgent(a) ? "toolbox" : isCodedTool(a) ? "coded tool" : "agent"})`);
       setProbeResult({ ok: true, text: `${net.name} from ${net.origin} is valid. Front agent: ${net.frontMan}.`, agents, issues });
     } catch (err) {
-      setProbeResult({ ok: false, text: err instanceof Error ? err.message : String(err) });
+      setProbeResult({ ok: false, text: err instanceof Error ? err.message : String(err), issues: manifestIssues });
     }
   };
 

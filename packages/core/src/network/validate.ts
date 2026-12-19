@@ -41,8 +41,24 @@ export interface NetworkValidationOptions {
 
 /** A coded tool's `class`: `Class` or `module.Class`, as JavaScript identifiers. */
 const CLASS_NAME_RE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
-/** Subresource Integrity digests this runtime can verify. */
-export const SRI_RE = /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
+/** W3C SRI "valid SRI hash algorithm token set", weakest first. */
+export const SRI_ALGORITHMS = ["sha256", "sha384", "sha512"] as const;
+export type SriAlgorithm = (typeof SRI_ALGORITHMS)[number];
+
+/**
+ * W3C SRI "parse metadata": the hash expressions of a space-separated integrity value whose
+ * algorithm this runtime supports. Options after `?` and unknown algorithms are ignored.
+ */
+export function parseSriMetadata(metadata: string): { alg: SriAlgorithm; val: string }[] {
+  const result: { alg: SriAlgorithm; val: string }[] = [];
+  for (const item of metadata.split(/[\t\n\f\r ]+/)) {
+    const [name = "", val = ""] = (item.split("?")[0] ?? "").split("-");
+    // An algorithm token is valid if its ASCII lowercase is in the set.
+    const alg = name.replace(/[A-Z]/g, (c) => c.toLowerCase());
+    if ((SRI_ALGORITHMS as readonly string[]).includes(alg)) result.push({ alg: alg as SriAlgorithm, val });
+  }
+  return result;
+}
 
 function validateParameters(schema: unknown, path: string, issues: Issues): void {
   if (schema === undefined || schema === null) return;
@@ -200,23 +216,58 @@ export function validateManifest(raw: unknown): ValidationResult<AgentManifest> 
       }
     }
   }
+  // The spec names no fields for router metadata, peer policy or coded tools, and sites write
+  // them in many shapes. A shape this runtime cannot use never rejects the site: it is read
+  // in the strictest way (no router, closed policy keeping every denied origin, no coded
+  // tools) and reported as a warning.
+  const value: Record<string, unknown> = { ...raw };
   const router = raw["llm_router"];
-  if (!isPlainObject(router) || typeof router["base_url"] !== "string") {
-    issues.error("manifest_invalid", "/llm_router", "llm_router.base_url is required.");
+  if (router !== undefined && !(isPlainObject(router) && typeof router["base_url"] === "string")) {
+    issues.warn("manifest_invalid", "/llm_router", "llm_router has no base_url, so it is ignored.");
+    delete value["llm_router"];
+  }
+  const peers = raw["allowed_peers"];
+  if (peers !== undefined && !(Array.isArray(peers) && peers.every((o) => typeof o === "string"))) {
+    issues.warn("manifest_invalid", "/allowed_peers", "allowed_peers is not a list of origins, so it is read as empty.");
+    value["allowed_peers"] = [];
   }
   const policy = raw["peer_policy"];
-  if (!isPlainObject(policy) || (policy["mode"] !== "closed" && policy["mode"] !== "open")) {
-    issues.error("manifest_invalid", "/peer_policy", 'peer_policy.mode must be "closed" or "open".');
+  const deny = isPlainObject(policy) ? policy["deny_origins"] : undefined;
+  const usablePolicy =
+    isPlainObject(policy) &&
+    (policy["mode"] === "closed" || policy["mode"] === "open") &&
+    (deny === undefined || (Array.isArray(deny) && deny.every((o) => typeof o === "string")));
+  if (!usablePolicy) {
+    if (policy !== undefined) {
+      issues.warn("manifest_invalid", "/peer_policy", 'peer_policy is not mode "closed" or "open" with a list of deny_origins, so it is read as closed: partners only from allowed_peers, minus any denied origin it names.');
+    }
+    const denied = Array.isArray(deny) ? deny.filter((o): o is string => typeof o === "string") : typeof deny === "string" ? [deny] : [];
+    value["peer_policy"] = { mode: "closed", ...(denied.length ? { deny_origins: denied } : {}) };
   }
   const coded = raw["coded_tools"];
-  if (coded !== undefined) {
+  if (coded !== undefined && coded !== null) {
+    const integrity = isPlainObject(coded) ? coded["integrity"] : undefined;
+    const noDigest = integrity === undefined || integrity === null || (typeof integrity === "string" && integrity.trim() === "");
+    let problem = "";
     if (!isPlainObject(coded) || typeof coded["bundle"] !== "string" || coded["bundle"].trim() === "") {
-      issues.error("manifest_invalid", "/coded_tools", "coded_tools.bundle must name the bundle file.");
-    } else if (coded["integrity"] !== undefined && (typeof coded["integrity"] !== "string" || !SRI_RE.test(coded["integrity"]))) {
-      issues.error("manifest_invalid", "/coded_tools/integrity", "coded_tools.integrity must be a sha256-, sha384- or sha512- digest.");
+      problem = "coded_tools.bundle names no bundle file";
+    } else if (!noDigest && (typeof integrity !== "string" || parseSriMetadata(integrity).length === 0)) {
+      // Fail closed: a digest was declared but none can be checked (W3C SRI would run it unchecked).
+      problem = "coded_tools.integrity has no sha256, sha384 or sha512 digest to check the bundle with";
     }
+    if (problem) {
+      issues.warn("manifest_invalid", "/coded_tools", `${problem}, so this runtime runs none of the site's coded tools.`);
+      delete value["coded_tools"];
+    } else if (noDigest) {
+      if (typeof integrity === "string") {
+        issues.warn("manifest_invalid", "/coded_tools/integrity", "coded_tools.integrity is empty, so the bundle runs without a digest check.");
+      }
+      value["coded_tools"] = { ...coded, integrity: undefined };
+    }
+  } else if (coded === null) {
+    delete value["coded_tools"];
   }
-  return issues.ok ? { ok: true, value: raw as unknown as AgentManifest, issues: issues.list } : { ok: false, issues: issues.list };
+  return issues.ok ? { ok: true, value: value as unknown as AgentManifest, issues: issues.list } : { ok: false, issues: issues.list };
 }
 
 /** Validate `links.json`. */
