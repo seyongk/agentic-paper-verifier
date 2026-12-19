@@ -1,4 +1,4 @@
-import { findPaperDoi } from "./extract.ts";
+import { endOfDoiAcross, findPaperDoi } from "./extract.ts";
 
 /** A paper the verifier works on: sections of text plus optional analysis code. */
 export interface PaperSection {
@@ -54,11 +54,14 @@ function slug(text: string, used: Set<string>): string {
  */
 /**
  * Where a pasted paper prints its title, authors and DOI: the text before the first heading, or
- * the first 2,000 characters when the paste has no headings. "" when the paste starts with a heading.
+ * the first 2,000 characters when the paste has no headings, running on to the end of a DOI that starts before the
+ * cut, so it is read whole rather than as a shorter DOI. "" when the paste starts with a heading.
  */
 export function paperHeader(sections: PaperSection[]): string {
   if (sections[0]?.heading !== "Text") return "";
-  return sections.length > 1 ? sections[0].text : sections[0].text.slice(0, 2000);
+  if (sections.length > 1) return sections[0].text;
+  const text = sections[0].text;
+  return text.slice(0, endOfDoiAcross(text, 2000));
 }
 
 export function parsePlainTextPaper(text: string, title?: string): PaperDocument {

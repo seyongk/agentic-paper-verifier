@@ -222,6 +222,15 @@ function cleanDoi(raw: string): string {
   return doi;
 }
 
+/** Where a DOI that starts before `at` and runs past it ends, or `at` when none does: a cut there would leave a shorter DOI. */
+export function endOfDoiAcross(text: string, at: number): number {
+  for (const m of text.matchAll(DOI_RE)) {
+    if (m.index >= at) break;
+    if (m.index + m[0].length > at) return m.index + m[0].length;
+  }
+  return at;
+}
+
 /** The first DOI in the text, matched as Crossref recommends (10.NNNN/suffix). */
 export function findDoi(text: string): string | null {
   const m = new RegExp(DOI_RE.source).exec(text);
