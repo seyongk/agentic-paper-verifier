@@ -212,7 +212,7 @@ export class AgentRuntime {
         st.emit({ type: "model.started", ref, step, model: this.host.router.profile.model, routerOrigin: this.host.router.origin });
         let text = "";
         const calls: ChatToolCall[] = [];
-        let finishReason = "stop";
+        let finishReason: string | undefined;
         let providerContent: JsonValue | undefined;
         const request = { model: this.host.router.profile.model, messages, ...(tools.schemas.length ? { tools: tools.schemas } : {}) };
         for await (const chunk of this.host.router.complete(request, st.signal)) {
@@ -226,11 +226,25 @@ export class AgentRuntime {
             providerContent = chunk.providerContent;
           }
         }
-        st.emit({ type: "model.completed", ref, step, finishReason, toolCalls: calls.map((c) => c.function.name) });
-        // A turn cut off at the output or context-window limit has partial text or tool arguments;
-        // using it would pass an incomplete answer (or a sub-agent's half-written findings) on as complete.
+        st.emit({ type: "model.completed", ref, step, finishReason: finishReason ?? "none", toolCalls: calls.map((c) => c.function.name) });
+        // Only a turn the model finished is used, so its tool calls run only then. A turn cut off
+        // at the output or context-window limit, stopped by a content filter or ended for any other
+        // reason can hold partial text or tool arguments; using it would pass an incomplete answer
+        // (or a sub-agent's half-written findings) on as complete.
+        if (finishReason === undefined) {
+          throw new RuntimeError("model_error", `The AI provider's answer for "${agentName}" ended before the model finished, so it was not used.`);
+        }
         if (finishReason === "length" || finishReason === "max_tokens") {
           throw new RuntimeError("model_error", `"${agentName}" stopped at the model's output or context-window limit before finishing, so its incomplete output was not used. Try a shorter request or a model with larger limits.`);
+        }
+        if (finishReason === "refusal") {
+          throw new RuntimeError("model_error", `The model declined the request to "${agentName}", or its provider's content filter stopped the answer, so it was not used.`);
+        }
+        if (finishReason !== "stop" && finishReason !== "tool_calls") {
+          throw new RuntimeError("model_error", `The AI model stopped before finishing the answer for "${agentName}" (provider reason: "${finishReason}"), so the partial answer was not used.`);
+        }
+        if (finishReason === "tool_calls" && calls.length === 0) {
+          throw new RuntimeError("model_error", `The AI model asked to use a tool for "${agentName}", but its request could not be read, so the answer was not used.`);
         }
         messages.push({
           role: "assistant",
@@ -240,7 +254,6 @@ export class AgentRuntime {
         });
 
         if (calls.length === 0) {
-          if (finishReason === "refusal") throw new RuntimeError("model_error", "The model declined this request.");
           st.emit({ type: "agent.completed", ref, output: preview(text, 4000) });
           return text;
         }

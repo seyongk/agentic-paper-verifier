@@ -115,6 +115,55 @@ function providerMessage(status: number, host: string, body: string): string {
   return `The AI provider at ${host} returned HTTP ${status}. ${detail}`;
 }
 
+/**
+ * Finish reasons as OpenAI-compatible providers and the proxies in front of them spell them,
+ * mapped to the engine's `stop`, `tool_calls`, `length` and `refusal` (the other spellings are
+ * ones LiteLLM's map_finish_reason maps to stop, tool_calls, length or content_filter). Matching
+ * ignores case: Gemini's endpoint can pass native uppercase values through. Any other value, such
+ * as OpenRouter's or Mistral's `error`, vLLM's `abort`, Gemini's `MALFORMED_FUNCTION_CALL` or the
+ * legacy `function_call` (this router reads only `tool_calls`), passes through unchanged, and the
+ * engine fails the agent on it.
+ */
+const FINISH: Record<string, string> = {
+  stop: "stop",
+  end_turn: "stop",
+  stop_sequence: "stop",
+  eos: "stop",
+  eos_token: "stop",
+  complete: "stop",
+  tool_calls: "tool_calls",
+  tool_use: "tool_calls",
+  tool_call: "tool_calls",
+  length: "length",
+  max_tokens: "length",
+  model_length: "length",
+  model_context_window_exceeded: "length",
+  content_filter: "refusal",
+  content_filtered: "refusal",
+  refusal: "refusal",
+  safety: "refusal",
+  recitation: "refusal",
+  blocklist: "refusal",
+  prohibited_content: "refusal",
+  spii: "refusal",
+  sensitive: "refusal",
+  guardrail_intervened: "refusal",
+};
+
+/** The chunk's finish reason, mapped; undefined for none (some servers send the string "null"). */
+function finishReasonOf(value: unknown): string | undefined {
+  if (typeof value !== "string" || value === "" || value === "null") return undefined;
+  return FINISH[value.toLowerCase()] ?? value;
+}
+
+const finished = (reason: string | undefined) => reason === "stop" || reason === "tool_calls";
+
+function errorText(error: unknown): string {
+  if (typeof error === "string" && error.trim()) return error;
+  if (isPlainObject(error) && typeof error["message"] === "string") return error["message"];
+  return "an error";
+}
+
 export interface OpenAICompatibleOptions {
   fetch?: typeof fetch;
 }
@@ -181,44 +230,55 @@ export class OpenAICompatibleRouter implements LlmRouter {
     }
 
     const assembler = new ToolCallAssembler();
-    let finishReason = "stop";
+    // Every provider surveyed sends a finish reason when it completes a turn, and `[DONE]` alone
+    // proves nothing (Ollama, vLLM and Otari send it after an error too). A stream that ends
+    // without a reason was cut off, so its text and tool calls are never used.
+    let finishReason: string | undefined;
+    const unfinished = (detail: string) =>
+      new RuntimeError("model_error", `The answer from the AI provider at ${host} ended before the model finished (${detail}), so it was not used. Try again.`, this.origin);
     let usage: { inputTokens?: number; outputTokens?: number } | undefined;
     const contentType = res.headers.get("content-type") ?? "";
 
     if (!contentType.includes("text/event-stream") || !res.body) {
-      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string }> };
+      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>; error?: unknown };
+      if (json.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(json.error)}`, this.origin);
       const choice = json.choices?.[0];
-      if (choice?.message?.content) yield { type: "text", delta: choice.message.content };
-      for (const [i, tc] of (choice?.message?.tool_calls ?? []).entries()) assembler.add({ ...tc, index: i });
+      const reason = finishReasonOf(choice?.finish_reason);
+      if (!choice || !reason) throw unfinished("no finish reason");
+      if (choice.message?.content) yield { type: "text", delta: choice.message.content };
+      for (const [i, tc] of (choice.message?.tool_calls ?? []).entries()) assembler.add({ ...tc, index: i });
       for (const call of assembler.finish()) yield { type: "tool_call", call };
-      yield { type: "done", finishReason: choice?.finish_reason ?? "stop" };
+      yield { type: "done", finishReason: reason };
       return;
     }
 
     for await (const data of sseData(res.body, signal)) {
       if (data === "[DONE]") break;
       let chunk: {
-        choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: string | null }>;
+        choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>;
         usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
-        error?: { message?: string };
+        error?: unknown;
       };
       try {
         chunk = JSON.parse(data);
       } catch {
         continue;
       }
-      if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${chunk.error.message ?? "an error"}`, this.origin);
+      if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(chunk.error)}`, this.origin);
       const choice = chunk.choices?.[0];
       const delta = choice?.delta;
       if (delta?.content) yield { type: "text", delta: delta.content };
       for (const tc of delta?.tool_calls ?? []) assembler.add(tc);
-      if (choice?.finish_reason) finishReason = choice.finish_reason;
+      const reason = finishReasonOf(choice?.finish_reason);
+      // A failure reason sticks: a later `stop` must not turn a cut-off turn into a finished one.
+      if (reason && (finishReason === undefined || finished(finishReason))) finishReason = reason;
       if (chunk.usage) {
         usage = {};
         if (chunk.usage.prompt_tokens !== undefined) usage.inputTokens = chunk.usage.prompt_tokens;
         if (chunk.usage.completion_tokens !== undefined) usage.outputTokens = chunk.usage.completion_tokens;
       }
     }
+    if (!finishReason) throw unfinished("the stream stopped without a finish reason");
     for (const call of assembler.finish()) yield { type: "tool_call", call };
     yield usage ? { type: "done", finishReason, usage } : { type: "done", finishReason };
   }
