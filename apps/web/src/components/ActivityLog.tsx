@@ -1,6 +1,6 @@
-import { useEffect, useMemo, useRef } from "react";
-import { ScrollText } from "lucide-react";
-import { logRows } from "../lib/trace.ts";
+import { memo, useEffect, useMemo, useRef } from "react";
+import { ChevronRight, ScrollText } from "lucide-react";
+import { logRows, type LogRow } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { JsonView, Panel, TONE, cx } from "./ui.tsx";
 
@@ -34,18 +34,33 @@ export function ActivityLog({ session, className }: { session: Session; classNam
       >
         {rows.length === 0 && <p className="px-3 py-2 text-[12px] text-faint">Each agent step, tool call, consent answer and limit appears here as it happens.</p>}
         {rows.map((r) => (
-          <details key={r.id} className="group px-3 hover:bg-surface-2/70">
-            <summary className={cx("flex list-none items-baseline gap-2 py-[3px] [&::-webkit-details-marker]:hidden", r.data !== undefined ? "cursor-pointer" : "cursor-default")}>
-              <span className="w-11 shrink-0 text-right font-mono text-[10.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
-              <span className={cx("size-1.5 shrink-0 translate-y-[-1px] self-center rounded-full", TONE[r.tone].dot)} />
-              {/* The detail starts at zero width, so the title gives way only when it alone is wider than the row. */}
-              <span title={r.title} className={cx("min-w-0 truncate text-[12px] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
-              {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{r.detail}</span>}
-            </summary>
-            {r.data !== undefined && <JsonView value={r.data} className="mb-1.5 ml-[60px] max-h-48 rounded-md border border-line bg-surface-2 p-2" />}
-          </details>
+          <Row key={r.id} r={r} />
         ))}
       </div>
     </Panel>
   );
 }
+
+/** One log line. `logRows` hands back the same object for an event, so a line renders once. Its
+ *  full value stays in the page while closed, so find-in-page can reach and open it. */
+const Row = memo(function Row({ r }: { r: LogRow }) {
+  const line = (
+    <>
+      <span className="w-11 shrink-0 text-right font-mono text-[10.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
+      <span className={cx("size-1.5 shrink-0 translate-y-[-1px] self-center rounded-full", TONE[r.tone].dot)} />
+      {/* The detail starts at zero width, so the title gives way only when it alone is wider than the row. */}
+      <span title={r.title} className={cx("min-w-0 truncate text-[12px] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
+      {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{r.detail}</span>}
+    </>
+  );
+  if (r.data === undefined) return <div className="flex items-baseline gap-2 px-3 py-[3px] hover:bg-surface-2/70">{line}</div>;
+  return (
+    <details className="group px-3 hover:bg-surface-2/70">
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 py-[3px] [&::-webkit-details-marker]:hidden">
+        {line}
+        <ChevronRight className="ml-auto size-3 shrink-0 self-center text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
+      </summary>
+      <JsonView value={r.data} className="mb-1.5 ml-[60px] max-h-48 rounded-md border border-line bg-surface-2 p-2" />
+    </details>
+  );
+});
