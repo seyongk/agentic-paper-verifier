@@ -1,16 +1,12 @@
 import type { ActionResult, JsonObject, JsonValue, SiteActionDefinition } from "../types.ts";
 import { isPlainObject } from "../util.ts";
 import { outline, searchPaper, type PaperDocument } from "./paper.ts";
-import { checkPercentage, checkReportedP, grimTest, type TestKind } from "./stats.ts";
 
 /** Names of the verifier's site actions, as listed in the manifest's `actions.agentTools`. */
 export const VERIFIER_ACTIONS = [
   "get_paper_outline",
   "read_paper_section",
   "search_paper",
-  "check_p_value",
-  "grim_check",
-  "check_percentage",
   "read_code_file",
   "lookup_scholarly_record",
   "publish_report",
@@ -42,7 +38,8 @@ function noPaper(): ActionResult {
 }
 
 /**
- * The verifier's grounded capabilities, registered as site actions. All reads run without
+ * The verifier's page-bound capabilities, registered as site actions (the statistics checks
+ * are coded tools instead: see coded-tools.ts). All reads run without
  * confirmation; `publish_report` is a reversible write to the page; `lookup_scholarly_record`
  * contacts OpenAlex, so the runtime asks before it runs.
  */
@@ -98,84 +95,6 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         if (!paper) return noPaper();
         const k = typeof args["max_results"] === "number" ? Math.min(8, Math.max(1, args["max_results"])) : 4;
         return ok(searchPaper(paper, String(args["query"]), k) as unknown as JsonValue);
-      },
-    },
-    {
-      name: "check_p_value",
-      description:
-        "Recompute a p value from a reported test statistic and degrees of freedom (statcheck method) and say whether the reported p is consistent. Copy numbers exactly as printed in the paper.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          test: { type: "string", enum: ["t", "F", "chi2", "z", "r"], description: "Test statistic type." },
-          value: { type: "string", description: "Statistic as printed, e.g. \"2.10\"." },
-          df1: { type: "number", description: "Degrees of freedom (first df for F; n − 2 for r). Omit for z." },
-          df2: { type: "number", description: "Second degrees of freedom, for F only." },
-          reported_p: { type: "string", description: "p as printed, e.g. \".02\"." },
-          comparator: { type: "string", enum: ["=", "<", ">"], description: "How p was reported." },
-        },
-        required: ["test", "value", "reported_p", "comparator"],
-      },
-      effect: "read",
-      origin,
-      handler: async (args) => {
-        try {
-          const r = checkReportedP({
-            test: args["test"] as TestKind,
-            value: String(args["value"]),
-            ...(typeof args["df1"] === "number" ? { df1: args["df1"] } : {}),
-            ...(typeof args["df2"] === "number" ? { df2: args["df2"] } : {}),
-            reportedP: String(args["reported_p"]),
-            comparator: args["comparator"] as "=" | "<" | ">",
-          });
-          return ok({ ...r, recomputedP: Number(r.recomputedP.toPrecision(4)), pRange: r.pRange.map((x) => Number(x.toPrecision(4))) });
-        } catch (err) {
-          return { outcome: "failed", data: `Cannot check: ${(err as Error).message}` };
-        }
-      },
-    },
-    {
-      name: "grim_check",
-      description: "GRIM test: is a reported mean of integer data (e.g. ages, Likert items) possible for the sample size? Copy the mean exactly as printed.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          mean: { type: "string", description: "Mean as printed, e.g. \"20.47\"." },
-          n: { type: "integer", description: "Sample size.", minimum: 1 },
-          items: { type: "integer", description: "Items averaged per participant; default 1.", minimum: 1 },
-        },
-        required: ["mean", "n"],
-      },
-      effect: "read",
-      origin,
-      handler: async (args) => {
-        try {
-          return ok(grimTest(String(args["mean"]), Number(args["n"]), typeof args["items"] === "number" ? args["items"] : 1) as unknown as JsonValue);
-        } catch (err) {
-          return { outcome: "failed", data: `Cannot check: ${(err as Error).message}` };
-        }
-      },
-    },
-    {
-      name: "check_percentage",
-      description: "Check that a reported percentage matches its count and total.",
-      inputSchema: {
-        type: "object",
-        properties: {
-          count: { type: "number" },
-          total: { type: "number" },
-          reported_percent: { type: "string", description: "Percentage as printed, without %, e.g. \"73.2\"." },
-        },
-        required: ["count", "total", "reported_percent"],
-      },
-      effect: "read",
-      origin,
-      handler: async (args) => {
-        try {
-          return ok(checkPercentage(Number(args["count"]), Number(args["total"]), String(args["reported_percent"])) as unknown as JsonValue);
-        } catch (err) {
-          return { outcome: "failed", data: `Cannot check: ${(err as Error).message}` };
-        }
       },
     },
     {

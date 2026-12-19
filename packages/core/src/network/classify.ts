@@ -5,6 +5,7 @@ export const SITE_ACTION_PREFIX = "website_";
 
 export type ToolRefKind =
   | { kind: "agent"; name: string }
+  | { kind: "coded"; name: string }
   | { kind: "site_action"; action: string }
   | { kind: "peer"; ref: string }
   | { kind: "link"; name: string; url: string }
@@ -63,6 +64,7 @@ export function classifyToolRef(
     if (isToolboxAgent(spec) && spec.toolbox.startsWith(SITE_ACTION_PREFIX)) {
       return { kind: "site_action", action: spec.toolbox.slice(SITE_ACTION_PREFIX.length) };
     }
+    if (isCodedTool(spec)) return { kind: "coded", name: ref };
     return { kind: "agent", name: ref };
   }
   if (ref.startsWith(SITE_ACTION_PREFIX) && siteActions.has(ref.slice(SITE_ACTION_PREFIX.length))) {

@@ -35,7 +35,14 @@ export interface NetworkValidationOptions {
   siteActions?: ReadonlySet<string>;
   /** Symbolic peer links available to this network. */
   links?: Readonly<Record<string, string>>;
+  /** True when the site declares a coded-tool bundle this runtime can run; `class` tools are errors otherwise. */
+  codedTools?: boolean;
 }
+
+/** A coded tool's `class`: `Class` or `module.Class`, as JavaScript identifiers. */
+const CLASS_NAME_RE = /^[A-Za-z_$][\w$]*(?:\.[A-Za-z_$][\w$]*)*$/;
+/** Subresource Integrity digests this runtime can verify. */
+export const SRI_RE = /^sha(?:256|384|512)-[A-Za-z0-9+/]+={0,2}$/;
 
 function validateParameters(schema: unknown, path: string, issues: Issues): void {
   if (schema === undefined || schema === null) return;
@@ -102,7 +109,15 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
   for (const [i, spec] of config.tools.entries()) {
     const path = `/tools/${i}`;
     if (isCodedTool(spec)) {
-      issues.error("unsupported_executable", path, `Agent "${spec.name}" is a coded tool (class); this runtime runs only declarative networks.`);
+      // Spec §3.1: an executable definition this runtime cannot run rejects the network
+      // before any model call.
+      if (!opts.codedTools) {
+        issues.error("unsupported_executable", path, `Agent "${spec.name}" is a coded tool (class), but the site declares no usable coded-tool bundle or this runtime cannot run coded tools.`);
+      }
+      if (typeof spec.class !== "string" || !CLASS_NAME_RE.test(spec.class)) issues.error("malformed", `${path}/class`, `Coded tool "${spec.name}" needs a class name such as "module.Class".`);
+      if (!descriptionOf(spec)) issues.error("missing_description", `${path}/function/description`, `Coded tool "${spec.name}" needs a function description.`);
+      if ("tools" in spec) issues.error("malformed", `${path}/tools`, `Coded tool "${spec.name}" cannot list tools.`);
+      validateParameters(spec.function?.parameters, `${path}/function/parameters`, issues);
       continue;
     }
     if (isToolboxAgent(spec)) {
@@ -192,6 +207,14 @@ export function validateManifest(raw: unknown): ValidationResult<AgentManifest> 
   const policy = raw["peer_policy"];
   if (!isPlainObject(policy) || (policy["mode"] !== "closed" && policy["mode"] !== "open")) {
     issues.error("manifest_invalid", "/peer_policy", 'peer_policy.mode must be "closed" or "open".');
+  }
+  const coded = raw["coded_tools"];
+  if (coded !== undefined) {
+    if (!isPlainObject(coded) || typeof coded["bundle"] !== "string" || coded["bundle"].trim() === "") {
+      issues.error("manifest_invalid", "/coded_tools", "coded_tools.bundle must name the bundle file.");
+    } else if (coded["integrity"] !== undefined && (typeof coded["integrity"] !== "string" || !SRI_RE.test(coded["integrity"]))) {
+      issues.error("manifest_invalid", "/coded_tools/integrity", "coded_tools.integrity must be a sha256-, sha384- or sha512- digest.");
+    }
   }
   return issues.ok ? { ok: true, value: raw as unknown as AgentManifest, issues: issues.list } : { ok: false, issues: issues.list };
 }

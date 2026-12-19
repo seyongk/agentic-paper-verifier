@@ -5,7 +5,7 @@ export type { NetworkValidationOptions } from "./network/validate.ts";
 export { classifyToolRef, isLlmAgent, isToolboxAgent, isCodedTool, isMcpUrl, isExternalRef, SITE_ACTION_PREFIX } from "./network/classify.ts";
 export type { ToolRefKind } from "./network/classify.ts";
 export { expandNetworkConfig } from "./network/config.ts";
-export { fetchPublicJson, parsePeerRef, loadSite, loadNetwork, findNetworkEntry } from "./network/load.ts";
+export { fetchPublicJson, parsePeerRef, loadSite, loadNetwork, findNetworkEntry, resolveCodedTools } from "./network/load.ts";
 export type { LoadedSite, LoadNetworkOptions } from "./network/load.ts";
 export { AgentRuntime } from "./runtime/engine.ts";
 export { ConsentMemory } from "./runtime/consent.ts";
@@ -16,5 +16,7 @@ export { OpenAICompatibleRouter, ToolCallAssembler } from "./llm/openai-compatib
 export { AnthropicRouter, toAnthropicMessages } from "./llm/anthropic.ts";
 export type { AnthropicRouterOptions } from "./llm/anthropic.ts";
 export { McpHttpClient } from "./mcp/client.ts";
+export { CodedToolSandbox, WorkerExecutor, assertSelfContained, verifyIntegrity } from "./coded/sandbox.ts";
+export type { CodedToolExecutor, CodedToolSandboxOptions } from "./coded/sandbox.ts";
 export { ScriptedRouter } from "./llm/scripted.ts";
 export type { ScriptedTurn, ScriptPolicy, ScriptedRouterOptions } from "./llm/scripted.ts";

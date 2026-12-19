@@ -56,6 +56,7 @@ export interface AgentManifest {
   linking?: LinkingMetadata;
   deployment?: DeploymentMetadata;
   actions?: ActionsMetadata;
+  coded_tools?: CodedToolsMetadata;
   [extension: string]: unknown;
 }
 
@@ -113,6 +114,18 @@ export interface DeploymentMetadata {
   direct_byok?: boolean;
   direct_mcp_requires_cors?: boolean;
   public_mcp_facade?: boolean;
+}
+
+/**
+ * Optional coded-tool bundle (spec §3.3): one self-contained ES module whose exported classes
+ * implement the network's `class` tools. This runtime runs it only from the network's own
+ * origin, after checking `integrity` when given, inside an isolated Web Worker.
+ */
+export interface CodedToolsMetadata {
+  /** Bundle location, relative to the site base or absolute on the same origin. */
+  bundle: string;
+  /** Subresource Integrity digest of the bundle, `sha256-`, `sha384-` or `sha512-` + base64. */
+  integrity?: string;
 }
 
 export interface ActionsMetadata {
@@ -212,10 +225,15 @@ export interface ToolboxAgentSpec {
   display_as?: string;
 }
 
-/** A Neuro SAN coded tool (`class`). Rejected by this runtime: executable definitions are unsupported. */
+/**
+ * A Neuro SAN coded tool (`class`): an exported class of the site's coded-tool bundle, as
+ * `module.Class` or `Class`. Runs only when the manifest declares a bundle and the host
+ * supplies a `CodedToolRunner`; the network is rejected otherwise.
+ */
 export interface CodedToolAgentSpec {
   name: string;
   class: string;
+  description?: string;
   function?: FunctionSpec;
   args?: JsonObject;
 }
@@ -461,7 +479,25 @@ export type RuntimeEvent =
   | (EventBase & { type: "limit.exceeded"; limit: keyof ExecutionLimits | "cycle"; detail: string })
   | (EventBase & { type: "sly.filtered"; direction: "to_downstream" | "from_downstream" | "to_upstream"; kept: string[]; dropped: string[] });
 
-export type ToolKind = "agent" | "peer_network" | "site_action" | "mcp";
+export type ToolKind = "agent" | "peer_network" | "site_action" | "mcp" | "coded_tool";
+
+/** One coded-tool call, for a `CodedToolRunner`. */
+export interface CodedToolRequest {
+  bundleUrl: string;
+  integrity: string | null;
+  /** The tool's `class`, `module.Class` or `Class`. */
+  className: string;
+  args: JsonObject;
+  signal: AbortSignal;
+}
+
+/**
+ * Runs coded tools as untrusted code (spec §5): fetches the bundle without credentials,
+ * verifies its integrity digest when one is declared, and executes it isolated from the page.
+ */
+export interface CodedToolRunner {
+  run(request: CodedToolRequest): Promise<JsonValue>;
+}
 
 export type RuntimeErrorCode =
   | "invalid_network"
@@ -504,6 +540,8 @@ export interface RuntimeHost {
   links?: Record<string, string>;
   /** Defaults to globalThis.fetch. Public artifacts are always fetched with `credentials: "omit"`. */
   fetch?: typeof fetch;
+  /** Runs `class` tools. Without it, networks with coded tools are rejected before any model call. */
+  codedTools?: CodedToolRunner;
   onEvent?: (event: RuntimeEvent) => void;
 }
 
@@ -540,6 +578,8 @@ export interface LoadedNetwork {
   agents: Map<string, AgentSpec>;
   /** Symbolic peer links for this network: publisher links.json merged with caller-owned bindings. */
   links: Record<string, string>;
+  /** The site's coded-tool bundle, resolved; present only when the network has `class` tools. */
+  codedTools?: { bundleUrl: string; integrity: string | null };
 }
 
 // ─────────────────────────────────────────────────────────────────────────────

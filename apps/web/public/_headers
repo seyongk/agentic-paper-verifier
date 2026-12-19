@@ -5,3 +5,9 @@
   Access-Control-Allow-Origin: *
 /links.json
   Access-Control-Allow-Origin: *
+/verifier-tools.js
+  Access-Control-Allow-Origin: *
+# The coded-tool worker runs untrusted tool code; this policy is its isolation boundary (spec §5).
+/coded-tool-worker.js
+  Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+

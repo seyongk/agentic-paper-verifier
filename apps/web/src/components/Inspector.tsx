@@ -73,7 +73,7 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
       }
     };
     void get("manifest", "agent-manifest.json", (raw) => validateManifest(raw).issues);
-    void get("network", hocon, (raw) => validateNetworkDefinition(raw, { frontMan: "verification_lead", siteActions: new Set(VERIFIER_ACTIONS) }).issues);
+    void get("network", hocon, (raw) => validateNetworkDefinition(raw, { frontMan: "verification_lead", siteActions: new Set(VERIFIER_ACTIONS), codedTools: true }).issues);
     void get("links", "links.json", (raw) => validateLinks(raw).issues);
   }, [session.site]);
 
@@ -157,7 +157,7 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
   const ownUrl = new URL(`/${NETWORK_NAME}`, location.href).href;
   const publisherBinding = session.network?.links["methods_critic"] ?? "";
   const [partner, setPartner] = useState(session.userLinks["methods_critic"] ?? publisherBinding);
-  const [ask, setAsk] = useState("Can you check the statistics in the paper I am reading?");
+  const [ask, setAsk] = useState("Is “t(58) = 2.10, p = .02” reported correctly in the paper I am reading?");
   const [probe, setProbe] = useState("");
   const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string; agents?: string[]; issues?: ValidationIssue[] } | null>(null);
 
@@ -171,8 +171,8 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
     try {
       const ref = parsePeerRef(probe.trim(), location.href);
       const site = await loadSite(ref.siteBase);
-      const net = await loadNetwork(site, ref.name);
-      const issues = validateNetworkDefinition(net.definition, { frontMan: net.frontMan }).issues;
+      const net = await loadNetwork(site, ref.name, { codedTools: true });
+      const issues = validateNetworkDefinition(net.definition, { frontMan: net.frontMan, codedTools: true }).issues;
       const agents = net.definition.tools.map((a) => `${a.name} (${isLlmAgent(a) ? "LLM agent" : isToolboxAgent(a) ? "toolbox" : isCodedTool(a) ? "coded tool" : "agent"})`);
       setProbeResult({ ok: true, text: `${net.name} from ${net.origin} is valid. Front agent: ${net.frontMan}.`, agents, issues });
     } catch (err) {
@@ -187,7 +187,7 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
           <PhoneIncoming className="size-4 text-peer" aria-hidden /> Be called by another site
         </h3>
         <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
-          Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site.
+          Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site; the statistics checks come along as a sandboxed coded-tool bundle.
         </p>
         <JsonView value={{ tools: [ownUrl] }} className="mt-2 rounded-lg border border-line bg-surface-2 p-2.5" />
         <p className="mt-3 text-[12.5px] leading-[19px] text-muted">

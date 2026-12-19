@@ -1,4 +1,4 @@
-import { defineConfig, type Plugin } from "vite";
+import { defineConfig, type Connect, type Plugin } from "vite";
 import react from "@vitejs/plugin-react";
 import tailwindcss from "@tailwindcss/vite";
 
@@ -32,8 +32,21 @@ function linksJson(command: "serve" | "build"): Plugin {
   };
 }
 
+/** Must match public/_headers: the coded-tool worker refuses to run tool code without it. */
+const CODED_TOOL_WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+
+function codedToolWorkerCsp(): Plugin {
+  const add = (server: { middlewares: Connect.Server }) => {
+    server.middlewares.use((req, res, next) => {
+      if (req.url?.split("?")[0] === "/coded-tool-worker.js") res.setHeader("Content-Security-Policy", CODED_TOOL_WORKER_CSP);
+      next();
+    });
+  };
+  return { name: "apv-coded-tool-worker-csp", configureServer: add, configurePreviewServer: add };
+}
+
 export default defineConfig(({ command }) => ({
-  plugins: [react(), tailwindcss(), linksJson(command)],
+  plugins: [react(), tailwindcss(), linksJson(command), codedToolWorkerCsp()],
   server: { headers: corsHeaders, port: 5173, strictPort: true },
   preview: { headers: corsHeaders, port: 4173, strictPort: true },
   // No source maps: they would publish the private repository's source with the deployed site.

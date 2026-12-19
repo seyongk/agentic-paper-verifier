@@ -2,12 +2,14 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
   AgentRuntime,
   AnthropicRouter,
+  CodedToolSandbox,
   ConsentMemory,
   OpenAICompatibleRouter,
   ScriptedRouter,
   loadNetwork,
   loadSite,
   resolveLimits,
+  WorkerExecutor,
   type ConsentDecision,
   type ConsentRequest,
   type LlmRouter,
@@ -85,6 +87,8 @@ export function useSession() {
   const buffer = useEventBuffer();
   const [consents, setConsents] = useState<PendingConsent[]>([]);
   const consentMemory = useMemo(() => new ConsentMemory(), []);
+  // One worker for the page's coded tools; public/coded-tool-worker.js is served with the CSP it requires.
+  const codedToolSandbox = useMemo(() => new CodedToolSandbox(new WorkerExecutor(`${import.meta.env.BASE_URL}coded-tool-worker.js`)), []);
   const reportRef = useRef<PublishedReport | null>(null);
   const [report, setReport] = useState<PublishedReport | null>(null);
 
@@ -106,7 +110,7 @@ export function useSession() {
     (async () => {
       try {
         const s = await loadSite(new URL("/", location.href).href);
-        const n = await loadNetwork(s, NETWORK_NAME, { siteActions: new Set(VERIFIER_ACTIONS) });
+        const n = await loadNetwork(s, NETWORK_NAME, { siteActions: new Set(VERIFIER_ACTIONS), codedTools: true });
         if (cancelled) return;
         setSite(s);
         setNetwork(n);
@@ -198,6 +202,7 @@ export function useSession() {
           peerPolicy: site?.manifest.peer_policy ?? { mode: "open" },
           allowedPeers: site?.manifest.allowed_peers ?? [],
           links: userLinks,
+          codedTools: codedToolSandbox,
           onEvent: buffer.push,
         },
         { consentMemory },

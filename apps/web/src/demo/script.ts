@@ -62,6 +62,15 @@ function lastToolText(after: ChatMessage[], tag: string): string {
 
 const field = (v: JsonValue, k: string): JsonValue | undefined => (v && typeof v === "object" && !Array.isArray(v) ? v[k] : undefined);
 const p3 = (x: JsonValue | undefined) => (typeof x === "number" ? x.toFixed(3) : "?");
+const offers = (req: ModelRequest, pred: (name: string) => boolean) => (req.tools ?? []).some((t) => pred(t.function.name));
+
+/** The first test result printed in APA form, such as "t(58) = 2.10, p = .02", as check_p_value arguments. */
+function reportedTest(text: string): Record<string, JsonValue> | null {
+  const m = /\b([tFr])\s*\(\s*(\d+)(?:\s*,\s*(\d+))?\s*\)\s*=\s*([−-]?\s*\d*\.?\d+)\s*,\s*p\s*([=<>])\s*(0?\.\d+)/.exec(text);
+  if (!m) return null;
+  const [, test, df1, df2, value, comparator, reportedP] = m as unknown as [string, string, string, string | undefined, string, string, string];
+  return { test, value: value.replace(/\s/g, "").replace("−", "-"), df1: Number(df1), ...(df2 ? { df2: Number(df2) } : {}), reported_p: reportedP, comparator };
+}
 
 const CLAIMS = [
   { id: "C1", kind: "quantitative", location: "results", text: "The training group outperformed controls on 2-back accuracy after training.", numbers: "t(58) = 2.10, p = .02, d = 0.54" },
@@ -78,9 +87,15 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
   const { input, after } = turnMessages(req);
   const step = stepOf(after);
   // Loaded by another site, this network gets none of this page's website tools (spec: site
-  // actions are page-only), so the lead says what it can do there instead of calling them.
-  if (!(req.tools ?? []).some((t) => t.function.name.startsWith("website_"))) {
-    return { text: PEER_ANSWER };
+  // actions are page-only). Its coded statistics tools still run, in the caller's sandbox, so
+  // the lead recomputes a reported test result and otherwise says what it can do there.
+  if (!offers(req, (n) => n.startsWith("website_"))) {
+    if (!reportedTest(input) || !offers(req, (n) => n === "evidence_verifier")) return { text: PEER_ANSWER };
+    if (step === 0) return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: input } }] };
+    const r = lastToolText(after, "verify");
+    if (r.startsWith("Error")) return { text: `I could not run the check: ${r.replace(/^Error from [^:]+: /, "")}` };
+    if (r.startsWith(CANNOT_RECOMPUTE)) return { text: r };
+    return { text: `${r}\n\nI recomputed it in your browser with the statistics tool my site publishes as a sandboxed coded-tool bundle. To check a whole paper, including its code, open it on my site.` };
   }
   if (paperId !== DEMO_PAPER.id) {
     return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key in the model bar to verify your own paper." };
@@ -151,16 +166,24 @@ function extractor(req: ModelRequest): ScriptedTurn {
 }
 
 function verifier(req: ModelRequest): ScriptedTurn {
-  const { after } = turnMessages(req);
+  const { input, after } = turnMessages(req);
   const step = stepOf(after);
+  if (!offers(req, (n) => n.startsWith("website_"))) {
+    const test = reportedTest(input);
+    if (!test) return { text: `${CANNOT_RECOMPUTE} send a reported result such as t(58) = 2.10, p = .02.` };
+    if (!offers(req, (n) => n === "check_p_value")) return { text: `${CANNOT_RECOMPUTE} this browser cannot run my statistics tool.` };
+    if (step === 0) return { toolCalls: [{ id: id("peerp"), name: "check_p_value", arguments: test }] };
+    const r = result(after, "peerp");
+    return { text: r?.ok ? String(field(r.data, "explanation") ?? r.raw) : `${CANNOT_RECOMPUTE} ${r?.raw ?? "the tool gave no result."}` };
+  }
   if (step === 0) {
     return {
       toolCalls: [
-        { id: id("C1p"), name: "website_check_p_value", arguments: { test: "t", value: "2.10", df1: 58, reported_p: ".02", comparator: "=" } },
-        { id: id("C2p"), name: "website_check_p_value", arguments: { test: "F", value: "2.91", df1: 2, df2: 116, reported_p: ".05", comparator: "<" } },
-        { id: id("C3p"), name: "website_check_p_value", arguments: { test: "r", value: "-.31", df1: 58, reported_p: ".016", comparator: "=" } },
-        { id: id("C4grim"), name: "website_grim_check", arguments: { mean: "20.45", n: 30 } },
-        { id: id("C5pct"), name: "website_check_percentage", arguments: { count: 41, total: 60, reported_percent: "73.2" } },
+        { id: id("C1p"), name: "check_p_value", arguments: { test: "t", value: "2.10", df1: 58, reported_p: ".02", comparator: "=" } },
+        { id: id("C2p"), name: "check_p_value", arguments: { test: "F", value: "2.91", df1: 2, df2: 116, reported_p: ".05", comparator: "<" } },
+        { id: id("C3p"), name: "check_p_value", arguments: { test: "r", value: "-.31", df1: 58, reported_p: ".016", comparator: "=" } },
+        { id: id("C4grim"), name: "grim_check", arguments: { mean: "20.45", n: 30 } },
+        { id: id("C5pct"), name: "check_percentage", arguments: { count: 41, total: 60, reported_percent: "73.2" } },
       ],
     };
   }
@@ -291,8 +314,10 @@ function synthesis(req: ModelRequest): ScriptedTurn {
 const CRITIC_ANSWER =
   "The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) Sixty participants give low power for a medium effect; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.";
 
+const CANNOT_RECOMPUTE = "Cannot recompute the p value:";
+
 const PEER_ANSWER =
-  "Paper & Pipeline Verifier here, running in your browser for another site. My paper-reading, statistics and code tools are website actions that work only on my own site, so I cannot check a paper from here. Send the visitor to my site to verify a paper with the full pipeline, or ask me how the checks work.";
+  "Paper & Pipeline Verifier here, running in your browser for another site. My paper-reading and code tools are website actions that work only on my own site, so I cannot read a paper from here. My statistics checks travel with this network as a sandboxed coded-tool bundle: send a reported result such as “t(58) = 2.10, p = .02” and I will recompute its p value. To check a whole paper, send the visitor to my site.";
 
 function caller(req: ModelRequest): ScriptedTurn {
   const { input, after } = turnMessages(req);

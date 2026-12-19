@@ -15,7 +15,7 @@ export const AGENT_INFO: Record<string, { label: string; role: string; tone: Ton
 
 export const TOOL_GROUPS: Record<string, { label: string; detail: string; tools: string[] }> = {
   paper: { label: "Paper text", detail: "outline · read · search", tools: ["get_paper_outline", "read_paper_section", "search_paper"] },
-  stats: { label: "Statistics checks", detail: "p values · GRIM · percentages", tools: ["check_p_value", "grim_check", "check_percentage"] },
+  stats: { label: "Statistics checks", detail: "sandboxed coded tools", tools: ["check_p_value", "grim_check", "check_percentage"] },
   code: { label: "Analysis code", detail: "read code files", tools: ["read_code_file"] },
   openalex: { label: "OpenAlex", detail: "api.openalex.org · third party", tools: ["lookup_scholarly_record"] },
   report: { label: "Report", detail: "publish to this page", tools: ["publish_report"] },
@@ -120,7 +120,7 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
         if (e.kind === "agent") {
           const agent = e.target.split("/").pop() ?? "";
           to = isMain(e.ref) ? `agent:${agent}` : null;
-        } else if (e.kind === "site_action") {
+        } else if (e.kind === "site_action" || e.kind === "coded_tool") {
           const g = groupOfTool(e.tool);
           to = g ? `tool:${g}` : `tool:${e.tool}`;
           toolNode = true;
