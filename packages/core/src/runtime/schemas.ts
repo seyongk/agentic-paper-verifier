@@ -55,8 +55,8 @@ function typeOk(type: JsonSchema["type"], v: JsonValue): boolean {
 
 /**
  * Check tool-call arguments against the honored schema subset: required keys, property
- * types, enums, array item types, numeric bounds. Returns human-readable problems; empty
- * when valid. Unknown properties are allowed, as in Neuro SAN.
+ * types, enums, array item types and minimum item counts, numeric bounds. Returns
+ * human-readable problems; empty when valid. Unknown properties are allowed, as in Neuro SAN.
  */
 export function validateArgs(schema: JsonSchema, args: JsonObject, path = ""): string[] {
   const problems: string[] = [];
@@ -80,6 +80,9 @@ export function validateArgs(schema: JsonSchema, args: JsonObject, path = ""): s
     }
     if (typeof v === "string" && prop.maxLength !== undefined && v.length > prop.maxLength) {
       problems.push(`${where} must be at most ${prop.maxLength} characters.`);
+    }
+    if (Array.isArray(v) && prop.minItems !== undefined && v.length < prop.minItems) {
+      problems.push(`${where} must have at least ${prop.minItems} item${prop.minItems === 1 ? "" : "s"}.`);
     }
     if (Array.isArray(v) && prop.items) {
       v.forEach((item, i) => {

@@ -19,7 +19,8 @@ export type JsonObject = { [key: string]: JsonValue };
 
 /**
  * The JSON Schema subset Neuro SAN honors for agent parameters: `type: "object"` with
- * `properties`. Other keywords pass through to the model unchanged but are not enforced.
+ * `properties`. Other keywords pass through to the model unchanged; `validateArgs` enforces
+ * only `required`, `type`, `enum`, `minimum`, `maximum`, `maxLength`, `minItems` and `items`.
  */
 export interface JsonSchema {
   type?: "object" | "string" | "number" | "integer" | "boolean" | "array" | "null" | "int" | "float" | "bool";
@@ -33,6 +34,7 @@ export interface JsonSchema {
   maximum?: number;
   minLength?: number;
   maxLength?: number;
+  minItems?: number;
   format?: string;
   additionalProperties?: boolean | JsonSchema;
   [extension: `x-${string}`]: JsonValue | undefined;

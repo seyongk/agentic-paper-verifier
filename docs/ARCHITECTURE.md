@@ -172,7 +172,7 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `check_percentage` | coded tool | Whether a reported percentage matches count and total |
 | `read_code_file` | read | One analysis code file, line-numbered |
 | `lookup_scholarly_record` | read | OpenAlex record by DOI or title, after `third_party_fetch` consent for `https://api.openalex.org` |
-| `publish_report` | reversible | Publishes the structured report to the page |
+| `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report |
 
 The statistical functions match SciPy to at least 1e-6 on the cases checked so far; tests
 should keep that bound.
