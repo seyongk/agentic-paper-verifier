@@ -14,10 +14,10 @@ export const AGENT_INFO: Record<string, { label: string; role: string; tone: Ton
 };
 
 export const TOOL_GROUPS: Record<string, { label: string; detail: string; tools: string[] }> = {
-  paper: { label: "Paper text", detail: "outline · read · search", tools: ["get_paper_outline", "read_paper_section", "search_paper"] },
-  stats: { label: "Statistics checks", detail: "sandboxed coded tools", tools: ["check_p_value", "grim_check", "check_percentage"] },
-  code: { label: "Analysis code", detail: "read code files", tools: ["read_code_file"] },
-  openalex: { label: "OpenAlex", detail: "api.openalex.org · third party", tools: ["lookup_scholarly_record"] },
+  paper: { label: "Paper text", detail: "outline, read, search", tools: ["get_paper_outline", "read_paper_section", "search_paper"] },
+  stats: { label: "Statistics", detail: "sandboxed checks", tools: ["check_p_value", "grim_check", "check_percentage"] },
+  code: { label: "Code", detail: "analysis files", tools: ["read_code_file"] },
+  openalex: { label: "OpenAlex", detail: "third-party API", tools: ["lookup_scholarly_record"] },
   report: { label: "Report", detail: "publish to this page", tools: ["publish_report"] },
 };
 
