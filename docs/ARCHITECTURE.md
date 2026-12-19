@@ -279,7 +279,9 @@ check passes; record the command and its result in the commit or in
 ## Work for Codex
 
 - `tests/`: run with `node --test`. Cover at least the validators (every
-  `ValidationCode`), `classifyToolRef`, `filterSlyData`, `validateArgs`, the
+  `ValidationCode`), `classifyToolRef`, `filterSlyData` (including that a network with no
+  allow rule passes no private field), `validateArgs`, the consent gate (an approval of an
+  irreversible action is never remembered), the
   `ToolCallAssembler`, the statistics against SciPy values, and one full scripted run of
   the demo (both flows: verification and partner call, with consent approved and
   declined) through `AgentRuntime` with a stub `fetch`.
