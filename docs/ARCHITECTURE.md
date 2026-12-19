@@ -106,6 +106,11 @@ coded-tool bundles runs them from `verifier-tools.js`.
    `abort`), without running the step's tool calls, since its text or tool arguments may be
    cut off. A stream that ends without a finish reason is treated the same way (`[DONE]`
    alone does not count). A sub-agent's failure reaches its caller as a tool error.
+   Before any of a step is read, `OpenAICompatibleRouter` retries a failed connection, 408,
+   409, 429 or 5xx up to twice, as the official OpenAI and Anthropic SDKs do (waiting
+   `retry-after-ms` or `Retry-After` where the provider exposes it to the browser, else
+   0.5 s doubling, and not retrying when asked to wait over a minute); each retry is a
+   `model.retrying` event. `AnthropicRouter` leaves retries to the SDK.
 4. A tool call goes to one of five kinds of target (`ToolKind`):
    - `agent`: another agent of the same network, called with its `function.parameters`
      or the default required `inquiry` string;
@@ -161,6 +166,8 @@ coded-tool bundles runs them from `verifier-tools.js`.
   elapsed time, steps per agent and history. Defaults are `DEFAULT_LIMITS` in
   [`limits.ts`](../packages/core/src/runtime/limits.ts); `resolveLimits` clamps overrides
   to `MAX_LIMITS`. A call cycle across networks stops with `limit.exceeded` (`cycle`).
+  The page gives live-model runs `MAX_LIMITS.maxElapsedMs` and the scripted demo the
+  default. Time spent waiting for the visitor's consent is not charged.
 - Keys. A BYOK key is sent only to the router's base URL, in the `Authorization` header,
   and is never logged or put in an event (`run.started` carries the router profile
   without `apiKey`).

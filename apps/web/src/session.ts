@@ -8,6 +8,7 @@ import {
   ScriptedRouter,
   loadNetwork,
   loadSite,
+  MAX_LIMITS,
   resolveLimits,
   WorkerExecutor,
   type ConsentDecision,
@@ -204,7 +205,10 @@ export function useSession() {
           pageOrigin: opts.pageOrigin ?? location.origin,
           router: makeRouter(),
           consent: consentHandler,
-          limits: resolveLimits(),
+          // A live model takes seconds per call and a full check makes many calls (a free model
+          // used up 180 s before the report), so live runs get the runtime's longest budget. The
+          // scripted demo finishes in seconds and keeps the default.
+          limits: resolveLimits(runMode === "live" ? { maxElapsedMs: MAX_LIMITS.maxElapsedMs } : {}),
           ...(opts.withActions === false ? {} : { actions }),
           peerPolicy: site?.manifest.peer_policy ?? { mode: "open" },
           allowedPeers: site?.manifest.allowed_peers ?? [],
