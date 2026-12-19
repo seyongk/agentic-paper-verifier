@@ -167,30 +167,36 @@ export const TWO_TAILED = new RegExp(String.raw`(?<![\w.])(?:two|2)${JOIN}(?:sid
 
 // Hyphens and dashes as PDFs give them.
 const DASH = String.raw`[\s\-‐‑–]{1,3}`;
-// Sphericity and Welch corrections and adjustment for covariates are not corrections for multiple comparisons.
-const NOT_MULTIPLE = String.raw`(?<!(?:greenhouse|geisser|huynh|feldt|welch|gg|hf|sphericity|covariates?|confounders?|age|sex|risk|fully|partially|multivariable|multivariate|model)[\s\-‐‑–]{0,3})`;
-// Names of corrections and post hoc procedures that adjust p values, and the words after a name that make it one.
-const NAME = String.raw`(?:holm|hochberg|hommel|benjamini|tukey|dunnett|scheff[eé]|šid[aá]k|sidak)`;
-const PROC = String.raw`(?:corrections?|corrected|correcting|adjustments?|adjusted|procedures?|methods?|tests?|sequential|step${DASH}?(?:down|up)|hsd|honest|kramer|post${DASH}?hoc|comparisons?|contrasts?)`;
+// A covariate or continuity word before "adjusted p" makes it no correction for multiple comparisons.
+const NOT_MULTIPLE = String.raw`(?<![A-Za-z][\-‐‑–])(?<!(?:greenhouse|geisser|huynh|feldt|welch|gg|hf|sphericity|covariates?|confounders?|age|sex|risk|fully|partially|multivariable|multivariate|model|bmi|continuity|yates|baseline|propensity|demographics?)\s{1,3})`;
+// Names of corrections and post hoc procedures that adjust p values, and the nouns after a name that make it one.
+const NAME = String.raw`(?:holm|hochberg|hommel|benjamini|tukey|dunnett|scheff[eé]|šid[aá]k|sidak|bonferroni)`;
+const PROC = String.raw`(?:corrections?|adjustments?|procedures?|methods?|tests?|sequential|step${DASH}?(?:down|up)|hsd|honest|kramer|post${DASH}?hoc|comparisons?|contrasts?)`;
+// What a family of tests is: "multiple comparisons", "multiplicity of testing", "the number of tests performed". The
+// words after it must not make it something else ("multiple confounders", "tests per participant", "comparisons
+// participants made"), so a quote never stops just before them.
+const FAMILY = String.raw`(?:multiple\s{1,3}(?:comparisons?|testing|tests|hypothes[ie]s|outcomes|endpoints|analyses|contrasts)|multiplicity(?:\s{1,3}of\s{1,3}(?:testing|tests|comparisons|endpoints|outcomes|hypothes[ie]s|analyses))?|number\s{1,3}of\s{1,3}(?:statistical\s{1,3})?(?:tests|comparisons|contrasts|outcomes|analyses|endpoints|hypotheses))(?=\s*(?:[.,;:()]|$)|\s{1,3}(?:was|were|is|are|and|using|with|by|via|performed|conducted|run|carried|reported|in\s{1,3}(?:this|the|each|all)|across|within\s{1,3}(?:each|the)\s{1,3}(?:family|study|analysis))\b)`;
 /**
  * Words that can describe a correction of p values for multiple comparisons: Bonferroni, false
- * discovery rate, familywise error, a correction or post hoc procedure named with a word that
+ * discovery rate, familywise error, a correction or post hoc procedure named with a noun that
  * makes it one ("Holm's method", "the Benjamini–Hochberg (1995) procedure", "Tukey's HSD",
- * "Dunnett's test"), corrected or adjusted "for multiple comparisons", "for multiplicity" or "for
- * the number of tests", "corrected p values", or "p values were (Holm-)adjusted". A match is a
- * reason to leave a larger p to the reader, quoting the words; it is broad on purpose, since a
- * match only costs a verdict, never a false sentence. Between a name and its word only years,
- * other names and "and" may stand, so "Holm and Larsen (2018)" and "Tukey's biweight method" do
- * not match; nor do Greenhouse–Geisser or covariate adjustment. "No Bonferroni correction" does.
+ * "Dunnett's test"), "Holm-adjusted", corrected or adjusted "for multiple comparisons", "for
+ * multiplicity" or "for the number of tests performed", "corrected p values", or "p values were
+ * (Holm-)adjusted". A match is quoted as words that can describe a correction, so it must be
+ * complete: it never stops just before words that make it something else ("adjusted for multiple
+ * confounders", "BMI-adjusted p values", "Holm (2015) adjusted scores"). A surname alone ("Holm
+ * and Larsen (2018)"), Greenhouse–Geisser and covariate adjustment do not match; "no Bonferroni
+ * correction" does.
  */
 export const CORRECTION_EVIDENCE = new RegExp(
   [
-    String.raw`(?<![A-Za-z])(?:bonferroni|false${DASH}discovery|fdr|family(?:${DASH})?wise|games${DASH}howell|newman${DASH}keuls|honest(?:ly)?${DASH}significant${DASH}difference|benjamini${DASH}(?:(?:and|&)${DASH})?(?:hochberg|yekutieli))(?![A-Za-z])`,
+    String.raw`(?<![A-Za-z])(?:bonferroni|false${DASH}discovery|fdr|family(?:${DASH})?wise|games${DASH}howell|newman${DASH}keuls|honest(?:ly)?${DASH}significant${DASH}difference|benjamini${DASH}(?:(?:and|&)${DASH})?(?:hochberg|yekutieli))(?![A-Za-z])(?![\-‐‑–](?:corrected|adjusted))`,
     String.raw`(?<![A-Za-z])${NAME}(?:['’]s)?(?:${DASH}(?:\(\d{4}[a-z]?\)|${NAME}(?:['’]s)?|and|&)){0,3}?${DASH}${PROC}(?![A-Za-z])`,
-    String.raw`(?<![A-Za-z])(?:correct|adjust|control|account)[a-z]{0,6}\s{1,3}for\s{1,3}(?:the\s{1,3})?(?:multiple|multiplicity|number\s{1,3}of\s{1,3}(?:[a-z]{1,15}\s{1,3})?(?:tests|comparisons|contrasts|outcomes|analyses|endpoints))`,
+    String.raw`(?<![A-Za-z])(?:${NAME}|fdr|family(?:${DASH})?wise|multiplicity)[\-‐‑–](?:corrected|adjusted)(?:\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z]))?`,
+    String.raw`(?<![A-Za-z])(?:correct|adjust|control|account)[a-z]{0,6}\s{1,3}for\s{1,3}(?:the\s{1,3})?${FAMILY}`,
     String.raw`(?<![A-Za-z])multiple\s{1,3}(?:comparisons?|testing|tests)\s{1,3}(?:were|was)\s{1,3}(?:corrected|adjusted|controlled|accounted)`,
     String.raw`${NOT_MULTIPLE}(?<![A-Za-z])(?:corrected|adjusted)\s{1,3}p(?:(?:${DASH})?values?)?(?![A-Za-z])`,
-    String.raw`(?<![A-Za-z])(?:p(?:${DASH})?values?|alpha|α|significance\s{1,3}(?:levels?|thresholds?))\s{1,3}(?:was|were|is|are)\s{1,3}(?:(?!greenhouse|geisser|huynh|feldt|welch|covariate)[a-zšá]{1,20}${DASH}){0,2}?(?:corrected|adjusted)`,
+    String.raw`(?<![A-Za-z])(?:p(?:${DASH})?values?|alpha|α|significance\s{1,3}(?:levels?|thresholds?))\s{1,3}(?:was|were|is|are)\s{1,3}(?:(?:${NAME}|fdr|family(?:${DASH})?wise)${DASH}){0,2}?(?:corrected|adjusted)(?:\s{1,3}for\s{1,3}(?:the\s{1,3})?${FAMILY}|(?!\s{1,3}for\b|[\-‐‑–]))`,
   ].join("|"),
   "i",
 );
