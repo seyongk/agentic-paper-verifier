@@ -79,6 +79,10 @@ const RUNTIME_NOTES = [
   "If a tool fails, say what failed instead of guessing its result. Never repeat an action whose outcome is unknown.",
 ];
 
+function llmAgentNames(network: LoadedNetwork): string[] {
+  return [...network.agents.values()].filter(isLlmAgent).map((a) => a.name);
+}
+
 function siteKey(network: LoadedNetwork): string {
   return `${network.siteBase}::${network.name}`;
 }
@@ -137,7 +141,7 @@ export class AgentRuntime {
 
     const network = req.network;
     emit({ type: "run.started", network: network.name, router: this.host.router.profile, input: preview(req.input) });
-    emit({ type: "network.loaded", network: network.name, origin: network.origin, agents: [...network.agents.keys()], frontMan: network.frontMan });
+    emit({ type: "network.loaded", network: network.name, origin: network.origin, agents: llmAgentNames(network), frontMan: network.frontMan });
 
     const scope: NetworkScope = {
       network,
@@ -493,7 +497,7 @@ export class AgentRuntime {
         onIssues: (issues) => st.emit({ type: "network.invalid", network: peerRef.name, origin: peerRef.origin, issues }),
       });
       st.peers.set(peerRef.key, peer);
-      st.emit({ type: "network.loaded", network: peer.name, origin: peer.origin, agents: [...peer.agents.keys()], frontMan: peer.frontMan });
+      st.emit({ type: "network.loaded", network: peer.name, origin: peer.origin, agents: llmAgentNames(peer), frontMan: peer.frontMan });
     }
 
     const caller = scope.network.agents.get(ref.agent);

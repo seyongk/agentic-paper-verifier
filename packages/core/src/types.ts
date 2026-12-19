@@ -444,6 +444,7 @@ export type RuntimeEvent =
   | (EventBase & { type: "run.started"; network: string; router: Omit<RouterProfile, "apiKey">; input: string })
   | (EventBase & { type: "run.completed"; answer: string })
   | (EventBase & { type: "run.failed"; error: RuntimeErrorInfo })
+  /** `agents` names the LLM agents only; toolbox and coded-tool entries are not listed. */
   | (EventBase & { type: "network.loaded"; network: string; origin: string; agents: string[]; frontMan: string })
   | (EventBase & { type: "network.invalid"; network: string; origin: string; issues: ValidationIssue[] })
   | (EventBase & { type: "agent.started"; ref: InvocationRef; input: string })
