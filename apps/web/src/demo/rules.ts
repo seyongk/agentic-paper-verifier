@@ -46,8 +46,16 @@ const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten
 const CRITIC_NEEDS_MODEL =
   "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
 
-const CODE_NEEDS_MODEL =
-  "Comparing analysis code with the Methods section needs a live model, and a pasted paper has no code attached. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
+/** The attached code files, quoted and listed ("“a.py” and “b.R”"); "" when the paper has none. The rules never read them. */
+const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "conjunction" }).format((paper.code ?? []).map((f) => `“${f.path}”`));
+
+function codeNeedsModel(paper: PaperDocument): string {
+  const names = codeNames(paper);
+  const why = names
+    ? `Comparing analysis code with the Methods section needs a live model: add an API key in the model bar to have it read ${names}.`
+    : "Comparing analysis code with the Methods section needs a live model, and this paper has no code attached (Paste can attach analysis files).";
+  return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.`;
+}
 
 const HELP =
   "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
@@ -106,7 +114,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     if (/critic/i.test(input)) return { text: CRITIC_NEEDS_MODEL };
     if (!VERIFY_INTENT.test(input)) {
       if (/design|causal|confound|control group/i.test(input)) return { text: CRITIC_NEEDS_MODEL };
-      if (/\bcode\b|script|repositor/i.test(input)) return { text: CODE_NEEDS_MODEL };
+      if (/\bcode\b|script|repositor/i.test(input)) return { text: codeNeedsModel(paper) };
       return { text: HELP };
     }
     return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "every reported test result, percentage with its count and total, and mean with its n" } }] };
@@ -117,7 +125,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
     if (claims.every((c) => c.kind !== "quantitative") && !paper.doi) {
       return {
-        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key in the model bar to have a live model read the paper.`,
+        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key in the model bar to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
     }
     return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: claimsText } }] };
@@ -140,6 +148,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(by("inconclusive"), "needs a reader's judgement", "need a reader's judgement"),
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
+    paper.code?.length ? `The rules do not read code, so ${codeNames(paper)} ${paper.code.length === 1 ? "was" : "were"} not read.` : "",
     "Design, causal and code claims need a live model: add an API key in the model bar.",
   ];
   return { text: parts.filter(Boolean).join(" ") };
@@ -521,7 +530,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     `This check ran without a model: ${found}${paper.doi && !/not looked up/.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
     coverageSentence(coverage(paper, claims), "It"),
     recordLine,
-    "Claims that need reading, such as design, causal or code claims and what the paper says about test direction or corrections, were not judged; a live model can check them.",
+    `Claims that need reading, such as design, causal or code claims and what the paper says about test direction or corrections, were not judged${paper.code?.length ? `, and the attached code (${codeNames(paper)}) was not read` : ""}; a live model can check them.`,
   ].filter(Boolean);
   return {
     toolCalls: [

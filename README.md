@@ -34,7 +34,8 @@ The site offers three ways to run:
 | A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, and the DOI looked up |
 | The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
 
-Today only the sample paper carries analysis code.
+A pasted paper can carry up to five analysis code files, 100 KB in all (Python, R, Quarto, Stata,
+SPSS, SAS, MATLAB, Julia or Stan). A live model reads them; the rule-based check names them as not read.
 
 ## Install
 
@@ -125,6 +126,10 @@ whether a reported result is consistent, but not have its own paper read.
   chose. Keys are never committed or logged.
 - **The page:** a Content Security Policy allows only the site's own scripts in the page.
   Coded-tool bundles, this site's or another site's, run only in the sandboxed worker.
+- **Pasted papers:** the text and any attached code files stay in the page; this site does not
+  upload them. The model provider receives what the agents read. A partner network runs in this
+  page on the same model, so its site only serves the network's files; any other contact from the
+  run needs the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
 - **Statistics tools:** they run in a worker that may not fetch anything. The tool code runs
   only when it matches the published integrity hash.
 - **Other sites:** a partner network or MCP server that an agent calls is contacted only after

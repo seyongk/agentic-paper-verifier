@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, FlaskConical } from "lucide-react";
-import { parsePlainTextPaper } from "@apv/core/verifier";
+import { BookOpenText, ClipboardPaste, FlaskConical, Paperclip, X } from "lucide-react";
+import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
+import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -40,6 +41,9 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [pasting, setPasting] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
+  const [code, setCode] = useState<PaperCodeFile[]>([]);
+  const [codeNotes, setCodeNotes] = useState<string[]>([]);
+  const filePicker = useRef<HTMLInputElement>(null);
   const reads = useReadings(session);
   const body = useRef<HTMLDivElement>(null);
   const activeKey = [...reads].find(([, r]) => r.active)?.[0];
@@ -71,8 +75,17 @@ export function PaperPanel({ session, className }: { session: Session; className
 
   const usePasted = () => {
     if (!text.trim()) return;
-    session.setPaper(parsePlainTextPaper(text, title.trim() || undefined));
+    const doc = parsePlainTextPaper(text, title.trim() || undefined);
+    session.setPaper(code.length ? { ...doc, code } : doc);
+    setCodeNotes([]);
     setPasting(false);
+  };
+
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const read = await readCodeFiles(Array.from(files), code);
+    setCode(read.code);
+    setCodeNotes(read.notes);
   };
 
   return (
@@ -94,9 +107,39 @@ export function PaperPanel({ session, className }: { session: Session; className
       <div ref={body} className="h-full overflow-y-auto">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest.</p>
+            <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
             <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button size="sm" onClick={() => filePicker.current?.click()} disabled={session.running}>
+                <Paperclip className="size-3.5" aria-hidden /> Attach code
+              </Button>
+              <input
+                ref={filePicker}
+                type="file"
+                multiple
+                accept={Object.keys(CODE_LANGUAGES).map((x) => `.${x}`).join(",")}
+                className="hidden"
+                onChange={(e) => {
+                  void attach(e.target.files);
+                  e.target.value = "";
+                }}
+              />
+              {code.map((f) => (
+                <span key={f.path} className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-surface-2 pr-1 pl-2 font-mono text-[11px]">
+                  {f.path}
+                  <button type="button" aria-label={`Remove ${f.path}`} onClick={() => (setCode(code.filter((c) => c.path !== f.path)), setCodeNotes([]))} className="rounded p-0.5 text-muted hover:bg-surface hover:text-fg">
+                    <X className="size-3" aria-hidden />
+                  </button>
+                </span>
+              ))}
+            </div>
+            <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
+            {codeNotes.length > 0 && (
+              <p role="status" className="text-[11.5px] leading-[17px] text-warn">
+                {codeNotes.join(" ")}
+              </p>
+            )}
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
               Use this paper
             </Button>

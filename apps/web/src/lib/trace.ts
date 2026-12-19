@@ -279,13 +279,18 @@ function readData(d: JsonValue, tool: string | null): string {
       }
       break;
     case "read_code_file":
-      // Numbered lines ("  1  text"), cut at 16000 characters.
+      // Numbered lines ("  1  text"). A long file comes in parts of whole lines, each with its line range and the file's length.
       if (isObject(d) && hasText(d["path"]) && typeof d["content"] === "string") {
+        const [first, last, total] = [d["first_line"], d["last_line"], d["total_lines"]];
+        if (typeof first === "number" && typeof last === "number" && typeof total === "number") {
+          const cut = typeof d["line_cut_short"] === "number" ? `, line ${d["line_cut_short"].toLocaleString("en-US")} cut short` : "";
+          const range = first === last ? `line ${first.toLocaleString("en-US")}` : `lines ${first.toLocaleString("en-US")}–${last.toLocaleString("en-US")}`;
+          return `${d["path"]}, ${range} of ${total.toLocaleString("en-US")}${cut}`;
+        }
         const lines = d["content"].split("\n");
-        const cut = d["content"].length >= 16000;
-        // A cut leaves a partial last line; a file ending in a newline has a numbered empty last line.
-        if (cut || lines[lines.length - 1]!.trim() === String(lines.length)) lines.pop();
-        return `${d["path"]}, ${cut ? "first " : ""}${plural(lines.length, "line")}`;
+        // A file ending in a newline has a numbered empty last line.
+        if (lines[lines.length - 1]!.trim() === String(lines.length)) lines.pop();
+        return `${d["path"]}, ${plural(lines.length, "line")}`;
       }
       break;
     case "read_paper_section":
