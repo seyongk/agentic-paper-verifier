@@ -101,6 +101,7 @@ export function withoutDeclinedPartial(content: Anthropic.Beta.BetaContentBlock[
 // Both limits cut the turn off mid-output, so both map to `length`, which the engine refuses to use.
 const FINISH: Record<string, string> = {
   end_turn: "stop",
+  stop_sequence: "stop",
   tool_use: "tool_calls",
   max_tokens: "length",
   model_context_window_exceeded: "length",
@@ -200,7 +201,8 @@ export class AnthropicRouter implements LlmRouter {
       throw new RuntimeError("model_error", `The stream from the AI provider at ${host} ended unexpectedly.`, this.origin);
     }
 
-    const stop = message.stop_reason ?? "end_turn";
+    const stop = message.stop_reason;
+    if (!stop) throw new RuntimeError("model_error", `The answer from the AI provider at ${host} ended before the model finished (no stop reason), so it was not used. Try again.`, this.origin);
     const content = withoutDeclinedPartial(message.content);
     const toolUses = content.filter((b): b is Anthropic.Beta.BetaToolUseBlock => b.type === "tool_use");
     // A refusal, the output limit or the context window can cut a tool_use off mid-input; never run that turn's tools.

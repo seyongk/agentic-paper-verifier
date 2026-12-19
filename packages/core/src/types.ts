@@ -336,9 +336,12 @@ export type ModelChunk =
   | { type: "text"; delta: string }
   | { type: "tool_call"; call: ChatToolCall }
   /**
-   * `finishReason` is the provider's own value, except that the Anthropic router maps its known
-   * stop reasons to `stop`, `tool_calls`, `length` and `refusal` and passes others through. The
-   * engine fails the agent on `length` or `max_tokens` (cut off at the output or context-window limit).
+   * `finishReason`: routers map the provider's known values to `stop`, `tool_calls`, `length`
+   * (cut off at the output or context-window limit) and `refusal` (declined or content-filtered)
+   * and pass others through. The engine uses a turn only when it is `stop` or `tool_calls` (the
+   * latter with at least one call), and fails the agent on anything else, or on a turn with no
+   * `done`, without running the turn's tool calls. A router whose stream ends without the provider
+   * saying the turn finished throws instead of yielding `done`.
    */
   | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue };
 
