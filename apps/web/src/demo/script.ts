@@ -7,7 +7,10 @@ import { DEMO_PAPER } from "./paper.ts";
  * site actions actually returned, so the report reflects real computation.
  */
 
-type Agent = "lead" | "extractor" | "verifier" | "synthesis" | "critic";
+type Agent = "lead" | "extractor" | "verifier" | "synthesis" | "critic" | "caller";
+
+/** Marker of the external caller network that the Inspector's call simulator builds. */
+export const CALLER_MARKER = "You are the assistant of another website";
 
 const MARKERS: Array<[Agent, string]> = [
   ["lead", "You lead the verification desk"],
@@ -15,6 +18,7 @@ const MARKERS: Array<[Agent, string]> = [
   ["verifier", "You verify claims about the research paper"],
   ["synthesis", "You write the verification report"],
   ["critic", "You are Methods Critic"],
+  ["caller", CALLER_MARKER],
 ];
 
 let seq = 0;
@@ -73,6 +77,11 @@ const CLAIMS = [
 function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
   const { input, after } = turnMessages(req);
   const step = stepOf(after);
+  // Loaded by another site, this network gets none of this page's website tools (spec: site
+  // actions are page-only), so the lead says what it can do there instead of calling them.
+  if (!(req.tools ?? []).some((t) => t.function.name.startsWith("website_"))) {
+    return { text: PEER_ANSWER };
+  }
   if (paperId !== DEMO_PAPER.id) {
     return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key in the model bar to verify your own paper." };
   }
@@ -282,6 +291,17 @@ function synthesis(req: ModelRequest): ScriptedTurn {
 const CRITIC_ANSWER =
   "The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) Sixty participants give low power for a medium effect; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.";
 
+const PEER_ANSWER =
+  "Paper & Pipeline Verifier here, running in your browser for another site. My paper-reading, statistics and code tools are website actions that work only on my own site, so I cannot check a paper from here. Send the visitor to my site to verify a paper with the full pipeline, or ask me how the checks work.";
+
+function caller(req: ModelRequest): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  const tool = req.tools?.[0]?.function.name;
+  if (stepOf(after) === 0 && tool) return { toolCalls: [{ id: id("peer"), name: tool, arguments: { inquiry: input } }] };
+  const reply = [...after].reverse().find((m) => m.role === "tool");
+  return { text: reply ? `The partner network answered:\n\n${reply.content}` : "The partner network gave no answer." };
+}
+
 export function createDemoPolicy(getPaperId: () => string | null): ScriptPolicy {
   return (req) => {
     switch (agentOf(req)) {
@@ -295,6 +315,8 @@ export function createDemoPolicy(getPaperId: () => string | null): ScriptPolicy 
         return synthesis(req);
       case "critic":
         return { text: CRITIC_ANSWER };
+      case "caller":
+        return caller(req);
       default:
         return { text: "This agent has no scripted demo replies. Add an API key to run it live." };
     }

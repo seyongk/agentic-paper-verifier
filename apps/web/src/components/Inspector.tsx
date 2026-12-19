@@ -1,0 +1,252 @@
+import { useEffect, useState } from "react";
+import { Braces, Link2, PhoneIncoming, Search, X } from "lucide-react";
+import {
+  isCodedTool,
+  isLlmAgent,
+  isToolboxAgent,
+  loadNetwork,
+  loadSite,
+  parsePeerRef,
+  validateLinks,
+  validateManifest,
+  validateNetworkDefinition,
+  type LoadedNetwork,
+  type ValidationIssue,
+} from "@apv/core";
+import { VERIFIER_ACTIONS } from "@apv/core/verifier";
+import { CALLER_MARKER } from "../demo/script.ts";
+import { NETWORK_NAME, type Session } from "../session.ts";
+import { Badge, Button, JsonView, cx } from "./ui.tsx";
+
+type Tab = "manifest" | "network" | "links" | "simulator";
+
+interface FileView {
+  url: string;
+  raw: unknown;
+  issues: ValidationIssue[];
+}
+
+const SIM_ORIGIN = "https://caller.example";
+
+/** A one-agent network of a pretend caller site whose only tool is this site's network. */
+function callerNetwork(target: string): LoadedNetwork {
+  const result = validateNetworkDefinition(
+    {
+      tools: [
+        {
+          name: "caller_assistant",
+          function: { description: "Assistant of a simulated caller site." },
+          instructions: `${CALLER_MARKER} (${SIM_ORIGIN}). For questions about research papers, hand the request to the paper_verifier agent network and report its answer.`,
+          tools: [target],
+        },
+      ],
+    },
+    { frontMan: "caller_assistant" },
+  );
+  if (!result.ok || !result.value) throw new Error(result.issues.map((i) => i.message).join(" "));
+  return {
+    name: "external_caller",
+    siteBase: `${SIM_ORIGIN}/`,
+    origin: SIM_ORIGIN,
+    definitionUrl: `${SIM_ORIGIN}/external_caller.network.json`,
+    definition: result.value,
+    frontMan: "caller_assistant",
+    agents: new Map(result.value.tools.map((a) => [a.name, a])),
+    links: {},
+  };
+}
+
+export function Inspector({ session, onClose }: { session: Session; onClose: () => void }) {
+  const [tab, setTab] = useState<Tab>("manifest");
+  const [files, setFiles] = useState<Partial<Record<Exclude<Tab, "simulator">, FileView>>>({});
+
+  useEffect(() => {
+    const base = new URL("/", location.href);
+    const hocon = session.site?.manifest.networks.find((n) => n.name === NETWORK_NAME)?.hocon ?? "./paper_verifier.network.json";
+    const get = async (key: Exclude<Tab, "simulator">, path: string, check: (raw: unknown) => ValidationIssue[]) => {
+      const url = new URL(path, base).href;
+      try {
+        const raw: unknown = await (await fetch(url, { credentials: "omit" })).json();
+        setFiles((f) => ({ ...f, [key]: { url, raw, issues: check(raw) } }));
+      } catch (err) {
+        setFiles((f) => ({ ...f, [key]: { url, raw: String(err), issues: [] } }));
+      }
+    };
+    void get("manifest", "agent-manifest.json", (raw) => validateManifest(raw).issues);
+    void get("network", hocon, (raw) => validateNetworkDefinition(raw, { frontMan: "verification_lead", siteActions: new Set(VERIFIER_ACTIONS) }).issues);
+    void get("links", "links.json", (raw) => validateLinks(raw).issues);
+  }, [session.site]);
+
+  useEffect(() => {
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [onClose]);
+
+  const tabs: Array<[Tab, string]> = [
+    ["manifest", "agent-manifest.json"],
+    ["network", "paper_verifier.network.json"],
+    ["links", "links.json"],
+    ["simulator", "Call simulator"],
+  ];
+  const file = tab === "simulator" ? null : files[tab];
+  const errors = file?.issues.filter((i) => i.severity === "error") ?? [];
+  const warnings = file?.issues.filter((i) => i.severity === "warning") ?? [];
+
+  return (
+    <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
+      <aside
+        aria-label="Agent Inspector"
+        className="flex h-full w-[min(100vw,760px)] flex-col border-l border-line bg-surface shadow-2xl"
+        onClick={(e) => e.stopPropagation()}
+      >
+        <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
+          <Braces className="size-4 text-muted" aria-hidden />
+          <h2 className="text-[14px] font-semibold">Agent Inspector</h2>
+          <span className="text-[12px] text-muted">What this site publishes for other agents</span>
+          <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose} aria-label="Close inspector">
+            <X className="size-4" aria-hidden />
+          </Button>
+        </header>
+        <nav className="flex shrink-0 gap-1 overflow-x-auto border-b border-line px-3 py-2">
+          {tabs.map(([t, label]) => (
+            <button
+              key={t}
+              type="button"
+              onClick={() => setTab(t)}
+              className={cx("rounded-md px-2.5 py-1 text-[12px] whitespace-nowrap", t === "simulator" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
+            >
+              {label}
+            </button>
+          ))}
+        </nav>
+        <div className="min-h-0 flex-1 overflow-y-auto p-4">
+          {tab === "simulator" ? (
+            <Simulator session={session} onClose={onClose} />
+          ) : file ? (
+            <>
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
+                <a href={file.url} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">
+                  {file.url}
+                </a>
+                <Badge tone={errors.length ? "bad" : "ok"}>{errors.length ? `${errors.length} errors` : "Valid"}</Badge>
+                {warnings.length > 0 && <Badge tone="warn">{warnings.length} warnings</Badge>}
+                <Badge>CORS: Access-Control-Allow-Origin *</Badge>
+              </div>
+              {file.issues.length > 0 && (
+                <ul className="mb-3 space-y-1 rounded-lg border border-line bg-surface-2 p-2.5 text-[12px]">
+                  {file.issues.map((i, n) => (
+                    <li key={n} className={i.severity === "error" ? "text-bad" : "text-warn"}>
+                      <span className="font-mono">{i.path || "/"}</span> {i.message}
+                    </li>
+                  ))}
+                </ul>
+              )}
+              <JsonView value={file.raw} className="rounded-lg border border-line bg-surface-2 p-3" />
+            </>
+          ) : (
+            <p className="text-[13px] text-muted">Loading…</p>
+          )}
+        </div>
+      </aside>
+    </div>
+  );
+}
+
+function Simulator({ session, onClose }: { session: Session; onClose: () => void }) {
+  const ownUrl = new URL(`/${NETWORK_NAME}`, location.href).href;
+  const publisherBinding = session.network?.links["methods_critic"] ?? "";
+  const [partner, setPartner] = useState(session.userLinks["methods_critic"] ?? publisherBinding);
+  const [ask, setAsk] = useState("Can you check the statistics in the paper I am reading?");
+  const [probe, setProbe] = useState("");
+  const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string; agents?: string[]; issues?: ValidationIssue[] } | null>(null);
+
+  const runCaller = () => {
+    onClose();
+    void session.runNetwork(callerNetwork(ownUrl), ask, { pageOrigin: SIM_ORIGIN, withActions: false, note: `Simulated call from ${SIM_ORIGIN}` });
+  };
+
+  const inspect = async () => {
+    setProbeResult(null);
+    try {
+      const ref = parsePeerRef(probe.trim(), location.href);
+      const site = await loadSite(ref.siteBase);
+      const net = await loadNetwork(site, ref.name);
+      const issues = validateNetworkDefinition(net.definition, { frontMan: net.frontMan }).issues;
+      const agents = net.definition.tools.map((a) => `${a.name} (${isLlmAgent(a) ? "LLM agent" : isToolboxAgent(a) ? "toolbox" : isCodedTool(a) ? "coded tool" : "agent"})`);
+      setProbeResult({ ok: true, text: `${net.name} from ${net.origin} is valid. Front agent: ${net.frontMan}.`, agents, issues });
+    } catch (err) {
+      setProbeResult({ ok: false, text: err instanceof Error ? err.message : String(err) });
+    }
+  };
+
+  return (
+    <div className="space-y-5">
+      <section>
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+          <PhoneIncoming className="size-4 text-peer" aria-hidden /> Be called by another site
+        </h3>
+        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
+          Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site.
+        </p>
+        <JsonView value={{ tools: [ownUrl] }} className="mt-2 rounded-lg border border-line bg-surface-2 p-2.5" />
+        <p className="mt-3 text-[12.5px] leading-[19px] text-muted">
+          Simulate it: a one-agent network of a pretend site at <span className="font-mono text-peer">{SIM_ORIGIN}</span> hands your question to this network. The runtime asks for consent because the origins differ.
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Question from the caller site" value={ask} onChange={(e) => setAsk(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
+          <Button variant="primary" onClick={runCaller} disabled={session.running || !ask.trim()}>
+            Run simulated call
+          </Button>
+        </div>
+      </section>
+
+      <section>
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+          <Link2 className="size-4 text-peer" aria-hidden /> Partner link
+        </h3>
+        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
+          The lead can hand design questions to the <span className="font-mono">methods_critic</span> partner. Bind it to any network address; the binding stays in this browser and never changes our <span className="font-mono">links.json</span>
+          {publisherBinding ? (
+            <>
+              {" "}(published binding: <span className="font-mono">{publisherBinding}</span>).
+            </>
+          ) : (
+            " (no published binding)."
+          )}
+        </p>
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Partner network address" value={partner} onChange={(e) => setPartner(e.target.value)} placeholder="https://partner.example/methods_critic" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12px]" />
+          <Button onClick={() => session.bindLink("methods_critic", partner.trim() || null)} disabled={!partner.trim()}>
+            Connect
+          </Button>
+          {session.userLinks["methods_critic"] && <Button variant="ghost" onClick={() => (session.bindLink("methods_critic", null), setPartner(publisherBinding))}>Use published</Button>}
+        </div>
+      </section>
+
+      <section>
+        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+          <Search className="size-4 text-muted" aria-hidden /> Check any agent network
+        </h3>
+        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">Fetch another site's manifest and network definition and validate them with the same rules this runtime applies before a run.</p>
+        <div className="mt-2 flex gap-2">
+          <input aria-label="Network address to check" value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="https://site.example/network_name" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12px]" />
+          <Button onClick={() => void inspect()} disabled={!probe.trim()}>
+            Check
+          </Button>
+        </div>
+        {probeResult && (
+          <div className={cx("mt-2 rounded-lg border p-2.5 text-[12px]", probeResult.ok ? "border-ok/40 bg-ok-soft" : "border-bad/40 bg-bad-soft text-bad")}>
+            <p>{probeResult.text}</p>
+            {probeResult.agents && <p className="mt-1 font-mono text-[11px] text-muted">{probeResult.agents.join(" · ")}</p>}
+            {probeResult.issues?.map((i, n) => (
+              <p key={n} className={i.severity === "error" ? "text-bad" : "text-warn"}>
+                {i.path} {i.message}
+              </p>
+            ))}
+          </div>
+        )}
+      </section>
+    </div>
+  );
+}

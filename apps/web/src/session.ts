@@ -1,0 +1,276 @@
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  AgentRuntime,
+  ConsentMemory,
+  OpenAICompatibleRouter,
+  ScriptedRouter,
+  loadNetwork,
+  loadSite,
+  resolveLimits,
+  type ConsentDecision,
+  type ConsentRequest,
+  type LlmRouter,
+  type LoadedNetwork,
+  type LoadedSite,
+  type RuntimeErrorInfo,
+  type RuntimeEvent,
+} from "@apv/core";
+import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
+import { DEMO_PAPER } from "./demo/paper.ts";
+import { createDemoPolicy } from "./demo/script.ts";
+import { baseUrlFor, presetOf, providerForKey } from "./lib/providers.ts";
+import { storage, type ModelSettings } from "./lib/storage.ts";
+
+export const NETWORK_NAME = "paper_verifier";
+
+export interface ChatEntry {
+  id: string;
+  role: "user" | "assistant" | "error";
+  text: string;
+  /** Shown above a message, e.g. for a simulated call from another site. */
+  note?: string;
+  report?: PublishedReport;
+  mode?: "live" | "demo";
+  elapsedMs?: number;
+}
+
+export interface PendingConsent {
+  request: ConsentRequest;
+  resolve: (d: ConsentDecision) => void;
+}
+
+/** Events are buffered in a ref and published to React at most once per frame. */
+function useEventBuffer() {
+  const ref = useRef<RuntimeEvent[]>([]);
+  const [version, setVersion] = useState(0);
+  const scheduled = useRef(false);
+  const flush = useCallback(() => {
+    if (scheduled.current) return;
+    scheduled.current = true;
+    requestAnimationFrame(() => {
+      scheduled.current = false;
+      setVersion((v) => v + 1);
+    });
+  }, []);
+  const push = useCallback((e: RuntimeEvent) => {
+    ref.current.push(e);
+    flush();
+  }, [flush]);
+  const reset = useCallback(() => {
+    ref.current = [];
+    flush();
+  }, [flush]);
+  return { events: ref.current, version, push, reset };
+}
+
+const DEFAULT_SETTINGS: ModelSettings = { provider: "otari", model: presetOf("otari").model, baseUrl: "" };
+
+export function useSession() {
+  const [site, setSite] = useState<LoadedSite | null>(null);
+  const [network, setNetwork] = useState<LoadedNetwork | null>(null);
+  const [loadError, setLoadError] = useState<string | null>(null);
+  const [paper, setPaper] = useState<PaperDocument | null>(DEMO_PAPER);
+  const paperRef = useRef(paper);
+  paperRef.current = paper;
+
+  const [settings, setSettings] = useState<ModelSettings>(() => storage.settings(DEFAULT_SETTINGS));
+  const [apiKey, setApiKey] = useState(() => storage.key(storage.settings(DEFAULT_SETTINGS).provider));
+  const [userLinks, setUserLinks] = useState<Record<string, string>>(() => storage.links());
+  const mode: "live" | "demo" = apiKey ? "live" : "demo";
+
+  const [chat, setChat] = useState<ChatEntry[]>([]);
+  const [running, setRunning] = useState(false);
+  const abortRef = useRef<AbortController | null>(null);
+  const buffer = useEventBuffer();
+  const [consents, setConsents] = useState<PendingConsent[]>([]);
+  const consentMemory = useMemo(() => new ConsentMemory(), []);
+  const reportRef = useRef<PublishedReport | null>(null);
+  const [report, setReport] = useState<PublishedReport | null>(null);
+
+  const actions = useMemo(
+    () =>
+      createVerifierActions({
+        origin: location.origin,
+        getPaper: () => paperRef.current,
+        onReport: (r) => {
+          reportRef.current = r;
+          setReport(r);
+        },
+      }),
+    [],
+  );
+
+  useEffect(() => {
+    let cancelled = false;
+    (async () => {
+      try {
+        const s = await loadSite(new URL("/", location.href).href);
+        const n = await loadNetwork(s, NETWORK_NAME, { siteActions: new Set(VERIFIER_ACTIONS) });
+        if (cancelled) return;
+        setSite(s);
+        setNetwork(n);
+      } catch (err) {
+        if (!cancelled) setLoadError(err instanceof Error ? err.message : String(err));
+      }
+    })();
+    return () => {
+      cancelled = true;
+    };
+  }, []);
+
+  const consentHandler = useMemo(
+    () => ({
+      request: (request: ConsentRequest) => new Promise<ConsentDecision>((resolve) => setConsents((q) => [...q, { request, resolve }])),
+    }),
+    [],
+  );
+
+  const answerConsent = useCallback((id: string, decision: ConsentDecision) => {
+    setConsents((q) => {
+      const item = q.find((c) => c.request.id === id);
+      item?.resolve(decision);
+      return q.filter((c) => c.request.id !== id);
+    });
+  }, []);
+
+  const makeRouter = useCallback((): LlmRouter => {
+    if (!apiKey) return new ScriptedRouter(createDemoPolicy(() => paperRef.current?.id ?? null));
+    return new OpenAICompatibleRouter({
+      mode: "byok",
+      provider: settings.provider,
+      baseUrl: baseUrlFor(settings.provider, apiKey, settings.baseUrl),
+      model: settings.model || presetOf(settings.provider).model,
+      apiKey,
+    });
+  }, [apiKey, settings]);
+
+  /** Save a key; a recognised prefix picks its provider, as visitors expect. */
+  const saveKey = useCallback((provider: ModelSettings["provider"], key: string, model: string, baseUrl: string) => {
+    const trimmed = key.trim();
+    const detected = trimmed ? providerForKey(trimmed) : null;
+    const p = detected && detected.id !== provider && provider !== "custom" ? detected.id : provider;
+    const next: ModelSettings = { provider: p, model: p === provider ? model || presetOf(p).model : presetOf(p).model, baseUrl };
+    setSettings(next);
+    storage.saveSettings(next);
+    storage.saveKey(p, trimmed);
+    setApiKey(trimmed);
+  }, []);
+
+  const forgetKey = useCallback(() => {
+    storage.saveKey(settings.provider, "");
+    setApiKey("");
+  }, [settings.provider]);
+
+  const bindLink = useCallback((symbol: string, url: string | null) => {
+    setUserLinks((prev) => {
+      const next = { ...prev };
+      if (url) next[symbol] = url;
+      else delete next[symbol];
+      storage.saveLinks(next);
+      return next;
+    });
+  }, []);
+
+  const runNetwork = useCallback(
+    async (target: LoadedNetwork, input: string, opts: { pageOrigin?: string; withActions?: boolean; note?: string } = {}) => {
+      if (running) return;
+      const runMode = mode;
+      const history = chat
+        .filter((c) => c.role !== "error")
+        .slice(-12)
+        .map((c) => ({ role: c.role as "user" | "assistant", content: c.text }));
+      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}) }]);
+      buffer.reset();
+      reportRef.current = null;
+      setReport(null);
+      setRunning(true);
+      const controller = new AbortController();
+      abortRef.current = controller;
+      const runtime = new AgentRuntime(
+        {
+          pageOrigin: opts.pageOrigin ?? location.origin,
+          router: makeRouter(),
+          consent: consentHandler,
+          limits: resolveLimits(),
+          ...(opts.withActions === false ? {} : { actions }),
+          peerPolicy: site?.manifest.peer_policy ?? { mode: "open" },
+          allowedPeers: site?.manifest.allowed_peers ?? [],
+          links: userLinks,
+          onEvent: buffer.push,
+        },
+        { consentMemory },
+      );
+      try {
+        const result = await runtime.run({ network: target, input, history, signal: controller.signal });
+        if (result.status === "completed") {
+          const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs };
+          if (reportRef.current) entry.report = reportRef.current;
+          setChat((c) => [...c, entry]);
+        } else {
+          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error) }]);
+        }
+      } finally {
+        setRunning(false);
+        abortRef.current = null;
+        // Questions still open belong to the finished run: answer them no.
+        setConsents((q) => {
+          q.forEach((c) => c.resolve({ approved: false, scope: "once" }));
+          return [];
+        });
+      }
+    },
+    [running, mode, chat, buffer, makeRouter, consentHandler, actions, site, userLinks, consentMemory],
+  );
+
+  const send = useCallback(
+    (input: string) => {
+      const text = input.trim();
+      if (!text || !network) return;
+      void runNetwork(network, text);
+    },
+    [network, runNetwork],
+  );
+
+  const stop = useCallback(() => abortRef.current?.abort(new DOMException("Stopped by the visitor.", "AbortError")), []);
+
+  return {
+    site,
+    network,
+    loadError,
+    paper,
+    setPaper,
+    settings,
+    apiKey,
+    mode,
+    saveKey,
+    forgetKey,
+    userLinks,
+    bindLink,
+    chat,
+    running,
+    send,
+    stop,
+    runNetwork,
+    events: buffer.events,
+    eventsVersion: buffer.version,
+    consents,
+    answerConsent,
+    report,
+  };
+}
+
+export type Session = ReturnType<typeof useSession>;
+
+function explain(error: RuntimeErrorInfo | undefined): string {
+  if (!error) return "The run stopped without an answer.";
+  switch (error.code) {
+    case "missing_key":
+      return `The model provider refused the key: ${error.message} Check the key and provider, or remove the key to use the Zero-Key Demo.`;
+    case "aborted":
+      return "Stopped.";
+    case "limit_exceeded":
+      return `The run hit a safety limit: ${error.message}`;
+    default:
+      return error.message;
+  }
+}
