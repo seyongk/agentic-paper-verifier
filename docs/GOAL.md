@@ -66,11 +66,13 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 사용자 판단이 필요한 일(작업 규칙 4번)은 `사용자:` 항목으로 적고 다른 일로 넘어간다. 답을 기다리며 멈추지 않는다.
 - 2027-01-04 00:00 KST부터는 새 기능을 넣지 않고 결함 수정과 화면·문구 다듬기만 한다.
 - 턴을 끝낼 때 dev 서버 같은 백그라운드 작업을 남기지 않는다. 백그라운드 작업이 돌고 있으면 goal 판정이 미뤄져 반복이 멈춘다.
+- Codex는 2026-12-24 22:12 KST까지 사용 한도에 걸려 있다(2026-12-19 확인). 그때까지는 서브에이전트로 독립 검토를 받는다.
 
 ### 개선 후보
 
 검토에서 나온 지적 중 그 바퀴에 고치지 않은 것을 적는다. 고친 항목은 지운다(이력은 커밋에 남는다).
 
+- 모델이 출력 한도(`max_tokens`)에서 끊은 최종 답을 완성된 답처럼 받는 문제를 고친다(두 라우터 공통). 끊긴 답이면 실행을 실패로 돌리거나 화면에 알린다.
 - Devpost 제출 설명문 초안을 만든다. Devpost 프로젝트 설명 양식(작업 전에 양식을 확인한다)에 맞춰, 사용자가 그대로 붙여 넣을 수 있게 쓴다.
 
 ## 진행 상태
@@ -92,7 +94,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 
 ### 최종 폴리싱
 
-- [ ] Anthropic 네이티브 어댑터(`@anthropic-ai/sdk`, 사고 블록 재전달). 지금은 Anthropic의 OpenAI 호환 엔드포인트로 동작한다
+- [x] Anthropic 네이티브 어댑터(`762c1b1`, `AnthropicRouter`, `@anthropic-ai/sdk` 1.21.0). 근거: 가짜 Messages API로 돌린 시험 10개 통과(변환, 스트리밍, 사고 블록 재전달, 거절, 출력 한도에서 끊긴 도구 호출, 키 거부, 키 없음, 중단, 답하는 중 fallback, 빈 입력). 데모 전체(모델 호출 16회, 도구 17회, 파트너 호출)를 이 라우터로 돌려 판정 8개가 기존과 같다. 공개 사이트에서 실제 Chromium으로 가짜 키를 보내 api.anthropic.com이 401과 `access-control-allow-origin: *`를 돌려준다(CORS 통과). 독립 검토(서브에이전트, Codex는 사용 한도)에서 중대 지적 1건(답하는 중 fallback 앞 블록 처리)을 고친 뒤 재검토 0건. 배포 후 공개 URL 적합성 검사 PASS
 - [ ] 통계 도구를 다른 사이트에서도 쓰게 하는 coded tool 번들(Web Worker, SRI)
 - [x] HTTPS 배포와 공개 URL 적합성 검사 PASS(2026-12-19): 본 사이트 `https://agentic-paper-verifier.pages.dev/`, 파트너 사이트 `https://apv-methods-critic.pages.dev/`(Cloudflare Pages, 사용자 계정). `node conformance/check_site.mjs https://agentic-paper-verifier.pages.dev/ --chrome <Chromium 경로>`에서 S2(HTTPS)까지 PASS, P2·P4는 로컬과 같은 이유로 INFO. 실제 브라우저에서 검증 흐름과 파트너 호출이 공개 주소로 동작한다
 - [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기. 화면 확인에서 찾은 노드 이름 잘림과 로그의 이스케이프된 JSON은 고쳤다
