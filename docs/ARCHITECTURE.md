@@ -59,9 +59,10 @@ network gets no site actions, so its runtime tells the model those tools are una
 there; the LLM agents still run. The same holds for other sites' networks loaded here: the
 engine offers a site action only to a network from the action's own origin, so another site's
 network never gets this page's actions, even when run at top level. An agent may list a site
-action as a toolbox entry or in the bare `website_<name>` form; the validator accepts the bare
-form, as the Stage 1 checker does, unless it is checking the page's own network against the
-page's registered actions (`siteActions`). The coded tools are portable: any runtime that supports
+action as a toolbox entry or in the bare `website_<name>` form; the validator accepts either,
+as the Stage 1 checker does, unless it is checking the page's own network against the page's
+registered actions (`siteActions`): then the bare name and a toolbox entry's `website_<name>`
+value must both name a registered action. The coded tools are portable: any runtime that supports
 coded-tool bundles runs them from `verifier-tools.js`.
 
 ## Runtime
@@ -71,7 +72,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | Export | Use |
 | - | - |
 | `loadSite(siteBase, fetch?)` | Fetch and validate a site's `agent-manifest.json` and optional `links.json` |
-| `loadNetwork(site, name, { siteActions, fetch })` | Fetch, expand and validate one network; returns `LoadedNetwork`. Pass `siteActions` only for the page's own network: a bare `website_<name>` must then name a registered action |
+| `loadNetwork(site, name, { siteActions, fetch })` | Fetch, expand and validate one network; returns `LoadedNetwork`. Pass `siteActions` only for the page's own network: a bare `website_<name>`, and a toolbox entry's `website_<name>` value, must then name a registered action |
 | `validateManifest`, `validateNetworkDefinition`, `validateLinks` | Pure validators returning `ValidationResult` with `ValidationIssue[]` (`code`, `severity`, `path`, `message`). The spec names no manifest fields for router metadata, peer policy or coded tools, so `validateManifest` never rejects a site over them: a shape it cannot use is read in the strictest way with a warning (no router; `peer_policy` `{ mode: "closed" }` keeping any denied origins it lists; empty `allowed_peers`; no coded tools). A missing `peer_policy` is read as closed without a warning |
 | `new AgentRuntime(host).run(request)` | Run a loaded network; returns `RunResult`, streams `RuntimeEvent`s to `host.onEvent` |
 | `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, any compatible server) |
