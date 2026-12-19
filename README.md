@@ -90,7 +90,8 @@ Build for deployment, naming the partner network the published `links.json` shou
 APV_METHODS_CRITIC_URL=https://apv-methods-critic.pages.dev/methods_critic npm run build
 ```
 
-The site is written to `apps/web/dist`. The build fails when the statistics bundle is out of
+The build fails without `APV_METHODS_CRITIC_URL`; set it to `none` to publish no partner.
+The site is written to `apps/web/dist`. The build also fails when the statistics bundle is out of
 date or when `public/_headers` drifts from the page's security policies. The site in
 `apps/web/dist` has no source maps. The deployment commands are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
