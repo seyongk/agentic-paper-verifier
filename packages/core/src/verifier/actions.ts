@@ -14,6 +14,9 @@ export const VERIFIER_ACTIONS = [
 
 export type ReportStatus = "supported" | "contradicted" | "inconclusive" | "unverifiable";
 
+/** Longest part of a section that `read_paper_section` returns at once. */
+const SECTION_PART = 12000;
+
 /** The report the Synthesis agent publishes to the page through `publish_report`. */
 export interface PublishedReport {
   title: string;
@@ -60,10 +63,13 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
     },
     {
       name: "read_paper_section",
-      description: "Read the full text of one section of the loaded paper by its id from get_paper_outline.",
+      description: `Read the text of one section of the loaded paper by its id from get_paper_outline. A section longer than ${SECTION_PART.toLocaleString("en-US")} characters comes in parts: call again with offset set to the next_offset the last part returned.`,
       inputSchema: {
         type: "object",
-        properties: { section_id: { type: "string", description: "Section id, e.g. \"results\"." } },
+        properties: {
+          section_id: { type: "string", description: "Section id, e.g. \"results\"." },
+          offset: { type: "integer", description: "Character to start at; 0 or left out for the start of the section.", minimum: 0 },
+        },
         required: ["section_id"],
       },
       effect: "read",
@@ -74,7 +80,15 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         const id = String(args["section_id"]);
         const section = paper.sections.find((s) => s.id === id) ?? paper.sections.find((s) => s.heading.toLowerCase() === id.toLowerCase());
         if (!section) return { outcome: "failed", data: `No section "${id}". Sections: ${paper.sections.map((s) => s.id).join(", ")}.` };
-        return ok({ section_id: section.id, heading: section.heading, text: section.text.slice(0, 12000) });
+        const total = section.text.length;
+        const offset = typeof args["offset"] === "number" ? args["offset"] : 0;
+        if (!Number.isInteger(offset) || offset < 0 || offset >= Math.max(total, 1)) {
+          return { outcome: "failed", data: `Offset ${String(args["offset"])} is outside this section, which has ${total} characters.` };
+        }
+        // Parts are cut at fixed offsets, so a reader can ask for all of them at once and join them back exactly.
+        const end = Math.min(total, offset + SECTION_PART);
+        if (offset === 0 && end === total) return ok({ section_id: section.id, heading: section.heading, text: section.text });
+        return ok({ section_id: section.id, heading: section.heading, text: section.text.slice(offset, end), offset, total_chars: total, ...(end < total ? { next_offset: end } : {}) });
       },
     },
     {

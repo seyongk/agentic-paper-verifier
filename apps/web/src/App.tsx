@@ -35,7 +35,7 @@ export function App() {
           </div>
         </div>
         <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1">
-          {session.mode === "live" ? "Live model" : "Zero-Key Demo"}
+          {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
         </Badge>
         <div className="ml-auto flex items-center gap-1">
           <Button variant="ghost" size="sm" onClick={() => setInspecting(true)}>

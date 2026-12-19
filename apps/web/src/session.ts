@@ -23,10 +23,13 @@ import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type Publi
 import { DEMO_PAPER } from "./demo/paper.ts";
 import { createDemoPolicy } from "./demo/script.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
-import { baseUrlFor, presetOf, providerForKey } from "./lib/providers.ts";
+import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
 
 export const NETWORK_NAME = "paper_verifier";
+
+/** A live model with the visitor's key; without one, the scripted demo on the sample paper or the rule-based check on a pasted one. */
+export type RunMode = "live" | "demo" | "rules";
 
 export interface ChatEntry {
   id: string;
@@ -37,7 +40,7 @@ export interface ChatEntry {
   report?: PublishedReport;
   /** Id of the paper the run checked; evidence links work only while that paper is loaded. */
   paperId?: string;
-  mode?: "live" | "demo";
+  mode?: RunMode;
   elapsedMs?: number;
 }
 
@@ -86,7 +89,7 @@ export function useSession() {
   const [settings, setSettings] = useState<ModelSettings>(() => storage.settings(DEFAULT_SETTINGS));
   const [apiKey, setApiKey] = useState(() => storage.key(storage.settings(DEFAULT_SETTINGS).provider));
   const [userLinks, setUserLinks] = useState<Record<string, string>>(() => storage.links());
-  const mode: "live" | "demo" = apiKey ? "live" : "demo";
+  const mode: RunMode = apiKey ? "live" : paper && paper.id !== DEMO_PAPER.id ? "rules" : "demo";
 
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [running, setRunning] = useState(false);
@@ -145,8 +148,12 @@ export function useSession() {
     });
   }, []);
 
-  const makeRouter = useCallback((): LlmRouter => {
-    if (!apiKey) return new ScriptedRouter(createDemoPolicy(() => paperRef.current?.id ?? null));
+  const makeRouter = useCallback((runMode: RunMode): LlmRouter => {
+    if (!apiKey) {
+      const policy = createDemoPolicy(() => paperRef.current);
+      // The rule-based check streams long JSON between agents, so it skips the demo's typing pace.
+      return runMode === "rules" ? new ScriptedRouter(policy, { model: RULE_MODEL, thinkMs: 250, chunkDelayMs: 0 }) : new ScriptedRouter(policy);
+    }
     const profile = {
       mode: "byok" as const,
       provider: settings.provider,
@@ -187,7 +194,8 @@ export function useSession() {
   const runNetwork = useCallback(
     async (target: LoadedNetwork, input: string, opts: { pageOrigin?: string; withActions?: boolean; note?: string } = {}) => {
       if (running) return;
-      const runMode = mode;
+      // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
+      const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
       const paperId = paperRef.current?.id;
       const history = chat
         .filter((c) => c.role !== "error")
@@ -203,7 +211,7 @@ export function useSession() {
       const runtime = new AgentRuntime(
         {
           pageOrigin: opts.pageOrigin ?? location.origin,
-          router: makeRouter(),
+          router: makeRouter(runMode),
           consent: consentHandler,
           // A live model takes seconds per call and a full check makes many calls (a free model
           // used up 180 s before the report), so live runs get the runtime's longest budget. The

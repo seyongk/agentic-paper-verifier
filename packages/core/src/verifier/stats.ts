@@ -130,9 +130,15 @@ function requireDf(df: number | undefined, test: string): void {
   if (df === undefined || !(df > 0)) throw new RangeError(`${test} needs positive degrees of freedom.`);
 }
 
-function decimalsOf(text: string): number {
-  const m = /\.(\d+)/.exec(text);
-  return m?.[1]?.length ?? 0;
+/** Decimal places a number was printed to; "2.0e-3" counts as 4 (0.0020). */
+export function decimalsOf(text: string): number {
+  const m = /^\s*[-\u2212]?\d*(?:\.(\d+))?(?:[eE]([-+]?\d+))?/.exec(text);
+  return Math.max(0, (m?.[1]?.length ?? 0) - Number(m?.[2] ?? 0));
+}
+
+/** Does `printed` (to `d` decimals) round from `x`? Ties count both ways, as R and Python round half to even and others half up. */
+function roundsTo(x: number, printed: number, d: number): boolean {
+  return Math.abs(x - printed) <= 0.5 * 10 ** -d + 1e-9;
 }
 
 export interface PCheckInput {
@@ -186,8 +192,9 @@ export function checkReportedP(input: PCheckInput): PCheckResult {
       consistent = hi > reported;
       break;
   }
-  const reportedSig = input.comparator === ">" ? false : reported < alpha || (input.comparator === "<" && reported <= alpha);
-  const recomputedSig = p < alpha;
+  // As statcheck's default (pEqualAlphaSig): a p printed equal to alpha counts as significant.
+  const reportedSig = input.comparator === ">" ? false : reported <= alpha;
+  const recomputedSig = p <= alpha;
   const decisionError = !consistent && reportedSig !== recomputedSig;
   const fmt = (x: number) => (x < 0.0001 ? x.toExponential(2) : x.toFixed(4));
   const df = input.test === "F" ? `(${input.df1}, ${input.df2})` : input.df1 !== undefined ? `(${input.df1})` : "";
@@ -216,9 +223,9 @@ export function grimTest(mean: string, n: number, items = 1): GrimResult {
   }
   const round = (x: number) => Math.round(x * 10 ** d) / 10 ** d;
   const center = Math.round(m * denom);
-  const candidates = [center - 1, center, center + 1].map((t) => round(t / denom));
-  const consistent = candidates.some((c) => Math.abs(c - m) < 1e-9);
-  const nearest = [...new Set(candidates)].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)).slice(0, 2);
+  const totals = [center - 1, center, center + 1];
+  const consistent = totals.some((t) => roundsTo(t / denom, m, d));
+  const nearest = [...new Set(totals.map((t) => round(t / denom)))].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)).slice(0, 2);
   return {
     applicable: true,
     consistent,
@@ -234,8 +241,7 @@ export function checkPercentage(count: number, total: number, reportedPercent: s
   if (!(total > 0)) throw new RangeError("total must be positive.");
   const d = decimalsOf(reportedPercent);
   const actual = (count / total) * 100;
-  const rounded = Math.round(actual * 10 ** d) / 10 ** d;
-  const consistent = Math.abs(rounded - Number(reportedPercent)) < 0.5 * 10 ** -d + 1e-9;
+  const consistent = roundsTo(actual, Number(reportedPercent), d);
   return {
     consistent,
     actual,

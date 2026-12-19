@@ -1,5 +1,8 @@
-import type { ChatMessage, JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/core";
+import type { JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/core";
 import { DEMO_PAPER } from "./paper.ts";
+import type { PaperDocument } from "@apv/core/verifier";
+import { ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
+import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 /**
  * Zero-key demo policy. It scripts only the model's decisions (which tool to call with which
@@ -21,48 +24,12 @@ const MARKERS: Array<[Agent, string]> = [
   ["caller", CALLER_MARKER],
 ];
 
-let seq = 0;
-const id = (tag: string) => `call_${tag}_${++seq}`;
-
 function agentOf(req: ModelRequest): Agent | null {
   const system = req.messages[0]?.role === "system" ? req.messages[0].content : "";
   return MARKERS.find(([, marker]) => system.includes(marker))?.[0] ?? null;
 }
 
-/** Messages of the current invocation after its task message. */
-function turnMessages(req: ModelRequest): { input: string; after: ChatMessage[] } {
-  let lastUser = -1;
-  req.messages.forEach((m, i) => {
-    if (m.role === "user") lastUser = i;
-  });
-  const input = lastUser >= 0 ? (req.messages[lastUser] as { content: string }).content : "";
-  return { input, after: req.messages.slice(lastUser + 1) };
-}
-
-function stepOf(after: ChatMessage[]): number {
-  return after.filter((m) => m.role === "assistant").length;
-}
-
-/** Tool results of this invocation whose call id starts with `call_<tag>_`. */
-function result(after: ChatMessage[], tag: string): { ok: boolean; data: JsonValue; raw: string } | null {
-  const msg = after.find((m): m is Extract<ChatMessage, { role: "tool" }> => m.role === "tool" && m.tool_call_id.startsWith(`call_${tag}_`));
-  if (!msg) return null;
-  try {
-    const parsed = JSON.parse(msg.content) as { outcome?: string; data?: JsonValue };
-    return { ok: parsed.outcome === "succeeded", data: parsed.data ?? null, raw: msg.content };
-  } catch {
-    return { ok: !msg.content.startsWith("Error"), data: msg.content, raw: msg.content };
-  }
-}
-
-function lastToolText(after: ChatMessage[], tag: string): string {
-  const msg = after.find((m): m is Extract<ChatMessage, { role: "tool" }> => m.role === "tool" && m.tool_call_id.startsWith(`call_${tag}_`));
-  return msg?.content ?? "";
-}
-
-const field = (v: JsonValue, k: string): JsonValue | undefined => (v && typeof v === "object" && !Array.isArray(v) ? v[k] : undefined);
 const p3 = (x: JsonValue | undefined) => (typeof x === "number" ? x.toFixed(3) : "?");
-const offers = (req: ModelRequest, pred: (name: string) => boolean) => (req.tools ?? []).some((t) => pred(t.function.name));
 
 /** The first test result printed in APA form, such as "t(58) = 2.10, p = .02", as check_p_value arguments. */
 function reportedTest(text: string): Record<string, JsonValue> | null {
@@ -93,7 +60,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
     if (!reportedTest(input) || !offers(req, (n) => n === "evidence_verifier")) return { text: PEER_ANSWER };
     if (step === 0) return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: input } }] };
     const r = lastToolText(after, "verify");
-    if (r.startsWith("Error")) return { text: `I could not run the check: ${r.replace(/^Error from [^:]+: /, "")}` };
+    if (r.startsWith("Error")) return { text: `I could not run the check: ${r.replace(/^Error from .*?: /, "")}` };
     if (r.startsWith(CANNOT_RECOMPUTE)) return { text: r };
     return { text: `${r}\n\nI recomputed it in your browser with the statistics tool my site publishes as a sandboxed coded-tool bundle. To check a whole paper, including its code, open it on my site.` };
   }
@@ -119,7 +86,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
       };
     }
     const r = lastToolText(after, "critic");
-    if (r.startsWith("Error")) return { text: `I could not consult Methods Critic: ${r.replace(/^Error from [^:]+: /, "")} Nothing was sent to that site.` };
+    if (r.startsWith("Error")) return { text: `I could not consult Methods Critic: ${r.replace(/^Error from .*?: /, "")} Nothing was sent to that site.` };
     return { text: `Methods Critic, a partner agent site, reviewed the design. Its view is advice from another site, not evidence about this paper:\n\n${r}` };
   }
   if (!/verif|claim|check|p.?value|statistic|code|analysis|report|consistent/i.test(input)) {
@@ -321,11 +288,24 @@ function caller(req: ModelRequest): ScriptedTurn {
   return { text: `The partner network answered:\n\n${reply.content}` };
 }
 
-export function createDemoPolicy(getPaperId: () => string | null): ScriptPolicy {
+/**
+ * The zero-key policy: the scripted demo for the sample paper, and the rule-based check
+ * (rules.ts) for a pasted one. A run started by another site offers no website tools and
+ * takes the scripted peer path.
+ */
+export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPolicy {
   return (req) => {
-    switch (agentOf(req)) {
+    const agent = agentOf(req);
+    const paper = getPaper();
+    if (paper && paper.id !== DEMO_PAPER.id && offers(req, (n) => n.startsWith("website_"))) {
+      if (agent === "lead") return ruleLead(req, paper);
+      if (agent === "extractor") return ruleExtractor(req);
+      if (agent === "verifier") return ruleVerifier(req, paper);
+      if (agent === "synthesis") return ruleSynthesis(req, paper);
+    }
+    switch (agent) {
       case "lead":
-        return lead(req, getPaperId());
+        return lead(req, paper?.id ?? null);
       case "extractor":
         return extractor(req);
       case "verifier":

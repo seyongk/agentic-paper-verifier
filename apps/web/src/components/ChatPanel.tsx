@@ -69,7 +69,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
               <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
                 <p className="text-[13px] leading-5 whitespace-pre-wrap">{m.text}</p>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
-                  <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : "Scripted demo"}</Badge>
+                  <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
                 </div>
               </div>

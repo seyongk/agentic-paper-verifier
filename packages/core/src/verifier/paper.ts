@@ -1,3 +1,5 @@
+import { findPaperDoi } from "./extract.ts";
+
 /** A paper the verifier works on: sections of text plus optional analysis code. */
 export interface PaperSection {
   id: string;
@@ -41,7 +43,20 @@ function slug(text: string, used: Set<string>): string {
   return id;
 }
 
-/** Split pasted plain text into sections at common paper headings. */
+/**
+ * Split pasted plain text into sections at common paper headings. A DOI is taken only from
+ * the lines before the first heading (or the first 2000 characters when there is none), where
+ * a paper prints its own; DOIs further on are usually references.
+ */
+/**
+ * Where a pasted paper prints its title, authors and DOI: the text before the first heading, or
+ * the first 2,000 characters when the paste has no headings. "" when the paste starts with a heading.
+ */
+export function paperHeader(sections: PaperSection[]): string {
+  if (sections[0]?.heading !== "Text") return "";
+  return sections.length > 1 ? sections[0].text : sections[0].text.slice(0, 2000);
+}
+
 export function parsePlainTextPaper(text: string, title?: string): PaperDocument {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const used = new Set<string>();
@@ -64,9 +79,11 @@ export function parsePlainTextPaper(text: string, title?: string): PaperDocument
   }
   flush();
   const firstLine = lines.find((l) => l.trim())?.trim() ?? "Untitled paper";
+  const doi = findPaperDoi(paperHeader(sections));
   return {
     id: `pasted-${Date.now().toString(36)}`,
     title: title?.trim() || (firstLine.length <= 160 ? firstLine : `${firstLine.slice(0, 157)}…`),
+    ...(doi ? { doi } : {}),
     sections: sections.length ? sections : [{ id: "text", heading: "Text", text: text.trim() }],
     source: { kind: "pasted" },
   };

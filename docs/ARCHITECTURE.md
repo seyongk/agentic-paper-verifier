@@ -86,7 +86,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | `new AgentRuntime(host).run(request)` | Run a loaded network; returns `RunResult`, streams `RuntimeEvent`s to `host.onEvent` |
 | `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, any compatible server) |
 | `AnthropicRouter(profile)` | Native Claude Messages API router (`@anthropic-ai/sdk`, loaded on first use). Replays its own assistant turns from `providerContent` so thinking blocks go back unchanged, and asks for server-side refusal fallbacks (`fallbacks: "default"`) |
-| `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled Zero-Key Demo |
+| `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled no-key modes (Zero-Key Demo and the rule-based check) |
 | `createVerifierActions(env)` | The six verifier site actions, bound to the page's current paper |
 | `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI metadata before any run, times calls out (15 s) |
 | `WorkerExecutor(workerUrl)` | Browser executor for `CodedToolSandbox`: one module Worker per bundle from `coded-tool-worker.js`; a bundle's worker is terminated and restarted when one of its calls is aborted or times out |
@@ -166,7 +166,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
   elapsed time, steps per agent and history. Defaults are `DEFAULT_LIMITS` in
   [`limits.ts`](../packages/core/src/runtime/limits.ts); `resolveLimits` clamps overrides
   to `MAX_LIMITS`. A call cycle across networks stops with `limit.exceeded` (`cycle`).
-  The page gives live-model runs `MAX_LIMITS.maxElapsedMs` and the scripted demo the
+  The page gives live-model runs `MAX_LIMITS.maxElapsedMs` and the no-key modes the
   default. Time spent waiting for the visitor's consent is not charged.
 - Keys. A BYOK key is sent only to the router's base URL, in the `Authorization` header,
   and is never logged or put in an event (`run.started` carries the router profile
@@ -189,7 +189,7 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | Tool | Effect | Does |
 | - | - | - |
 | `get_paper_outline` | read | Title, DOI, section ids and word counts, code file paths |
-| `read_paper_section` | read | One section's text |
+| `read_paper_section` | read | One section's text; a section over 12,000 characters comes in parts cut at fixed 12,000-character offsets, so a reader can ask for every part at once and join them exactly (`offset` in; `offset`, `total_chars` and `next_offset` out) |
 | `search_paper` | read | IDF-weighted passage search with one sentence of context |
 | `check_p_value` | coded tool | Recomputes a p value from a t, F, r, z or chi-square statistic, as statcheck does (Nuijten et al., 2016); flags inconsistency and decision errors |
 | `grim_check` | coded tool | GRIM test of a reported mean (Brown & Heathers, 2017) |
@@ -224,6 +224,7 @@ test fixtures:
 | - | - | - |
 | Live | `AnthropicRouter` for Anthropic, `OpenAICompatibleRouter` for the other providers, with the visitor's key | After the visitor saves a key |
 | Zero-Key Demo | `ScriptedRouter` with the demo script ([`script.ts`](../apps/web/src/demo/script.ts)) | Before a key is saved, on the demo paper. Labelled on screen as a scripted replay: only the model's choices are scripted; site actions, consent, limits and the partner call run for real |
+| Rule-based check | `ScriptedRouter` with the rule policy ([`rules.ts`](../apps/web/src/demo/rules.ts)), model name `rule-based-check` | Before a key is saved, on a pasted paper. The four agents run on fixed rules. The extractor reads every section except references through `read_paper_section`, all parts of a long section at once, and finds reported numbers with [`extract.ts`](../packages/core/src/verifier/extract.ts): a narrower form of statcheck's APA test patterns, and percentages and means only where the text gives their total or n. It checks at most 40 numbers, and the answer and report name the sections of the rest. The verifier recomputes each with the coded tools and looks up a DOI printed before the first heading, applying the record only when the record's title is, word for word, the paper's first line or its first two lines together, so a comment, a title quoting another work's, or a cited work whose title extends the paper's does not lend its record. Prose never decides a verdict: a result whose p fits only a one-tailed test is consistent or contradicted only when a one- or two-tailed label is printed right after it ("p = .018 (one-tailed)"), and is otherwise left to the reader with both p values. A reported p above the recomputed range is left to the reader when its sentence or the paper has words that can describe a correction for multiple comparisons (Bonferroni, false discovery rate, Holm's method, Tukey HSD, Dunnett's test, "corrected for multiple comparisons", "p values were adjusted") or, for an F test, a Greenhouse–Geisser or Huynh–Feldt correction; the rationale quotes the words and never says the p was corrected; p = .000 is a reporting error, as in statcheck; a failed GRIM test is left to the reader, since the text does not say whether the data are whole numbers. The synthesis publishes the results, and its summary claims only what ran. Design, causal and code claims are not judged |
 
 The provider is detected from the key's prefix and can be changed in the provider
 select:

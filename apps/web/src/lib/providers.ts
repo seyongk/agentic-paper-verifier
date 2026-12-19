@@ -1,5 +1,8 @@
 import type { ProviderId } from "@apv/core";
 
+/** The router's model name for the rule-based check of a pasted paper without a key; the activity log names the mode by it. */
+export const RULE_MODEL = "rule-based-check";
+
 export interface ProviderPreset {
   id: ProviderId;
   label: string;
