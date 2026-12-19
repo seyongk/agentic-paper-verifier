@@ -38,7 +38,7 @@ The site offers three ways to run:
 
 | Paper | Key | What runs |
 | - | - | - |
-| The sample paper (fictional, with planted errors) | none | A scripted replay of the model's choices; the tools, consent prompts and limits are real |
+| The sample paper (fictional, with planted errors) | none | A scripted replay of the model's part (tool choices and wording); the tools, consent prompts and limits are real |
 | A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, and the DOI looked up |
 | The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
 
