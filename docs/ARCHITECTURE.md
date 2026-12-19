@@ -233,4 +233,9 @@ check passes; record the command and its result in the commit or in
   `links.json`, and the partner site on a second origin; set `APV_METHODS_CRITIC_URL` to
   the partner's network URL at build time. The host is Cloudflare Pages: each site's
   `public/_headers` sets the CORS header there, and each site is its own Pages project
-  (so its own `*.pages.dev` origin).
+  (so its own `*.pages.dev` origin): `agentic-paper-verifier` and `apv-methods-critic`.
+  Deploy the partner first, then the main site built against it:
+  `npx wrangler@4.173.1 pages deploy apps/peer-methods-critic/dist --project-name apv-methods-critic --branch main`,
+  `APV_METHODS_CRITIC_URL=https://apv-methods-critic.pages.dev/methods_critic npm run build`,
+  `npx wrangler@4.173.1 pages deploy apps/web/dist --project-name agentic-paper-verifier --branch main`.
+  Builds emit no source maps, which would publish the private repository's source.
