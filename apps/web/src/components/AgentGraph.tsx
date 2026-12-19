@@ -14,17 +14,17 @@ const ICONS = { agent: Workflow, paper: BookOpenText, stats: BarChart3, code: Co
 const IDLE: NodeState = { status: "idle", calls: 0, active: 0, preview: "" };
 
 const STATIC_POS: Record<string, { x: number; y: number }> = {
-  "agent:verification_lead": { x: 435, y: 0 },
+  "agent:verification_lead": { x: 375, y: 0 },
   "agent:claim_extractor": { x: 0, y: 150 },
-  "agent:evidence_verifier": { x: 290, y: 150 },
-  "agent:synthesis_agent": { x: 580, y: 150 },
-  "tool:paper": { x: 0, y: 320 },
-  "tool:stats": { x: 220, y: 320 },
-  "tool:code": { x: 440, y: 320 },
-  "tool:openalex": { x: 660, y: 320 },
-  "tool:report": { x: 880, y: 320 },
+  "agent:evidence_verifier": { x: 250, y: 150 },
+  "agent:synthesis_agent": { x: 500, y: 150 },
+  "tool:paper": { x: 0, y: 330 },
+  "tool:stats": { x: 200, y: 330 },
+  "tool:code": { x: 400, y: 330 },
+  "tool:openalex": { x: 600, y: 330 },
+  "tool:report": { x: 800, y: 330 },
 };
-const PARTNER_POS = { x: 870, y: 150 };
+const PARTNER_POS = { x: 750, y: 150 };
 
 const STROKE: Record<Status, string> = { idle: "var(--line)", active: "var(--accent)", done: "color-mix(in srgb, var(--accent) 55%, var(--line))", failed: "var(--warn)" };
 
@@ -48,7 +48,7 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
         <span className={cx("grid size-6 shrink-0 place-items-center rounded-md", tone.soft, tone.text)}>
           <Icon className="size-3.5" aria-hidden />
         </span>
-        <span className="min-w-0 flex-1 truncate text-[12.5px] font-semibold">{data.label}</span>
+        <span className="min-w-0 flex-1 text-[12.5px] leading-tight font-semibold">{data.label}</span>
         {calls > 1 && <span className="font-mono text-[10.5px] text-faint">×{calls}</span>}
         {status === "active" && <span className={cx("size-2 rounded-full", tone.dot)} aria-label="working" />}
         {status === "done" && <Check className={cx("size-3.5", tone.text)} aria-label="done" />}
@@ -106,7 +106,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   let extra = 0;
   for (const [key, d] of trace.dynamicNodes) {
     if (seen.has(key)) continue;
-    addNode(key, { x: 1160, y: 150 + extra++ * 120 }, { label: d.label, sub: `${d.kind === "mcp" ? "MCP server" : "Other site"} · ${new URL(d.origin).host}`, tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network" });
+    addNode(key, { x: 1030, y: 150 + extra++ * 120 }, { label: d.label, sub: `${d.kind === "mcp" ? "MCP server" : "Other site"} · ${new URL(d.origin).host}`, tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network" });
   }
 
   const allEdges = new Set([...staticEdges, ...trace.edges.keys()]);
