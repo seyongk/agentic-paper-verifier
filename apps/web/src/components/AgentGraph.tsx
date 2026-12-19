@@ -25,6 +25,9 @@ const STATIC_POS: Record<string, { x: number; y: number }> = {
   "tool:report": { x: 800, y: 330 },
 };
 const PARTNER_POS = { x: 750, y: 150 };
+// Sites that join during a run (a caller, an MCP server) go in a row above the lead, so the
+// layout grows in height, not width, and the fitted graph stays readable.
+const DYNAMIC_POS = [{ x: 375, y: -150 }, { x: 125, y: -150 }, { x: 625, y: -150 }];
 
 const STROKE: Record<Status, string> = { idle: "var(--line)", active: "var(--accent)", done: "color-mix(in srgb, var(--accent) 55%, var(--line))", failed: "var(--warn)" };
 
@@ -106,7 +109,9 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   let extra = 0;
   for (const [key, d] of trace.dynamicNodes) {
     if (seen.has(key)) continue;
-    addNode(key, { x: 1030, y: 150 + extra++ * 120 }, { label: d.label, sub: `${d.kind === "mcp" ? "MCP server" : "Other site"} · ${new URL(d.origin).host}`, tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network" });
+    const pos = DYNAMIC_POS[extra] ?? { x: 1030, y: 150 + (extra - DYNAMIC_POS.length) * 120 };
+    extra++;
+    addNode(key, pos, { label: d.label, sub: `${d.kind === "mcp" ? "MCP server" : "Other site"} · ${new URL(d.origin).host}`, tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network" });
   }
 
   const allEdges = new Set([...staticEdges, ...trace.edges.keys()]);

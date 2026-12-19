@@ -46,6 +46,21 @@ export function PaperPanel({ session, className }: { session: Session; className
     body.current?.querySelector(`[data-read="${CSS.escape(activeKey)}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [activeKey]);
 
+  // A verdict's evidence asked to be shown: scroll to it and flash it for a moment.
+  const [flash, setFlash] = useState<Session["paperFocus"]>(null);
+  useEffect(() => {
+    const focus = session.paperFocus;
+    if (!focus) return;
+    setPasting(false);
+    setFlash(focus);
+    const scroll = requestAnimationFrame(() => {
+      const box = body.current?.querySelector(`[data-read="${CSS.escape(focus.key)}"]`);
+      (focus.line ? box?.querySelector(`[data-line="${focus.line}"]`) : box)?.scrollIntoView({ behavior: "smooth", block: "center" });
+    });
+    const done = setTimeout(() => setFlash(null), 4500);
+    return () => (cancelAnimationFrame(scroll), clearTimeout(done));
+  }, [session.paperFocus]);
+
   const usePasted = () => {
     if (!text.trim()) return;
     session.setPaper(parsePlainTextPaper(text, title.trim() || undefined));
@@ -74,7 +89,7 @@ export function PaperPanel({ session, className }: { session: Session; className
             <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. A live model is needed to verify a pasted paper; the demo script knows only the sample.</p>
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
             <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
-            <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim()}>
+            <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
               Use this paper
             </Button>
           </div>
@@ -93,7 +108,14 @@ export function PaperPanel({ session, className }: { session: Session; className
             {paper.sections.map((s) => {
               const r = reads.get(`s:${s.id}`);
               return (
-                <section key={s.id} data-read={`s:${s.id}`} className={cx("mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors", r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent")}>
+                <section
+                  key={s.id}
+                  data-read={`s:${s.id}`}
+                  className={cx(
+                    "mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
+                    flash?.key === `s:${s.id}` ? "border-warn bg-warn-soft" : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
+                  )}
+                >
                   <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
                     {s.heading}
                     {r && <span className="text-[10.5px] font-normal tracking-normal normal-case text-accent">{r.active ? `${r.by} is reading` : `read by ${r.by}`}</span>}
@@ -116,9 +138,9 @@ export function PaperPanel({ session, className }: { session: Session; className
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">
                     {f.content.split("\n").map((line, i) => (
-                      <div key={i} className="flex">
+                      <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", flash?.key === `c:${f.path}` && flash.line === i + 1 && "bg-warn-soft font-semibold text-warn")}>
                         <span className="w-8 shrink-0 pr-2 text-right text-faint select-none">{i + 1}</span>
-                        <span className="pr-3">{line}</span>
+                        <span className="min-w-0 pr-3 whitespace-pre-wrap wrap-anywhere">{line}</span>
                       </div>
                     ))}
                   </pre>
