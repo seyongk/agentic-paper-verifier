@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
-import { isPlainObject } from "../util.ts";
+import { isPlainObject, sleep } from "../util.ts";
 
 interface ToolCallDelta {
   index?: number | null;
@@ -101,9 +101,8 @@ function providerMessage(status: number, host: string, body: string): string {
   try {
     const parsed: unknown = JSON.parse(body);
     if (isPlainObject(parsed)) {
-      const err = parsed["error"];
-      if (isPlainObject(err) && typeof err["message"] === "string") detail = err["message"];
-      else if (typeof err === "string") detail = err;
+      const fromError = errorDetail(parsed["error"]);
+      if (fromError) detail = fromError;
       else if (typeof parsed["message"] === "string") detail = parsed["message"];
     }
   } catch {
@@ -159,10 +158,54 @@ function finishReasonOf(value: unknown): string | undefined {
 
 const finished = (reason: string | undefined) => reason === "stop" || reason === "tool_calls";
 
+/**
+ * A provider's `error` value in words: the string, or the object's message plus the upstream
+ * provider's own reason that OpenRouter puts in `metadata.raw` (its message alone can be just
+ * "Provider returned error"). Undefined when it has neither.
+ */
+function errorDetail(error: unknown): string | undefined {
+  if (typeof error === "string") return error.trim() || undefined;
+  if (!isPlainObject(error) || typeof error["message"] !== "string") return undefined;
+  const message = error["message"];
+  let raw = isPlainObject(error["metadata"]) ? error["metadata"]["raw"] : undefined;
+  if (raw !== undefined && raw !== null && typeof raw !== "string") raw = JSON.stringify(raw);
+  return typeof raw === "string" && raw.trim() && raw.trim() !== message ? `${message}: ${raw.trim()}` : message;
+}
+
 function errorText(error: unknown): string {
-  if (typeof error === "string" && error.trim()) return error;
-  if (isPlainObject(error) && typeof error["message"] === "string") return error["message"];
-  return "an error";
+  const detail = errorDetail(error) ?? "an error";
+  return detail.length > 300 ? `${detail.slice(0, 300)}…` : detail;
+}
+
+/**
+ * Retries follow the official OpenAI and Anthropic SDKs (Stainless clients' `shouldRetry` and
+ * `retryRequest`): up to 2 retries on a failed connection, 408, 409, 429 or 5xx, unless the server
+ * sends `x-should-retry`; the wait is `retry-after-ms`, then `Retry-After` (seconds or a date),
+ * else 0.5 s doubling up to 8 s less up to 25% jitter. A browser can read those headers only where
+ * the provider exposes them to CORS: of the providers checked (2026-12-20), OpenRouter exposes
+ * `Retry-After` alone, and OpenAI, Gemini and Otari none, so the backoff covers the rest. Unlike
+ * the SDKs, a server asking for more than a minute gets no retry: a visitor is waiting.
+ */
+const MAX_RETRIES = 2;
+const MAX_RETRY_WAIT_MS = 60_000;
+
+function shouldRetry(res: Response): boolean {
+  const hint = res.headers.get("x-should-retry");
+  if (hint === "true") return true;
+  if (hint === "false") return false;
+  return res.status === 408 || res.status === 409 || res.status === 429 || res.status >= 500;
+}
+
+/** Milliseconds to wait before retry number `retry` (0-based), or null when the server asks for too long. */
+function retryWait(res: Response | null, retry: number): number | null {
+  let ms = Number.parseFloat(res?.headers.get("retry-after-ms") ?? "");
+  const after = res?.headers.get("retry-after");
+  if (!(ms > 0) && after) {
+    const seconds = Number.parseFloat(after);
+    ms = Number.isNaN(seconds) ? Date.parse(after) - Date.now() : seconds * 1000;
+  }
+  if (ms > 0 && Number.isFinite(ms)) return ms <= MAX_RETRY_WAIT_MS ? ms : null;
+  return Math.min(500 * 2 ** retry, 8000) * (1 - Math.random() * 0.25);
 }
 
 export interface OpenAICompatibleOptions {
@@ -219,15 +262,29 @@ export class OpenAICompatibleRouter implements LlmRouter {
     const url = `${this.profile.baseUrl.replace(/\/$/, "")}/chat/completions`;
     const host = new URL(url).host;
     let res: Response;
-    try {
-      res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal, credentials: "omit", referrerPolicy: "no-referrer" });
-    } catch (err) {
-      if (signal.aborted) throw signal.reason ?? err;
-      throw new RuntimeError("model_error", `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`, this.origin);
-    }
-    if (!res.ok) {
+    // Retries happen before any of the answer is read, so nothing is yielded twice.
+    for (let retry = 0; ; retry++) {
+      let wait: number | null;
+      let reason: string;
+      try {
+        res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal, credentials: "omit", referrerPolicy: "no-referrer" });
+      } catch (err) {
+        if (signal.aborted) throw signal.reason ?? err;
+        reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
+        if (retry === MAX_RETRIES) throw new RuntimeError("model_error", reason, this.origin);
+        wait = retryWait(null, retry)!;
+        yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
+        await sleep(wait, signal);
+        continue;
+      }
+      if (res.ok) break;
       const text = await res.text().catch(() => "");
-      throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", providerMessage(res.status, host, text), this.origin);
+      if (signal.aborted) throw signal.reason;
+      reason = providerMessage(res.status, host, text);
+      wait = retry < MAX_RETRIES && shouldRetry(res) ? retryWait(res, retry) : null;
+      if (wait === null) throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", reason, this.origin);
+      yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
+      await sleep(wait, signal);
     }
 
     const assembler = new ToolCallAssembler();
@@ -253,31 +310,48 @@ export class OpenAICompatibleRouter implements LlmRouter {
       return;
     }
 
-    for await (const data of sseData(res.body, signal)) {
-      if (data === "[DONE]") break;
-      let chunk: {
-        choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>;
-        usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
-        error?: unknown;
-      };
-      try {
-        chunk = JSON.parse(data);
-      } catch {
-        continue;
+    const events = sseData(res.body, signal);
+    try {
+      for (;;) {
+        let next: IteratorResult<string>;
+        try {
+          next = await events.next();
+        } catch (err) {
+          if (signal.aborted) throw signal.reason ?? err;
+          // The turn was complete once its finish reason arrived: tool arguments come before it.
+          if (finished(finishReason)) break;
+          throw new RuntimeError("model_error", `The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used. Try again.`, this.origin);
+        }
+        if (next.done) break;
+        const data = next.value;
+        if (data === "[DONE]") break;
+        let chunk: {
+          choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>;
+          usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
+          error?: unknown;
+        };
+        try {
+          chunk = JSON.parse(data);
+        } catch {
+          continue;
+        }
+        if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(chunk.error)}`, this.origin);
+        const choice = chunk.choices?.[0];
+        const delta = choice?.delta;
+        if (delta?.content) yield { type: "text", delta: delta.content };
+        for (const tc of delta?.tool_calls ?? []) assembler.add(tc);
+        const reason = finishReasonOf(choice?.finish_reason);
+        // A failure reason sticks: a later `stop` must not turn a cut-off turn into a finished one.
+        if (reason && (finishReason === undefined || finished(finishReason))) finishReason = reason;
+        if (chunk.usage) {
+          usage = {};
+          if (chunk.usage.prompt_tokens !== undefined) usage.inputTokens = chunk.usage.prompt_tokens;
+          if (chunk.usage.completion_tokens !== undefined) usage.outputTokens = chunk.usage.completion_tokens;
+        }
       }
-      if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(chunk.error)}`, this.origin);
-      const choice = chunk.choices?.[0];
-      const delta = choice?.delta;
-      if (delta?.content) yield { type: "text", delta: delta.content };
-      for (const tc of delta?.tool_calls ?? []) assembler.add(tc);
-      const reason = finishReasonOf(choice?.finish_reason);
-      // A failure reason sticks: a later `stop` must not turn a cut-off turn into a finished one.
-      if (reason && (finishReason === undefined || finished(finishReason))) finishReason = reason;
-      if (chunk.usage) {
-        usage = {};
-        if (chunk.usage.prompt_tokens !== undefined) usage.inputTokens = chunk.usage.prompt_tokens;
-        if (chunk.usage.completion_tokens !== undefined) usage.outputTokens = chunk.usage.completion_tokens;
-      }
+    } finally {
+      // As `for await` would: release the body reader when the loop stops early.
+      await events.return(undefined);
     }
     if (!finishReason) throw unfinished("the stream stopped without a finish reason");
     for (const call of assembler.finish()) yield { type: "tool_call", call };

@@ -343,7 +343,13 @@ export type ModelChunk =
    * `done`, without running the turn's tool calls. A router whose stream ends without the provider
    * saying the turn finished throws instead of yielding `done`.
    */
-  | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue };
+  | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue }
+  /**
+   * The router is about to wait `delayMs` and send the request again (`attempt` of `of`), because
+   * of `reason`. Only before any text or tool call of the turn; the engine reports it as
+   * `model.retrying`.
+   */
+  | { type: "retry"; attempt: number; of: number; delayMs: number; reason: string };
 
 /** A model transport. Implementations: OpenAI-compatible HTTP (+SSE), native Anthropic Messages API, scripted demo. */
 export interface LlmRouter {
@@ -485,6 +491,7 @@ export type RuntimeEvent =
   | (EventBase & { type: "model.started"; ref: InvocationRef; step: number; model: string; routerOrigin: string | null })
   | (EventBase & { type: "model.delta"; ref: InvocationRef; delta: string })
   | (EventBase & { type: "model.completed"; ref: InvocationRef; step: number; finishReason: string; toolCalls: string[] })
+  | (EventBase & { type: "model.retrying"; ref: InvocationRef; attempt: number; of: number; delayMs: number; reason: string })
   | (EventBase & { type: "tool.called"; ref: InvocationRef; callId: string; tool: string; kind: ToolKind; target: string; args: JsonValue })
   | (EventBase & { type: "tool.completed"; ref: InvocationRef; callId: string; tool: string; outcome: InvocationOutcome; result: JsonValue })
   | (EventBase & { type: "tool.failed"; ref: InvocationRef; callId: string; tool: string; outcome: Exclude<InvocationOutcome, "succeeded">; error: RuntimeErrorInfo })

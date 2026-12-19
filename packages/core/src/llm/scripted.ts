@@ -1,4 +1,5 @@
 import type { ChatToolCall, JsonObject, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
+import { sleep } from "../util.ts";
 
 /** One scripted model reply: text, tool calls, or both. */
 export interface ScriptedTurn {
@@ -15,21 +16,6 @@ export interface ScriptedRouterOptions {
   thinkMs?: number;
   /** Delay between streamed text chunks. */
   chunkDelayMs?: number;
-}
-
-function sleep(ms: number, signal: AbortSignal): Promise<void> {
-  return new Promise((resolve, reject) => {
-    if (signal.aborted) return reject(signal.reason);
-    const timer = setTimeout(resolve, ms);
-    signal.addEventListener(
-      "abort",
-      () => {
-        clearTimeout(timer);
-        reject(signal.reason);
-      },
-      { once: true },
-    );
-  });
 }
 
 let callCounter = 0;

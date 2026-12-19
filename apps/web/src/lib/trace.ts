@@ -196,7 +196,7 @@ export interface LogRow {
   id: string;
   t: number;
   tone: Tone;
-  kind: "run" | "network" | "agent" | "tool" | "consent" | "limit" | "sly";
+  kind: "run" | "network" | "agent" | "model" | "tool" | "consent" | "limit" | "sly";
   title: string;
   detail?: string;
   data?: JsonValue;
@@ -254,6 +254,9 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
         break;
       case "agent.failed":
         rows.push({ id, t: e.t, tone: "bad", kind: "agent", title: `${who(e.ref, main)} failed`, detail: e.error.message });
+        break;
+      case "model.retrying":
+        rows.push({ id, t: e.t, tone: "warn", kind: "model", title: `${who(e.ref, main)}: retrying in ${Math.max(1, Math.round(e.delayMs / 1000))} s (${e.attempt} of ${e.of})`, detail: e.reason });
         break;
       case "tool.called":
         rows.push({ id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), data: e.args });

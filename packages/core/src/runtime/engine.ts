@@ -221,6 +221,8 @@ export class AgentRuntime {
             st.emit({ type: "model.delta", ref, delta: chunk.delta });
           } else if (chunk.type === "tool_call") {
             calls.push(chunk.call);
+          } else if (chunk.type === "retry") {
+            st.emit({ type: "model.retrying", ref, attempt: chunk.attempt, of: chunk.of, delayMs: chunk.delayMs, reason: chunk.reason });
           } else {
             finishReason = chunk.finishReason;
             providerContent = chunk.providerContent;
