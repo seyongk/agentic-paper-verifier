@@ -1,4 +1,15 @@
-# Cloudflare Pages response headers. The published agent files must be readable from other sites (MVP spec §3.3).
+# Cloudflare Pages response headers. vite.config.ts sends the same policies from the preview
+# server and fails the build when this file drifts from them.
+#
+# Page policy: visitors' API keys live in this origin, so only the site's own files run here
+# (MVP spec §4 threat boundary). connect-src stays open to HTTPS because the visitor may pick
+# any model provider, approve any peer site, or check any network in the Inspector; plain
+# HTTP only to this computer (localhost, 127.0.0.1), for a local OpenAI-compatible model or
+# a peer site served locally. CSP cannot name [::1], so that loopback address is blocked.
+# The only image is the data: favicon.
+/*
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+# The published agent files must be readable from other sites (MVP spec §3.3).
 /agent-manifest.json
   Access-Control-Allow-Origin: *
 /paper_verifier.network.json
@@ -8,6 +19,8 @@
 /verifier-tools.js
   Access-Control-Allow-Origin: *
 # The coded-tool worker runs untrusted tool code; this policy is its isolation boundary (spec §5).
+# Detach the page policy first: Cloudflare joins both into two policies, and the page's
+# script-src would block the blob: modules the worker runs.
 /coded-tool-worker.js
+  ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
-
