@@ -78,7 +78,7 @@ export function useSession() {
   const [paper, setPaper] = useState<PaperDocument | null>(DEMO_PAPER);
   const paperRef = useRef(paper);
   paperRef.current = paper;
-  // Where the paper panel should scroll and flash; `seq` makes a repeated click flash again.
+  // Where the paper panel should scroll and mark; `seq` makes a repeated click scroll there again.
   const [paperFocus, setPaperFocus] = useState<(PaperTarget & { seq: number }) | null>(null);
   const showInPaper = useCallback((target: PaperTarget) => setPaperFocus((f) => ({ ...target, seq: (f?.seq ?? 0) + 1 })), []);
 
@@ -287,6 +287,7 @@ function explain(error: RuntimeErrorInfo | undefined): string {
     case "limit_exceeded":
       return `The run hit a safety limit: ${error.message}`;
     default:
-      return error.message;
+      // A key whose account has no credit (HTTP 402): the visitor can still try the sample without it.
+      return /\(HTTP 402\)/.test(error.message) ? `${error.message} Add credit, or remove the key to use the Zero-Key Demo on the sample paper.` : error.message;
   }
 }
