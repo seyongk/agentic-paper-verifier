@@ -1,0 +1,24 @@
+{
+  "brand": "Methods Critic",
+  "networks": [
+    {
+      "name": "methods_critic",
+      "front_man": "methods_critic",
+      "hocon": "./methods_critic.network.json",
+      "description": "Reviews a study design you describe: sampling, randomisation, blinding, preregistration, analysis choices and whether the design supports causal claims.",
+      "tags": ["research-methods", "peer-review"],
+      "sample_queries": [
+        "A 60-person RCT compares a 10-minute training with a waiting list. Does it support a causal claim about working memory?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "model": "alibaba/qwen3.8-flash",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Calls no other site." },
+  "deployment": { "mode": "static", "self_contained_runtime": false, "browser_mock": false, "direct_byok": true }
+}

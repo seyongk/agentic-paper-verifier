@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Methods Critic · open agent network</title>
+    <link rel="agent-manifest" href="./agent-manifest.json" />
+    <style>
+      :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
+      body { max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.6; }
+      code { font-family: ui-monospace, monospace; font-size: 0.9em; }
+      a { color: #4f46e5; }
+    </style>
+  </head>
+  <body>
+    <h1>Methods Critic</h1>
+    <p>
+      An open agent network that reviews a study design for threats to validity. It has no server and no tools:
+      other agent sites load its published definition and run it in their visitor's browser, on that visitor's model.
+    </p>
+    <ul>
+      <li><a href="./agent-manifest.json"><code>agent-manifest.json</code></a></li>
+      <li><a href="./methods_critic.network.json"><code>methods_critic.network.json</code></a></li>
+    </ul>
+    <p>Network address for callers: <code id="addr"></code></p>
+    <script>
+      document.getElementById("addr").textContent = new URL("./methods_critic", location.href).href;
+    </script>
+  </body>
+</html>
