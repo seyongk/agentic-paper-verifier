@@ -299,7 +299,9 @@ function caller(req: ModelRequest): ScriptedTurn {
   const tool = req.tools?.[0]?.function.name;
   if (stepOf(after) === 0 && tool) return { toolCalls: [{ id: id("peer"), name: tool, arguments: { inquiry: input } }] };
   const reply = [...after].reverse().find((m) => m.role === "tool");
-  return { text: reply ? `The partner network answered:\n\n${reply.content}` : "The partner network gave no answer." };
+  if (!reply) return { text: "The partner network gave no answer." };
+  if (reply.content.startsWith("Error from")) return { text: `I could not use the partner network. ${reply.content.replace(/^Error from \S+: /, "")}` };
+  return { text: `The partner network answered:\n\n${reply.content}` };
 }
 
 export function createDemoPolicy(getPaperId: () => string | null): ScriptPolicy {

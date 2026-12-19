@@ -1,6 +1,6 @@
 # 목표
 
-Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-11) 1위를 목표로, 표준 오픈 웹 기술로 만든 오픈 에이전틱 웹사이트 **Agentic Paper & Pipeline Verifier**(가칭)를 풀스택으로 만든다. 코어는 나중에 AI Co-Scientist Challenge Korea 2027(Track 2) 연구용 에이전트로 쓸 수 있게 모듈로 나눈다.
+Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 목표로, 표준 오픈 웹 기술로 만든 오픈 에이전틱 웹사이트 **Agentic Paper & Pipeline Verifier**(가칭)를 풀스택으로 만든다. 코어는 나중에 AI Co-Scientist Challenge Korea 2027(Track 2) 연구용 에이전트로 쓸 수 있게 모듈로 나눈다.
 
 이 문서는 작업하면서 계속 고친다. 새로 알게 된 사실, 설계 결정, 진행 상태, 다음 할 일은 바로 여기에 반영한다. 목표, 마감, 성공 조건을 바꾸는 것은 사용자 승인 후에만 한다.
 
@@ -15,7 +15,10 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-11) 1위를 목표로,
 
 - 1단계는 통과·탈락 판정이다. 제출 기간 시작 시점의 [Worldwide Agentic Web MVP 규격](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)을 지키는지, 그 리포의 `conformance/check_site.mjs`로 판정한다.
 - 2단계는 같은 비중의 네 기준으로 점수를 매긴다: 기술 구현(규격 활용 포함), 디자인, 잠재 영향, 아이디어의 질.
-- Devpost 규정 페이지는 자동 수집을 막는다. 참가 자격(한국 거주자 가능 여부), 영상 길이 등 제출 세부는 브라우저로 직접 확인해야 한다(사용자 확인 필요).
+- 제출 마감은 2027-01-11 08:00 PST(2027-01-12 01:00 KST)다. 참가 신청도 이때까지 열려 있고, 따로 앞선 신청 마감은 찾지 못했다(Devpost 페이지 검색 요약, 주최 측 발표, 외부 공고 3곳).
+- 제출물: 사이트 URL, 설명, 2분 미만 데모 영상(외부 공고 기준). 데모 시나리오는 1분 50초 안팎으로 짠다.
+- 심사 2027-01-11부터 01-18까지, 발표는 01-19 무렵(Davos).
+- 참가 자격: 거주 국가의 성년, Devpost 표준 제외국(예: 브라질, 퀘벡, 러시아, 크림, 쿠바, 이란, 북한)을 뺀 모든 국가. Devpost 규정 페이지는 자동 수집을 막아 원문으로 확인하지 못했다(사용자 확인 필요).
 
 ## 요구사항
 
@@ -51,20 +54,25 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-11) 1위를 목표로,
 ### MVP
 
 - [x] 모노레포 구조(npm workspaces), Node 26 LTS 설치
-- [ ] `docs/ARCHITECTURE.md` 작성
-- [ ] `packages/core/src/types.ts` 계약 작성
-- [ ] 코어 런타임: 네트워크 검증, 에이전트 루프, 라우터(OpenAI 호환), 동의, 실행 한도, sly_data 필터, 피어 로딩, 사이트 액션
-- [ ] 공개 파일: `agent-manifest.json`, 네트워크 정의, `links.json`
-- [ ] 웹 UI 기본 골격: 실행 화면(그래프·로그), Inspector, BYOK 설정, 키 없는 체험, 테마
+- [x] `docs/ARCHITECTURE.md` 작성(`f62bcd8`)
+- [x] `packages/core/src/types.ts` 계약 작성(`1a2ab3d`, `0eaddf5`)
+- [x] 코어 런타임: 네트워크 검증, 에이전트 루프, OpenAI 호환 라우터, 동의, 실행 한도, sly_data 필터, 피어 로딩, 사이트 액션, MCP 클라이언트. 근거: Node 종단 시험에서 데모 검증 흐름(도구 17회 호출, 판정 C1·C2·C4·C5·C6 contradicted, C3 supported)과 파트너 호출 흐름(동의 후 5174 출처 로딩)이 끝까지 돈다. 통계 함수는 SciPy와 1e-6 안에서 일치
+- [x] 공개 파일: `agent-manifest.json`, `paper_verifier.network.json`, `links.json`(`2c1432e`). dev 서버가 `Access-Control-Allow-Origin: *`로 내보낸다(`curl -D -`로 확인)
+- [x] 웹 UI 기본 골격(`7e98793`): 논문 패널(읽는 절 강조), 에이전트 그래프, 활동 로그, 대화와 보고서 카드, BYOK 모델 바(`data-agent-check` 표시), Zero-Key Demo, 동의 `<dialog>`, Agent Inspector(공개 JSON 3개와 검증 결과), 호출 시뮬레이터(외부 사이트가 우리를 부르는 경우, 파트너 링크 연결, 임의 네트워크 검사), 다크·라이트 테마. 근거: `tsc --noEmit`, `vite build` 통과, 서버 렌더링에서 표시 4개가 하나씩 있음. 실제 브라우저 화면 확인은 아래 항목에 막혀 있다
+- [ ] 브라우저 실행 환경: 이 머신은 비특권 user namespace가 막혀(AppArmor) Chrome·Firefox 샌드박스가 뜨지 않는다(`firefox --headless`: `unshare(CLONE_NEWPID): EPERM`). 샌드박스를 끄는 우회는 하지 않는다. 사용자 승인으로 환경을 정한 뒤 화면 확인과 적합성 검사를 한다
 - [ ] 로컬 적합성 검사 통과(명령과 결과 기록)
-- [ ] 사용자: GitHub 로그인(`gh auth login`) 또는 빈 비공개 리포 생성 → 원격 push
+- [ ] 사용자: GitHub에서 빈 비공개 리포 `seyongk/agentic-paper-verifier` 생성(SSH push는 이미 된다) 또는 `gh auth login`
 
 ### 최종 폴리싱
 
+- [ ] Anthropic 네이티브 어댑터(`@anthropic-ai/sdk`, 사고 블록 재전달). 지금은 Anthropic의 OpenAI 호환 엔드포인트로 동작한다
+- [ ] 통계 도구를 다른 사이트에서도 쓰게 하는 coded tool 번들(Web Worker, SRI)
 - [ ] HTTPS 배포와 공개 URL 적합성 검사 통과
-- [ ] 데모 시나리오와 녹화용 화면 다듬기
-- [ ] 사용자: Devpost 규정 확인, 데모 영상 녹화, 제출
+- [ ] 데모 시나리오(1분 50초)와 녹화용 화면 다듬기
+- [ ] 사용자: Devpost 계정 생성과 "Join hackathon"(지금 해 두기), 규정의 한국 참가 자격 확인
+- [ ] 사용자: 데모 영상(2분 미만) 녹화, 2027-01-11 저녁(KST)까지 제출
 
 ## 열린 결정
 
-- 키 없는 체험의 방식: 규격의 기본 라우터 요건을 지키면서 비용 없이 하려면 브라우저 안 재생 모델(데모)과 실제 기본 라우터를 함께 둬야 할 수 있다. 적합성 검사 규칙을 확인한 뒤 정하고, 비용이 드는 방식(게시자 부담 프록시)은 사용자 승인 후에만 쓴다.
+- 키 없는 체험: 결정함. 매니페스트의 기본 라우터는 실제 공급자(Otari, 방문자 키)로 두고, 키가 없을 때 화면에서 "Zero-Key Demo"(모델 선택만 대본으로 재생하고 도구·동의·파트너 호출은 실제로 실행)를 쓴다. 적합성 검사는 가짜 키를 넣어 실제 라우터 경로로 검사하므로 1단계에 영향이 없다. 비용이 드는 게시자 부담 프록시는 쓰지 않는다(쓰려면 사용자 승인).
+- 브라우저 실행 환경(사용자 승인 필요): 샌드박스를 켠 채 Chrome을 돌릴 방법을 정한다. 후보는 (1) 사용자가 sudo로 AppArmor 설정을 바꿔 user namespace를 허용, (2) 샌드박스를 유지하는 컨테이너, (3) 사용자의 다른 머신에서 검사.
