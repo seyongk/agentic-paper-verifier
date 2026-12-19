@@ -11,6 +11,10 @@
     "./types": {
       "types": "./src/types.ts",
       "default": "./src/types.ts"
+    },
+    "./verifier": {
+      "types": "./src/verifier/index.ts",
+      "default": "./src/verifier/index.ts"
     }
   },
   "files": [

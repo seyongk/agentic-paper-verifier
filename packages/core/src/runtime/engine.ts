@@ -264,9 +264,10 @@ export class AgentRuntime {
     };
     const net = scope.network;
     const siteActionNames = new Set(scope.siteActions.keys());
+    const slots = new Set(Object.keys(net.definition.link_slots ?? {}));
 
     for (const toolRef of spec.tools ?? []) {
-      const c = classifyToolRef(toolRef, net.agents, siteActionNames, scope.links);
+      const c = classifyToolRef(toolRef, net.agents, siteActionNames, scope.links, slots);
       switch (c.kind) {
         case "agent": {
           const sub = net.agents.get(c.name);
@@ -299,9 +300,8 @@ export class AgentRuntime {
             break;
           }
           const description =
-            (label ? `${label}. ` : "") +
-            `An agent network published at ${url}. It runs in this browser after the visitor agrees; send it one self-contained request.`;
-          add(name, description, DEFAULT_INQUIRY_SCHEMA, { kind: "peer_network", ref: url, label: label ?? name });
+            `Hand off to the ${name} agent network published at ${url}. It runs in this browser after the visitor agrees; send it one self-contained request.`;
+          add(name, label ? `${description} ${label}.` : description, DEFAULT_INQUIRY_SCHEMA, { kind: "peer_network", ref: url, label: label ?? name });
           break;
         }
         case "mcp": {
@@ -319,6 +319,9 @@ export class AgentRuntime {
           }
           break;
         }
+        case "slot":
+          out.notes.push(`The partner link "${c.name}" is not connected, so it is not available in this run.`);
+          break;
         case "missing":
           out.notes.push(`"${c.ref}" is not available.`);
           break;

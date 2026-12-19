@@ -119,6 +119,8 @@ export interface ActionsMetadata {
   version: 1;
   /** Site-action names offered to agents as `website_<name>` tools. */
   agentTools: string[];
+  /** Effect of each action, so callers and checkers know which ones need confirmation. */
+  effects?: Partial<Record<"read" | "reversible" | "irreversible", string[]>>;
   module?: string;
   bridge?: string;
 }
@@ -142,6 +144,8 @@ export interface AgentNetworkDefinition {
   commondefs?: { replacement_strings?: Record<string, string>; replacement_values?: Record<string, JsonValue> };
   /** Human-readable labels for external references, keyed by the reference string. */
   link_labels?: Record<string, string>;
+  /** Symbolic peer references that may stay unbound until links.json or the visitor binds them. */
+  link_slots?: Record<string, { description?: string }>;
   /** Agents. The first entry is the front man. */
   tools: AgentSpec[];
   [extension: string]: unknown;

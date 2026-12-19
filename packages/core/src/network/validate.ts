@@ -97,6 +97,7 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
 
   const siteActions = opts.siteActions ?? new Set<string>();
   const links = opts.links ?? {};
+  const slots = new Set(Object.keys(config.link_slots ?? {}));
 
   for (const [i, spec] of config.tools.entries()) {
     const path = `/tools/${i}`;
@@ -119,7 +120,7 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
     }
     for (const [j, ref] of (spec.tools ?? []).entries()) {
       const refPath = `${path}/tools/${j}`;
-      const c = classifyToolRef(ref, agents, siteActions, links);
+      const c = classifyToolRef(ref, agents, siteActions, links, slots);
       if (c.kind === "missing") {
         issues.error("missing_reference", refPath, `Agent "${spec.name}" references "${c.ref}", which is not an agent, a site action or a link.`);
       } else if (c.kind === "agent" && c.name === spec.name) {

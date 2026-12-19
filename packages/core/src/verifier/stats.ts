@@ -1,0 +1,246 @@
+/**
+ * Deterministic statistical consistency checks used as grounded evidence by the verifier.
+ *
+ * - p-value recomputation follows statcheck (Nuijten et al., 2016, Behav Res Methods
+ *   48:1205–1226): recompute p from the reported test statistic and degrees of freedom,
+ *   allowing for rounding of the reported statistic, and flag a decision error when the
+ *   reported and recomputed p fall on different sides of alpha.
+ * - GRIM (Brown & Heathers, 2017, Soc Psychol Personal Sci 8:363–369): a mean of integer
+ *   data reported to d decimals must equal some integer total divided by n.
+ *
+ * Special functions: Lanczos log-gamma; regularized incomplete beta by Lentz's continued
+ * fraction; regularized incomplete gamma by series / continued fraction (Numerical Recipes §6.1–6.4).
+ */
+
+const EPS = 1e-14;
+const FPMIN = 1e-300;
+const MAX_ITER = 500;
+
+export function logGamma(x: number): number {
+  const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
+  let y = x;
+  const tmp = x + 5.5 - (x + 0.5) * Math.log(x + 5.5);
+  let ser = 1.000000000190015;
+  for (const cj of c) ser += cj / ++y;
+  return -tmp + Math.log((2.5066282746310005 * ser) / x);
+}
+
+function betacf(a: number, b: number, x: number): number {
+  const qab = a + b;
+  const qap = a + 1;
+  const qam = a - 1;
+  let c = 1;
+  let d = 1 - (qab * x) / qap;
+  if (Math.abs(d) < FPMIN) d = FPMIN;
+  d = 1 / d;
+  let h = d;
+  for (let m = 1; m <= MAX_ITER; m++) {
+    const m2 = 2 * m;
+    let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
+    d = 1 + aa * d;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    h *= d * c;
+    aa = (-(a + m) * (qab + m) * x) / ((a + m2) * (qap + m2));
+    d = 1 + aa * d;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = 1 + aa / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < EPS) break;
+  }
+  return h;
+}
+
+/** Regularized incomplete beta I_x(a, b). */
+export function incompleteBeta(x: number, a: number, b: number): number {
+  if (x <= 0) return 0;
+  if (x >= 1) return 1;
+  const bt = Math.exp(logGamma(a + b) - logGamma(a) - logGamma(b) + a * Math.log(x) + b * Math.log(1 - x));
+  return x < (a + 1) / (a + b + 2) ? (bt * betacf(a, b, x)) / a : 1 - (bt * betacf(b, a, 1 - x)) / b;
+}
+
+/** Regularized upper incomplete gamma Q(a, x) = 1 − P(a, x). */
+export function upperIncompleteGamma(a: number, x: number): number {
+  if (x <= 0) return 1;
+  const gln = logGamma(a);
+  if (x < a + 1) {
+    let ap = a;
+    let del = 1 / a;
+    let sum = del;
+    for (let n = 0; n < MAX_ITER; n++) {
+      ap += 1;
+      del *= x / ap;
+      sum += del;
+      if (Math.abs(del) < Math.abs(sum) * EPS) break;
+    }
+    return 1 - sum * Math.exp(-x + a * Math.log(x) - gln);
+  }
+  let b = x + 1 - a;
+  let c = 1 / FPMIN;
+  let d = 1 / b;
+  let h = d;
+  for (let i = 1; i <= MAX_ITER; i++) {
+    const an = -i * (i - a);
+    b += 2;
+    d = an * d + b;
+    if (Math.abs(d) < FPMIN) d = FPMIN;
+    c = b + an / c;
+    if (Math.abs(c) < FPMIN) c = FPMIN;
+    d = 1 / d;
+    const del = d * c;
+    h *= del;
+    if (Math.abs(del - 1) < EPS) break;
+  }
+  return Math.exp(-x + a * Math.log(x) - gln) * h;
+}
+
+export type TestKind = "t" | "F" | "chi2" | "z" | "r";
+
+/** Two-tailed p for t, z and r; upper-tail p for F and chi-square. */
+export function pValue(test: TestKind, value: number, df1?: number, df2?: number): number {
+  switch (test) {
+    case "t":
+      requireDf(df1, "t");
+      return incompleteBeta(df1! / (df1! + value * value), df1! / 2, 0.5);
+    case "z":
+      return upperIncompleteGamma(0.5, (value * value) / 2);
+    case "r": {
+      requireDf(df1, "r");
+      if (Math.abs(value) >= 1) return 0;
+      const t = value * Math.sqrt(df1! / (1 - value * value));
+      return incompleteBeta(df1! / (df1! + t * t), df1! / 2, 0.5);
+    }
+    case "F":
+      requireDf(df1, "F");
+      requireDf(df2, "F (second df)");
+      if (value <= 0) return 1;
+      return incompleteBeta(df2! / (df2! + df1! * value), df2! / 2, df1! / 2);
+    case "chi2":
+      requireDf(df1, "chi2");
+      return upperIncompleteGamma(df1! / 2, value / 2);
+  }
+}
+
+function requireDf(df: number | undefined, test: string): void {
+  if (df === undefined || !(df > 0)) throw new RangeError(`${test} needs positive degrees of freedom.`);
+}
+
+function decimalsOf(text: string): number {
+  const m = /\.(\d+)/.exec(text);
+  return m?.[1]?.length ?? 0;
+}
+
+export interface PCheckInput {
+  test: TestKind;
+  /** Reported statistic as written, e.g. "2.20" (keeps its precision). */
+  value: string;
+  df1?: number;
+  df2?: number;
+  /** Reported p as written, e.g. ".03" or "0.001". */
+  reportedP: string;
+  comparator: "=" | "<" | ">";
+  alpha?: number;
+}
+
+export interface PCheckResult {
+  recomputedP: number;
+  /** p range implied by rounding of the reported statistic. */
+  pRange: [number, number];
+  consistent: boolean;
+  /** Reported and recomputed p fall on different sides of alpha. */
+  decisionError: boolean;
+  explanation: string;
+}
+
+/** statcheck-style consistency check of a reported p value. */
+export function checkReportedP(input: PCheckInput): PCheckResult {
+  const alpha = input.alpha ?? 0.05;
+  const value = Number(input.value);
+  const reported = Number(input.reportedP);
+  if (!Number.isFinite(value) || !Number.isFinite(reported)) throw new RangeError("value and reportedP must be numbers.");
+  const half = 0.5 * 10 ** -decimalsOf(input.value);
+  const absV = Math.abs(value);
+  const pAt = (v: number) => pValue(input.test, input.test === "r" || input.test === "t" || input.test === "z" ? v : Math.max(0, v), input.df1, input.df2);
+  const p = pAt(absV);
+  const pA = pAt(absV + half);
+  const pB = pAt(Math.max(0, absV - half));
+  const lo = Math.min(pA, pB);
+  const hi = Math.max(pA, pB);
+  const pDec = decimalsOf(input.reportedP);
+  const roundTol = 0.5 * 10 ** -pDec;
+
+  let consistent: boolean;
+  switch (input.comparator) {
+    case "=":
+      consistent = reported >= lo - roundTol && reported <= hi + roundTol;
+      break;
+    case "<":
+      consistent = lo < reported;
+      break;
+    case ">":
+      consistent = hi > reported;
+      break;
+  }
+  const reportedSig = input.comparator === ">" ? false : reported < alpha || (input.comparator === "<" && reported <= alpha);
+  const recomputedSig = p < alpha;
+  const decisionError = !consistent && reportedSig !== recomputedSig;
+  const fmt = (x: number) => (x < 0.0001 ? x.toExponential(2) : x.toFixed(4));
+  const df = input.test === "F" ? `(${input.df1}, ${input.df2})` : input.df1 !== undefined ? `(${input.df1})` : "";
+  const explanation = consistent
+    ? `${input.test}${df} = ${input.value} gives p = ${fmt(p)}, consistent with reported p ${input.comparator} ${input.reportedP}.`
+    : `${input.test}${df} = ${input.value} gives p = ${fmt(p)} (range ${fmt(lo)}–${fmt(hi)} after rounding), inconsistent with reported p ${input.comparator} ${input.reportedP}${decisionError ? `; this changes significance at α = ${alpha}` : ""}.`;
+  return { recomputedP: p, pRange: [lo, hi], consistent, decisionError, explanation };
+}
+
+export interface GrimResult {
+  applicable: boolean;
+  consistent: boolean;
+  /** Nearest means a sample of n integers could produce at the reported precision. */
+  nearestPossible: number[];
+  explanation: string;
+}
+
+/** GRIM test for a mean of integer-valued responses (`items` per participant, default 1). */
+export function grimTest(mean: string, n: number, items = 1): GrimResult {
+  const m = Number(mean);
+  const d = decimalsOf(mean);
+  const denom = n * items;
+  if (!Number.isFinite(m) || !Number.isInteger(n) || n <= 0) throw new RangeError("mean must be a number and n a positive integer.");
+  if (denom >= 10 ** d) {
+    return { applicable: false, consistent: true, nearestPossible: [], explanation: `GRIM cannot test a mean with ${d} decimals when n × items = ${denom} ≥ ${10 ** d}.` };
+  }
+  const round = (x: number) => Math.round(x * 10 ** d) / 10 ** d;
+  const center = Math.round(m * denom);
+  const candidates = [center - 1, center, center + 1].map((t) => round(t / denom));
+  const consistent = candidates.some((c) => Math.abs(c - m) < 1e-9);
+  const nearest = [...new Set(candidates)].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)).slice(0, 2);
+  return {
+    applicable: true,
+    consistent,
+    nearestPossible: nearest,
+    explanation: consistent
+      ? `A mean of ${mean} is possible for n = ${n}${items > 1 ? ` with ${items} items` : ""}.`
+      : `A mean of ${mean} is impossible for n = ${n}${items > 1 ? ` with ${items} items` : ""}; the nearest possible means are ${nearest.map((x) => x.toFixed(d)).join(" and ")}.`,
+  };
+}
+
+/** Check a reported percentage against its count and total. */
+export function checkPercentage(count: number, total: number, reportedPercent: string): { consistent: boolean; actual: number; explanation: string } {
+  if (!(total > 0)) throw new RangeError("total must be positive.");
+  const d = decimalsOf(reportedPercent);
+  const actual = (count / total) * 100;
+  const rounded = Math.round(actual * 10 ** d) / 10 ** d;
+  const consistent = Math.abs(rounded - Number(reportedPercent)) < 0.5 * 10 ** -d + 1e-9;
+  return {
+    consistent,
+    actual,
+    explanation: consistent
+      ? `${count}/${total} = ${actual.toFixed(d + 1)}%, consistent with ${reportedPercent}%.`
+      : `${count}/${total} = ${actual.toFixed(d + 1)}%, not ${reportedPercent}%.`,
+  };
+}
