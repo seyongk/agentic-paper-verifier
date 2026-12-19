@@ -53,7 +53,7 @@ export function InteropChecks({
   const shown: ShownBy[] = [
     {
       spec: "Publish a two-agent HOCON network and a manifest from an ordinary HTTPS web host.",
-      how: "This site is static files on Cloudflare Pages. Its manifest lists one network of four LLM agents and their tools, written as JSON, which HOCON accepts. Both files allow any site to read them (CORS).",
+      how: "This site is static files on Cloudflare Pages. Its manifest lists one network of five LLM agents and their tools, written as JSON, which HOCON accepts. Both files allow any site to read them (CORS).",
       actions: [
         { label: "agent-manifest.json", onClick: () => onShowFile("manifest") },
         { label: "paper_verifier.network.json", onClick: () => onShowFile("network") },
@@ -61,13 +61,18 @@ export function InteropChecks({
     },
     {
       spec: "Load and run that network in a browser with the site's published default router and model; if BYOK is offered, also demonstrate the user-selected path.",
-      how: "The network runs in this tab. The manifest's default router is Otari with its default model; the publisher does not pay for inference, so it runs on the visitor's Otari key. The model bar also takes OpenAI, Anthropic and Gemini keys. Without a key, the Zero-Key Demo replays a scripted model while tools, consent and partner loading run for real.",
+      how: "The network runs in this tab. The manifest's default router is Otari with its default model; the publisher does not pay for inference, so it runs on the visitor's Otari key. The model bar also takes OpenAI, Anthropic, Gemini and OpenRouter keys, or any OpenAI-compatible endpoint. Without a key, the Zero-Key Demo replays a scripted model while tools, consent and partner loading run for real.",
       actions: [],
     },
     {
       spec: "Call an internal agent and at least one grounded capability through MCP or a registered local site action.",
-      how: "Asked to verify the paper, the lead calls three internal agents; they read it through registered site actions and recompute statistics with sandboxed coded tools.",
-      actions: onAsk ? [{ label: "Verify the claims", onClick: () => onAsk("Verify the key claims of this paper.") }] : [],
+      how: "Asked to verify the paper, the lead calls three internal agents; they read it through registered site actions and recompute statistics with sandboxed coded tools. Asked about an effect size, a helper agent calls the Effect Size MCP server on another site once you agree.",
+      actions: onAsk
+        ? [
+            { label: "Verify the claims", onClick: () => onAsk("Verify the key claims of this paper.") },
+            { label: "Check an effect size (MCP)", onClick: () => onAsk("Is the effect size d = 0.54 consistent with t(58) = 2.10, and what power did the study have?") },
+          ]
+        : [],
     },
     {
       spec: "After user approval, load an exact named network from a second origin and run it locally in the caller's browser.",
