@@ -118,7 +118,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 2026-12-19에 공개 사이트를 1920x1080(16:9)으로 Zero-Key Demo에서 찍은 PNG다(장당 약 0.5 MB). Devpost의 이미지 크기·비율 권장값은 확인하지 못했으므로, 올리는 화면이 제한을 알려 주면 그에 맞춘다.
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 2026-12-20에 공개 사이트를 Devpost 권장 비율 3:2(1920x1280)로 Zero-Key Demo에서 찍은 PNG다(장당 약 0.6 MB, 권장 한도 5 MB 이하). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
 
 | 파일 | 캡션 |
 | - | - |
