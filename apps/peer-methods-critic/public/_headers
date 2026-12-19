@@ -1,0 +1,7 @@
+# Cloudflare Pages response headers. The published agent files must be readable from other sites (MVP spec §3.3).
+/agent-manifest.json
+  Access-Control-Allow-Origin: *
+/methods_critic.network.json
+  Access-Control-Allow-Origin: *
+/links.json
+  Access-Control-Allow-Origin: *
