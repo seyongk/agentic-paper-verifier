@@ -84,7 +84,11 @@ coded-tool bundles runs them from `verifier-tools.js`.
    to `maxHistoryMessages` earlier turns.
 3. Each agent loops for at most `min(limits.maxStepsPerAgent, agent.max_steps)` model
    steps. Each step streams text (`model.delta`) and may request tool calls, which run
-   concurrently up to `maxConcurrency`.
+   concurrently up to `maxConcurrency`. A step that ends at the model's output or
+   context-window limit fails the agent with `model_error`, since its text or tool
+   arguments are cut off: the engine checks for `finishReason` `length` or `max_tokens`, and
+   the Anthropic router throws before running a cut-off tool call. A sub-agent's failure
+   reaches its caller as a tool error.
 4. A tool call goes to one of five kinds of target (`ToolKind`):
    - `agent`: another agent of the same network, called with its `function.parameters`
      or the default required `inquiry` string;
