@@ -1,0 +1,138 @@
+# Paper & Pipeline Verifier
+
+An open agentic website whose agents check a research paper against its own numbers, its
+public record and its analysis code, in the visitor's browser. Other agentic sites can call
+its agents.
+
+Live site: <https://agentic-paper-verifier.pages.dev/>
+
+## Background
+
+The site follows the
+[Worldwide Agentic Web MVP specification](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)
+and was built for the Open Agentic Web Challenge. It publishes its agent network as JSON and
+runs it in the browser with a TypeScript runtime (`packages/core`). The visitor chooses the
+model and brings the key, so the site runs no server code and pays for no model calls.
+
+A Verification Lead plans the check and delegates to three agents:
+
+| Agent | What it does |
+| - | - |
+| Claim Extractor | Reads the paper and lists the claims that can be checked |
+| Evidence & Code Verifier | Recomputes reported test results, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
+| Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
+
+The Lead can also ask Methods Critic, a partner network on another site
+(<https://apv-methods-critic.pages.dev/>), about the study design. The page asks the visitor
+before an agent loads a partner network or looks up a DOI on OpenAlex.
+
+The site offers three ways to run:
+
+| Paper | Key | What runs |
+| - | - | - |
+| The sample paper (fictional, with planted errors) | none | A scripted replay of the model's choices; the tools, consent prompts and limits are real |
+| A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, and the DOI looked up |
+| The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
+
+Today only the sample paper carries analysis code.
+
+## Install
+
+You need Node.js 22.18 or later, which runs the TypeScript sources directly, and npm.
+
+```sh
+git clone https://github.com/seyongk/agentic-paper-verifier.git
+cd agentic-paper-verifier
+npm ci
+```
+
+`npm ci` installs the versions in `package-lock.json`. When npm resolves new versions,
+`.npmrc` asks it to take only versions published at least three days ago (npm versions that
+support `min-release-age`) and to save exact versions.
+
+## Usage
+
+Run the site and the partner site locally:
+
+```sh
+npm run dev                                 # http://localhost:5173/
+npm run dev -w @apv/peer-methods-critic     # http://localhost:5174/
+```
+
+In development, the site's partner slot points at the local partner site.
+
+Type-check and test:
+
+```sh
+npm run typecheck
+npm test
+```
+
+`npm test` runs the end-to-end tests in `apps/web/test`. They run without network access or a
+browser, using fake `fetch` functions. They cover:
+
+- the scripted demo and the partner call, including consent and peer policy;
+- the rule-based check on pasted papers;
+- the model routers against fake provider APIs;
+- the host side of the coded-tool sandbox: integrity checks, rejected imports and one worker
+  per bundle.
+
+Build for deployment, naming the partner network the published `links.json` should point to:
+
+```sh
+APV_METHODS_CRITIC_URL=https://apv-methods-critic.pages.dev/methods_critic npm run build
+```
+
+The site is written to `apps/web/dist`. The build fails when the statistics bundle is out of
+date or when `public/_headers` drifts from the page's security policies. The site in
+`apps/web/dist` has no source maps. The deployment commands are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
+
+Check Stage 1 conformance with the checker in the specification repository. It needs Chrome
+120 or later with its sandbox on.
+
+```sh
+git clone https://github.com/cognizant-ai-labs/agentic-web.git
+cd agentic-web
+node conformance/check_site.mjs http://localhost:5173/ --local-site
+```
+
+## Calling it from another agentic site
+
+| What | URL |
+| - | - |
+| Manifest | <https://agentic-paper-verifier.pages.dev/agent-manifest.json> |
+| Network, for a slot in your `links.json` | `https://agentic-paper-verifier.pages.dev/paper_verifier` |
+
+The statistics tools travel with the network, for a caller whose runtime supports coded-tool
+bundles. They are coded tools in `verifier-tools.js`, pinned in the manifest by an integrity
+hash; this site's runtime refuses a bundle that does not match. Reading a paper, reading code, looking up the public record and publishing a
+report are site actions, which work only on this site. A calling site can therefore ask
+whether a reported result is consistent, but not have its own paper read.
+
+## Repository layout
+
+| Path | What it holds |
+| - | - |
+| `packages/core` | `@apv/core`: the browser runtime and the verifier domain (`@apv/core/verifier`). The runtime covers validation, the agent loop, model routers, consent, limits, peer networks and the coded-tool sandbox. |
+| `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, end-to-end tests in `test/` |
+| `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
+| `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
+| `docs/ARCHITECTURE.md` | The contracts: published files, runtime API, safety rules, modes and deployment |
+
+## Security
+
+- **Keys:** a visitor's key stays in their browser. It is sent only to the model provider they
+  chose. Keys are never committed or logged.
+- **The page:** a Content Security Policy allows only the site's own scripts in the page.
+  Coded-tool bundles, this site's or another site's, run only in the sandboxed worker.
+- **Statistics tools:** they run in a worker that may not fetch anything. The tool code runs
+  only when it matches the published integrity hash.
+- **Other sites:** a partner network or MCP server that an agent calls is contacted only after
+  the visitor agrees, and only if the site's peer policy allows it (this site's policy is
+  open). The OpenAlex lookup also asks first. Model requests go to the provider the visitor
+  chose, without a prompt. The Agent Inspector's network checker fetches only the address the
+  visitor types into it.
+
+## License
+
+No license has been chosen yet.
