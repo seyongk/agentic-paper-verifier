@@ -33,7 +33,15 @@ export async function readCodeFiles(files: File[], have: PaperCodeFile[]): Promi
       continue;
     }
     // Line numbers must match the editor's: Windows line ends and the final newline add no line.
-    const content = (await f.text()).replace(/\r\n?/g, "\n").replace(/\n$/, "");
+    let text: string;
+    try {
+      // Fatal, so a CP949 or Latin-1 file is named rather than read with replacement characters.
+      text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+    } catch {
+      notes.push(`${f.name} is not a UTF-8 text file.`);
+      continue;
+    }
+    const content = text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
     const at = code.findIndex((c) => c.path === f.name);
     const others = code.filter((_, i) => i !== at).reduce((n, c) => n + bytes(c.content), 0);
     if (content.includes("\u0000")) notes.push(`${f.name} is not a UTF-8 text file.`);

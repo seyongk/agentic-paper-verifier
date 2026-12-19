@@ -17,6 +17,9 @@ const utf16 = new Uint8Array([0xff, 0xfe, 0x61, 0x00, 0x0a, 0x00]);
 const b = await readCodeFiles([file("wide.py", utf16)], []);
 ok("a file with NUL characters is refused", b.code.length === 0 && b.notes[0] === "wide.py is not a UTF-8 text file.", JSON.stringify(b.notes));
 
+const cp949 = await readCodeFiles([file("분석.do", new Uint8Array([0xb0, 0xa1, 0x0a]))], []);
+ok("a file that is not UTF-8 is named", cp949.code.length === 0 && cp949.notes[0] === "분석.do is not a UTF-8 text file.", JSON.stringify(cp949.notes));
+
 const big = await readCodeFiles([file("big.py", "x".repeat(MAX_CODE_BYTES + 1))], []);
 ok("a file over the limit is refused", big.code.length === 0 && big.notes[0] === "big.py is larger than 100 KB.", JSON.stringify(big.notes));
 
