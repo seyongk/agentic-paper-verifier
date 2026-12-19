@@ -43,6 +43,15 @@ be served with `Content-Security-Policy: default-src 'none'; script-src blob:; c
 (`public/_headers`, and `vite.config.ts` for dev and preview); without that policy it
 refuses to run tool code.
 
+Every other response carries the page policy in `public/_headers` (MVP spec §4: visitors'
+keys live in this origin, so only the site's own files run there). It allows no inline
+script, which is why the pre-paint theme script is the file `public/theme.js`; `connect-src`
+stays open to HTTPS and to `localhost` for a local model. The worker rule detaches the page
+policy before setting its own, since Cloudflare would otherwise join the two. The preview
+server sends both policies; the dev server sends only the worker's, because React Refresh
+injects an inline script. The build fails when `public/_headers` drifts from the policies in
+`vite.config.ts`.
+
 The network's agents:
 
 | Agent | Kind | Tools |
@@ -272,9 +281,9 @@ check passes; record the command and its result in the commit or in
   `--json` prints `{ site, networks: [{ name, issues }], issues }`.
 - Deployment: static hosting over HTTPS that serves `apps/web/dist` with
   `Access-Control-Allow-Origin: *` on `agent-manifest.json`, `*.network.json`,
-  `links.json` and `verifier-tools.js`, the worker CSP on `coded-tool-worker.js`, and the partner site on a second origin; set `APV_METHODS_CRITIC_URL` to
+  `links.json` and `verifier-tools.js`, the page CSP everywhere but `coded-tool-worker.js`, which gets the worker CSP, and the partner site on a second origin; set `APV_METHODS_CRITIC_URL` to
   the partner's network URL at build time. The host is Cloudflare Pages: each site's
-  `public/_headers` sets the CORS header there, and each site is its own Pages project
+  `public/_headers` sets the CORS and CSP headers there, and each site is its own Pages project
   (so its own `*.pages.dev` origin): `agentic-paper-verifier` and `apv-methods-critic`.
   Deploy the partner first, then the main site built against it:
   `npx wrangler@4.173.1 pages deploy apps/peer-methods-critic/dist --project-name apv-methods-critic --branch main`,
