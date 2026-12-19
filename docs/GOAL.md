@@ -93,7 +93,6 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 
 2026-12-20 MCP 바퀴에서 남긴 것:
 
-- 각본 데모(무키 재생)와 `docs/DEMO.md`에 Effect Size Checker 호출을 넣을지 정한다. 넣으면 MCP 시연이 영상에 들어가지만 동의 창이 2-3개 늘어 2분 안에 넣기 빠듯하다
 - 실제 모델이 `effect_size_checker`를 언제 부르는지 잰다(무료 모델은 지금 429)
 
 
