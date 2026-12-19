@@ -17,6 +17,7 @@ the two disagree, fix both in the same commit.
 | `packages/core` | Claude Code | `@apv/core`: the browser runtime (validation, agent loop, routers, consent, limits, peers, MCP) and the verifier domain (`@apv/core/verifier`) |
 | `apps/web` | Claude Code | The site: published agent files in `public/`, the React UI in `src/` |
 | `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network |
+| `apps/mcp-effect-size` | Claude Code | The Effect Size MCP server: a stateless Streamable HTTP endpoint at `/mcp` on a Cloudflare Worker, serving `check_effect_size` and `power_t_test` from `packages/core/src/verifier/effect.ts` |
 | `apps/web/test` | Claude Code | End-to-end tests of the site, run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
 | `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files |
 | `packages/validator-cli` | Codex | `apv-validate`, an open-source CLI that validates any site's published agent files |
@@ -59,7 +60,8 @@ The network's agents:
 | - | - | - |
 | `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic` |
 | `claim_extractor` | LLM | paper outline, section reading, passage search |
-| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`; code reading, passage search, OpenAlex lookup |
+| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`; code reading, passage search, OpenAlex lookup, `effect_size_checker` |
+| `effect_size_checker` | LLM | the tools of the Effect Size MCP server (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), after `mcp_discovery` and `mcp_call` consent |
 | `synthesis_agent` | LLM | `website_publish_report` |
 | `website_*` (6) | toolbox entries naming site actions | none |
 | `check_p_value`, `grim_check`, `check_percentage` | coded tools (`class` `verifier_tools.*`) | none |
@@ -301,3 +303,5 @@ check passes; record the command and its result in the commit or in
   `APV_METHODS_CRITIC_URL=https://apv-methods-critic.pages.dev/methods_critic npm run build`,
   `npx wrangler@4.173.1 pages deploy apps/web/dist --project-name agentic-paper-verifier --branch main`.
   Builds emit no source maps, which would publish the private repository's source.
+  The Effect Size MCP server is a Worker, not a Pages project: `cd apps/mcp-effect-size && npx wrangler@4.173.1 deploy`.
+  Its URL is written in `paper_verifier.network.json`. It accepts any http(s) Origin (`allowedOriginHostnames: "*"` with its own check that refuses opaque Origins), since it is a public, stateless calculator with no credentials or user data.

@@ -1,0 +1,7 @@
+{
+  "name": "apv-effect-size-mcp",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-12-01",
+  "compatibility_flags": ["nodejs_compat"],
+  "workers_dev": true
+}

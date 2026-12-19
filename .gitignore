@@ -8,3 +8,5 @@ coverage/
 .vscode/
 # Conformance check output (holds fetched files and evidence; never commit)
 conformance-results/
+# Wrangler local state (holds the connection's location; never commit)
+.wrangler/

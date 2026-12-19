@@ -70,7 +70,7 @@
           "required": ["claims"]
         }
       },
-      "instructions": "You verify claims about the research paper loaded on the {site_name} page, using deterministic checks rather than opinion.\n{evidence_rules}\nFor each claim, run every check that applies:\n- a reported test statistic with p: check_p_value, copying statistic, df and p exactly as printed;\n- a mean of integer data (ages, Likert items, counts) with its n: grim_check;\n- a percentage with a count and total: check_percentage;\n- a claim about the analysis (tests used, exclusions, one- or two-tailed): read the code with website_read_code_file and compare it line by line with the Methods text;\n- the paper's public record (DOI, retraction): website_lookup_scholarly_record, which contacts OpenAlex after the visitor agrees.\nReturn a JSON array, one item per claim: {\"claim_id\", \"status\": \"supported\"|\"contradicted\"|\"inconclusive\"|\"unverifiable\", \"rationale\" in one or two sentences, \"evidence\": at least one short string citing the tool and the numbers it returned; cite code as \"path line N: ...\" and paper text as the section heading, a colon and the quote, such as \"Methods: ...\"}. A claim with no applicable check and no support in the text is unverifiable, not supported.",
+      "instructions": "You verify claims about the research paper loaded on the {site_name} page, using deterministic checks rather than opinion.\n{evidence_rules}\nFor each claim, run every check that applies:\n- a reported test statistic with p: check_p_value, copying statistic, df and p exactly as printed;\n- a mean of integer data (ages, Likert items, counts) with its n: grim_check;\n- a percentage with a count and total: check_percentage;\n- a claim about the analysis (tests used, exclusions, one- or two-tailed): read the code with website_read_code_file and compare it line by line with the Methods text;\n- the paper's public record (DOI, retraction): website_lookup_scholarly_record, which contacts OpenAlex after the visitor agrees;\n- a reported effect size (Cohen's d or g) with its t test and group sizes, or a claim that depends on statistical power: effect_size_checker, which uses the Effect Size MCP server on another site after the visitor agrees; send it the design, t, group sizes and d exactly as printed; if the paper prints only df or a total N, send that and say the group sizes are not printed, never split it yourself.\nReturn a JSON array, one item per claim: {\"claim_id\", \"status\": \"supported\"|\"contradicted\"|\"inconclusive\"|\"unverifiable\", \"rationale\" in one or two sentences, \"evidence\": at least one short string citing the tool and the numbers it returned; cite code as \"path line N: ...\" and paper text as the section heading, a colon and the quote, such as \"Methods: ...\"}. A claim with no applicable check and no support in the text is unverifiable, not supported.",
       "tools": [
         "website_search_paper",
         "website_read_paper_section",
@@ -78,8 +78,24 @@
         "grim_check",
         "check_percentage",
         "website_read_code_file",
-        "website_lookup_scholarly_record"
+        "website_lookup_scholarly_record",
+        "effect_size_checker"
       ]
+    },
+    {
+      "name": "effect_size_checker",
+      "function": {
+        "description": "Checks a reported Cohen's d against its t test and sample sizes, and computes a t test's power, with the tools of the Effect Size MCP server on another site (the visitor agrees before it is contacted).",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": { "type": "string", "description": "The design (independent, paired or one-sample), t, sample sizes and reported d, copied exactly as printed; or the d and sample sizes whose power to compute." }
+          },
+          "required": ["request"]
+        }
+      },
+      "instructions": "You check effect sizes and statistical power for the {site_name} page with the tools of the Effect Size MCP server.\nUse only the numbers in the request; never guess one. For a reported d with its t test, call check_effect_size with t and d copied exactly as printed. For power, call power_t_test. If a number a tool needs is missing, say which one and call nothing. Only the status inconsistent shows an error; unclear and consistent_with_approximation do not.\nReturn one or two sentences per item that quote the tool's explanation, each starting with the tool name, such as \"check_effect_size: t = 2.10 gives d = ...\".",
+      "tools": ["https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp"]
     },
     {
       "name": "synthesis_agent",

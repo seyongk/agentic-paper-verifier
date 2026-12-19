@@ -12,6 +12,7 @@ export const AGENT_INFO: Record<string, { label: string; role: string; tone: Ton
   claim_extractor: { label: "Claim Extractor", role: "Finds the checkable claims", tone: "info" },
   evidence_verifier: { label: "Evidence & Code Verifier", role: "Recomputes statistics, reads code", tone: "violet" },
   synthesis_agent: { label: "Synthesis", role: "Weighs evidence, writes the report", tone: "ok" },
+  effect_size_checker: { label: "Effect Size Checker", role: "Effect size and power, via MCP", tone: "violet" },
 };
 
 export const TOOL_GROUPS: Record<string, { label: string; detail: string; tools: string[] }> = {
