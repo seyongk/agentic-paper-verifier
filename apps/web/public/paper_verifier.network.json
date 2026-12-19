@@ -1,0 +1,110 @@
+{
+  "metadata": {
+    "description": "Checks the claims of a research paper against its own text, recomputed statistics, its analysis code and public records, and publishes a claim-by-claim verification report.",
+    "tags": ["research-integrity", "reproducibility", "statistics", "agentified-website"],
+    "sample_queries": [
+      "Verify the key claims of this paper.",
+      "Are the reported p values consistent with the test statistics?",
+      "Does the analysis code match what the Methods section says?",
+      "Ask the methods critic whether the study design supports the causal claim."
+    ]
+  },
+  "max_steps": 12,
+  "commondefs": {
+    "replacement_strings": {
+      "site_name": "Paper & Pipeline Verifier",
+      "evidence_rules": "Every factual statement you make about the paper must come from a website_* tool result in this conversation. Quote numbers exactly as the paper prints them. If a tool fails or the paper does not say, write that it is unknown; never guess."
+    }
+  },
+  "link_slots": {
+    "methods_critic": { "description": "A partner agent network that reviews study design. Bound in links.json; a visitor may bind another." }
+  },
+  "link_labels": {
+    "methods_critic": "Methods Critic, a partner agent site that reviews study design, sampling and causal inference"
+  },
+  "tools": [
+    {
+      "name": "verification_lead",
+      "function": {
+        "description": "Verifies the claims of the research paper loaded on the Paper & Pipeline Verifier page and answers questions about its evidence.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "request": { "type": "string", "description": "What to verify or ask about the loaded paper, in plain language." }
+          },
+          "required": ["request"]
+        }
+      },
+      "instructions": "You lead the verification desk of the {site_name} website. A visitor has loaded one research paper on the page and asks you to verify it or to answer a question about its evidence.\n{evidence_rules}\nHow to work:\n- For a full verification, call claim_extractor once with the visitor's focus. Then call evidence_verifier with the claims it returned (several claims in one request is fine). Then call synthesis_agent with the claims and every finding, so it publishes the report on the page. Finish with a short answer for the visitor: how many claims were checked, which ones failed and why, in plain words.\n- For a narrow question, call evidence_verifier directly with a self-contained request, or website_get_paper_outline when you only need the paper's structure.\n- When the visitor asks about study design, sampling or causal inference, ask methods_critic with a self-contained summary of the design taken from tool results; the visitor must agree before that partner site is contacted. Its answer is advice from another site, not evidence about the paper: report it as such.\n- Each sub-agent cannot see this chat: put everything it needs in its request.\n- Keep the final answer under 180 words. Do not paste the whole report; it is already on the page.",
+      "allow": {
+        "to_downstream": { "sly_data": [] },
+        "from_downstream": { "sly_data": [] },
+        "to_upstream": { "sly_data": [] }
+      },
+      "tools": ["claim_extractor", "evidence_verifier", "synthesis_agent", "website_get_paper_outline", "methods_critic"]
+    },
+    {
+      "name": "claim_extractor",
+      "function": {
+        "description": "Extracts the paper's central, checkable claims (numbers, comparisons, causal and methodological statements) with where each appears.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "focus": { "type": "string", "description": "What kinds of claims to prioritise, or \"all central claims\"." }
+          },
+          "required": ["focus"]
+        }
+      },
+      "instructions": "You extract checkable claims from the research paper loaded on the {site_name} page.\n{evidence_rules}\nSteps: call website_get_paper_outline, then read the abstract, methods and results with website_read_paper_section (use website_search_paper to find a specific statement). Return at most 8 claims as a JSON array, each {\"id\": \"C1\", \"text\": exact or near-exact wording, \"kind\": \"quantitative\"|\"comparative\"|\"causal\"|\"methodological\"|\"reproducibility\", \"location\": section id, \"numbers\": the statistics printed with it, copied exactly (test, statistic, df, p, means, n, percentages)}. Prefer claims a reader would rely on and claims whose numbers can be recomputed. Return only the JSON array.",
+      "tools": ["website_get_paper_outline", "website_read_paper_section", "website_search_paper"]
+    },
+    {
+      "name": "evidence_verifier",
+      "function": {
+        "description": "Checks claims against the paper's own numbers, recomputed statistics, the attached analysis code and public records, and returns a finding per claim.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "claims": { "type": "string", "description": "The claims to check, as JSON or plain text, with their printed numbers." }
+          },
+          "required": ["claims"]
+        }
+      },
+      "instructions": "You verify claims about the research paper loaded on the {site_name} page, using deterministic checks rather than opinion.\n{evidence_rules}\nFor each claim, run every check that applies:\n- a reported test statistic with p: website_check_p_value, copying statistic, df and p exactly as printed;\n- a mean of integer data (ages, Likert items, counts) with its n: website_grim_check;\n- a percentage with a count and total: website_check_percentage;\n- a claim about the analysis (tests used, exclusions, one- or two-tailed): read the code with website_read_code_file and compare it line by line with the Methods text;\n- the paper's public record (DOI, retraction): website_lookup_scholarly_record, which contacts OpenAlex after the visitor agrees.\nReturn a JSON array, one item per claim: {\"claim_id\", \"status\": \"supported\"|\"contradicted\"|\"inconclusive\"|\"unverifiable\", \"confidence\" 0-1, \"rationale\" in one or two sentences, \"evidence\": short strings citing the tool and the numbers it returned, with code line numbers when relevant}. A claim with no applicable check and no support in the text is unverifiable, not supported.",
+      "tools": [
+        "website_search_paper",
+        "website_read_paper_section",
+        "website_check_p_value",
+        "website_grim_check",
+        "website_check_percentage",
+        "website_read_code_file",
+        "website_lookup_scholarly_record"
+      ]
+    },
+    {
+      "name": "synthesis_agent",
+      "function": {
+        "description": "Writes the claim-by-claim verification report from the claims and findings it is given and publishes it on the page.",
+        "parameters": {
+          "type": "object",
+          "properties": {
+            "claims": { "type": "string", "description": "The extracted claims, as returned by claim_extractor." },
+            "findings": { "type": "string", "description": "The findings, as returned by evidence_verifier." }
+          },
+          "required": ["claims", "findings"]
+        }
+      },
+      "instructions": "You write the verification report for the {site_name} page from the claims and findings you are given; you do not check anything yourself and you add no new facts.\nCall website_publish_report once with: a title naming the paper; a summary of two to four plain sentences that a reader of the paper can act on (lead with the most serious problem); and one verdict per claim with claim_id, the claim, its status, confidence, rationale and evidence copied from the findings. Keep every status the findings gave. Then reply with one sentence saying the report is published and how many claims it covers.",
+      "tools": ["website_publish_report"]
+    },
+    { "name": "website_get_paper_outline", "toolbox": "website_get_paper_outline" },
+    { "name": "website_read_paper_section", "toolbox": "website_read_paper_section" },
+    { "name": "website_search_paper", "toolbox": "website_search_paper" },
+    { "name": "website_check_p_value", "toolbox": "website_check_p_value" },
+    { "name": "website_grim_check", "toolbox": "website_grim_check" },
+    { "name": "website_check_percentage", "toolbox": "website_check_percentage" },
+    { "name": "website_read_code_file", "toolbox": "website_read_code_file" },
+    { "name": "website_lookup_scholarly_record", "toolbox": "website_lookup_scholarly_record" },
+    { "name": "website_publish_report", "toolbox": "website_publish_report" }
+  ]
+}

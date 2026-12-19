@@ -1,0 +1,66 @@
+{
+  "brand": "Paper & Pipeline Verifier",
+  "networks": [
+    {
+      "name": "paper_verifier",
+      "front_man": "verification_lead",
+      "hocon": "./paper_verifier.network.json",
+      "description": "Checks a research paper's claims against its own text, recomputed statistics (statcheck, GRIM), its analysis code and public records, and publishes a claim-by-claim report.",
+      "tags": ["research-integrity", "reproducibility", "statistics"],
+      "sample_queries": [
+        "Verify the key claims of this paper.",
+        "Are the reported p values consistent with the test statistics?",
+        "Does the analysis code match what the Methods section says?"
+      ]
+    }
+  ],
+  "llm_router": {
+    "base_url": "https://api.otari.ai/api/v1",
+    "model": "alibaba/qwen3.8-flash",
+    "mock": false,
+    "byok_router": "https://api.otari.ai/api/v1"
+  },
+  "allowed_peers": [],
+  "peer_policy": {
+    "mode": "open",
+    "deny_origins": [],
+    "note": "Contacts another https agent site only after the visitor agrees, once or for the session."
+  },
+  "theme": { "primary": "#4f46e5" },
+  "deployment": {
+    "mode": "static",
+    "self_contained_runtime": true,
+    "browser_mock": false,
+    "direct_byok": true,
+    "direct_mcp_requires_cors": true,
+    "public_mcp_facade": false
+  },
+  "actions": {
+    "version": 1,
+    "agentTools": [
+      "get_paper_outline",
+      "read_paper_section",
+      "search_paper",
+      "check_p_value",
+      "grim_check",
+      "check_percentage",
+      "read_code_file",
+      "lookup_scholarly_record",
+      "publish_report"
+    ],
+    "effects": {
+      "read": [
+        "get_paper_outline",
+        "read_paper_section",
+        "search_paper",
+        "check_p_value",
+        "grim_check",
+        "check_percentage",
+        "read_code_file",
+        "lookup_scholarly_record"
+      ],
+      "reversible": ["publish_report"],
+      "irreversible": []
+    }
+  }
+}

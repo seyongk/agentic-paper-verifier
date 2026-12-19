@@ -1,0 +1,12 @@
+{
+  "name": "@apv/peer-methods-critic",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "A minimal partner agent site (second origin) used to demonstrate peer-network loading.",
+  "scripts": {
+    "dev": "vite --port 5174 --strictPort",
+    "build": "vite build",
+    "preview": "vite preview --port 5174 --strictPort"
+  }
+}

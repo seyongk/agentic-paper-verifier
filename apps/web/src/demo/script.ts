@@ -1,0 +1,302 @@
+import type { ChatMessage, JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/core";
+import { DEMO_PAPER } from "./paper.ts";
+
+/**
+ * Zero-key demo policy. It scripts only the model's decisions (which tool to call with which
+ * arguments, and the wording of answers). Every finding is assembled from the results the
+ * site actions actually returned, so the report reflects real computation.
+ */
+
+type Agent = "lead" | "extractor" | "verifier" | "synthesis" | "critic";
+
+const MARKERS: Array<[Agent, string]> = [
+  ["lead", "You lead the verification desk"],
+  ["extractor", "You extract checkable claims"],
+  ["verifier", "You verify claims about the research paper"],
+  ["synthesis", "You write the verification report"],
+  ["critic", "You are Methods Critic"],
+];
+
+let seq = 0;
+const id = (tag: string) => `call_${tag}_${++seq}`;
+
+function agentOf(req: ModelRequest): Agent | null {
+  const system = req.messages[0]?.role === "system" ? req.messages[0].content : "";
+  return MARKERS.find(([, marker]) => system.includes(marker))?.[0] ?? null;
+}
+
+/** Messages of the current invocation after its task message. */
+function turnMessages(req: ModelRequest): { input: string; after: ChatMessage[] } {
+  let lastUser = -1;
+  req.messages.forEach((m, i) => {
+    if (m.role === "user") lastUser = i;
+  });
+  const input = lastUser >= 0 ? (req.messages[lastUser] as { content: string }).content : "";
+  return { input, after: req.messages.slice(lastUser + 1) };
+}
+
+function stepOf(after: ChatMessage[]): number {
+  return after.filter((m) => m.role === "assistant").length;
+}
+
+/** Tool results of this invocation whose call id starts with `call_<tag>_`. */
+function result(after: ChatMessage[], tag: string): { ok: boolean; data: JsonValue; raw: string } | null {
+  const msg = after.find((m): m is Extract<ChatMessage, { role: "tool" }> => m.role === "tool" && m.tool_call_id.startsWith(`call_${tag}_`));
+  if (!msg) return null;
+  try {
+    const parsed = JSON.parse(msg.content) as { outcome?: string; data?: JsonValue };
+    return { ok: parsed.outcome === "succeeded", data: parsed.data ?? null, raw: msg.content };
+  } catch {
+    return { ok: !msg.content.startsWith("Error"), data: msg.content, raw: msg.content };
+  }
+}
+
+function lastToolText(after: ChatMessage[], tag: string): string {
+  const msg = after.find((m): m is Extract<ChatMessage, { role: "tool" }> => m.role === "tool" && m.tool_call_id.startsWith(`call_${tag}_`));
+  return msg?.content ?? "";
+}
+
+const field = (v: JsonValue, k: string): JsonValue | undefined => (v && typeof v === "object" && !Array.isArray(v) ? v[k] : undefined);
+const p3 = (x: JsonValue | undefined) => (typeof x === "number" ? x.toFixed(3) : "?");
+
+const CLAIMS = [
+  { id: "C1", kind: "quantitative", location: "results", text: "The training group outperformed controls on 2-back accuracy after training.", numbers: "t(58) = 2.10, p = .02, d = 0.54" },
+  { id: "C2", kind: "quantitative", location: "results", text: "The group × time interaction on forward digit span was significant.", numbers: "F(2, 116) = 2.91, p < .05" },
+  { id: "C3", kind: "quantitative", location: "results", text: "Lower self-reported stress was associated with higher 2-back accuracy.", numbers: "r(58) = −.31, p = .016" },
+  { id: "C4", kind: "quantitative", location: "methods", text: "The training group's mean age was 20.45 years.", numbers: "M = 20.45, SD = 1.71, n = 30" },
+  { id: "C5", kind: "quantitative", location: "methods", text: "Of the 60 participants, 41 (73.2%) were women.", numbers: "41 of 60, 73.2%" },
+  { id: "C6", kind: "methodological", location: "methods", text: "Group differences were tested with two-tailed t tests after excluding responses beyond 2.5 SD.", numbers: "α = .05, 2.5 SD" },
+  { id: "C7", kind: "causal", location: "discussion", text: "Ten minutes of daily breath-focused training causes measurable gains in working memory.", numbers: "" },
+  { id: "C8", kind: "reproducibility", location: "abstract", text: "The trial was preregistered.", numbers: "" },
+];
+
+function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  const step = stepOf(after);
+  if (paperId !== DEMO_PAPER.id) {
+    return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key in the model bar to verify your own paper." };
+  }
+  const wantsCritic = /critic|design|causal|confound|control group/i.test(input);
+  const offersCritic = (req.tools ?? []).some((t) => t.function.name === "methods_critic");
+  if (wantsCritic) {
+    if (!offersCritic) return { text: "The Methods Critic partner is not connected in this deployment, so I cannot ask it. Run a full verification instead, or connect a partner in Agent Inspector." };
+    if (step === 0) {
+      return {
+        toolCalls: [
+          {
+            id: id("critic"),
+            name: "methods_critic",
+            arguments: {
+              inquiry:
+                "Study design (from the paper's Methods): 60 undergraduates randomised 1:1 by computer-generated sequence to a ten-minute daily breath-focused audio session for 14 days, or to a waiting list with no activity. Outcomes: 2-back accuracy and forward digit span at baseline, week 1 and week 2. Analysis stated as two-tailed t tests and a 2 × 3 mixed ANOVA; preregistration is claimed but no registry identifier is given. Claim to assess: the training causes measurable gains in working memory. Does the design support this causal claim?",
+            },
+          },
+        ],
+      };
+    }
+    const r = lastToolText(after, "critic");
+    if (r.startsWith("Error")) return { text: `I could not consult Methods Critic: ${r.replace(/^Error from [^:]+: /, "")} Nothing was sent to that site.` };
+    return { text: `Methods Critic, a partner agent site, reviewed the design. Its view is advice from another site, not evidence about this paper:\n\n${r}` };
+  }
+  if (!/verif|claim|check|p.?value|statistic|code|analysis|report|consistent/i.test(input)) {
+    return { text: "In demo mode I replay one scripted verification of the demo paper. Try “Verify the key claims of this paper.”, or add an API key to ask anything." };
+  }
+  if (step === 0) return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "all central claims, especially reported statistics, sample descriptions and the analysis" } }] };
+  const claims = lastToolText(after, "extract");
+  if (step === 1) {
+    if (claims.startsWith("Error")) return { text: `Claim extraction failed: ${claims}` };
+    return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims } }] };
+  }
+  const findings = lastToolText(after, "verify");
+  if (step === 2) {
+    if (findings.startsWith("Error")) return { text: `Verification failed: ${findings}` };
+    return { toolCalls: [{ id: id("synth"), name: "synthesis_agent", arguments: { claims, findings } }] };
+  }
+  let parsed: Array<{ claim_id: string; status: string }> = [];
+  try {
+    parsed = JSON.parse(findings);
+  } catch {
+    /* findings were not JSON */
+  }
+  const by = (s: string) => parsed.filter((f) => f.status === s).map((f) => f.claim_id);
+  const contradicted = by("contradicted");
+  return {
+    text:
+      `I checked ${parsed.length} claims in “${DEMO_PAPER.title.split(":")[0]}”. ` +
+      `${contradicted.length} are contradicted by the paper's own numbers or code (${contradicted.join(", ")}): the primary p value is the one-tailed value although the paper says two-tailed, the digit-span interaction is not significant once recomputed (p ≈ .058), the reported mean age is arithmetically impossible for n = 30, and 73.2% is not 41 of 60. ` +
+      `${by("supported").length} claim is internally consistent (${by("supported").join(", ")}), the causal claim is inconclusive given a waiting-list control (${by("inconclusive").join(", ")}), and the preregistration cannot be verified (${by("unverifiable").join(", ")}). ` +
+      `The full report with evidence is on the page.`,
+  };
+}
+
+function extractor(req: ModelRequest): ScriptedTurn {
+  const { after } = turnMessages(req);
+  const step = stepOf(after);
+  if (step === 0) return { toolCalls: [{ id: id("outline"), name: "website_get_paper_outline", arguments: {} }] };
+  if (step === 1) {
+    return {
+      toolCalls: ["abstract", "methods", "results"].map((section_id) => ({ id: id(`read_${section_id}`), name: "website_read_paper_section", arguments: { section_id } })),
+    };
+  }
+  return { text: JSON.stringify(CLAIMS, null, 2) };
+}
+
+function verifier(req: ModelRequest): ScriptedTurn {
+  const { after } = turnMessages(req);
+  const step = stepOf(after);
+  if (step === 0) {
+    return {
+      toolCalls: [
+        { id: id("C1p"), name: "website_check_p_value", arguments: { test: "t", value: "2.10", df1: 58, reported_p: ".02", comparator: "=" } },
+        { id: id("C2p"), name: "website_check_p_value", arguments: { test: "F", value: "2.91", df1: 2, df2: 116, reported_p: ".05", comparator: "<" } },
+        { id: id("C3p"), name: "website_check_p_value", arguments: { test: "r", value: "-.31", df1: 58, reported_p: ".016", comparator: "=" } },
+        { id: id("C4grim"), name: "website_grim_check", arguments: { mean: "20.45", n: 30 } },
+        { id: id("C5pct"), name: "website_check_percentage", arguments: { count: 41, total: 60, reported_percent: "73.2" } },
+      ],
+    };
+  }
+  if (step === 1) {
+    return {
+      toolCalls: [
+        { id: id("code"), name: "website_read_code_file", arguments: { path: "analysis/main.py" } },
+        { id: id("methodtext"), name: "website_search_paper", arguments: { query: "two-tailed excluded standard deviations", max_results: 2 } },
+      ],
+    };
+  }
+  if (step === 2) return { toolCalls: [{ id: id("record"), name: "website_lookup_scholarly_record", arguments: { doi: DEMO_PAPER.doi ?? "" } }] };
+
+  const c1 = result(after, "C1p");
+  const c2 = result(after, "C2p");
+  const c3 = result(after, "C3p");
+  const c4 = result(after, "C4grim");
+  const c5 = result(after, "C5pct");
+  const code = result(after, "code");
+  const record = result(after, "record");
+  const codeText = String(field(code?.data ?? null, "content") ?? "");
+  const lineOf = (needle: string) => codeText.split("\n").find((l) => l.includes(needle))?.trim().split(/\s+/)[0] ?? "?";
+  const oneTailedLine = lineOf('alternative="greater"');
+  const cutoffLine = lineOf("cutoff=2.0");
+  const recordFound = field(record?.data ?? null, "found");
+
+  const findings = [
+    {
+      claim_id: "C1",
+      status: c1?.ok && field(c1.data, "consistent") === false ? "contradicted" : "inconclusive",
+      confidence: 0.92,
+      rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
+      evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`],
+    },
+    {
+      claim_id: "C2",
+      status: c2?.ok && field(c2.data, "decisionError") === true ? "contradicted" : "inconclusive",
+      confidence: 0.94,
+      rationale: `Recomputed p = ${p3(field(c2?.data ?? null, "recomputedP"))} for F(2, 116) = 2.91: not significant at α = .05, although reported as p < .05.`,
+      evidence: [`check_p_value: p = ${p3(field(c2?.data ?? null, "recomputedP"))}, decision error`],
+    },
+    {
+      claim_id: "C3",
+      status: c3?.ok && field(c3.data, "consistent") === true ? "supported" : "inconclusive",
+      confidence: 0.8,
+      rationale: `Recomputed p = ${p3(field(c3?.data ?? null, "recomputedP"))} for r(58) = −.31 matches the reported p = .016. This checks the arithmetic, not the causal interpretation.`,
+      evidence: [`check_p_value: p = ${p3(field(c3?.data ?? null, "recomputedP"))}, consistent`],
+    },
+    {
+      claim_id: "C4",
+      status: c4?.ok && field(c4.data, "consistent") === false ? "contradicted" : "inconclusive",
+      confidence: 0.88,
+      rationale: String(field(c4?.data ?? null, "explanation") ?? "GRIM check unavailable.") + " Ages in whole years are integer data, so the mean or the n is misreported.",
+      evidence: [`grim_check: ${String(field(c4?.data ?? null, "explanation") ?? "unavailable")}`],
+    },
+    {
+      claim_id: "C5",
+      status: c5?.ok && field(c5.data, "consistent") === false ? "contradicted" : "inconclusive",
+      confidence: 0.95,
+      rationale: `${String(field(c5?.data ?? null, "explanation") ?? "Percentage check unavailable.")} 73.2% equals 41 of 56, which suggests the percentage was computed on a different sample.`,
+      evidence: [`check_percentage: ${String(field(c5?.data ?? null, "explanation") ?? "unavailable")}`],
+    },
+    {
+      claim_id: "C6",
+      status: code?.ok ? "contradicted" : "unverifiable",
+      confidence: 0.9,
+      rationale: code?.ok
+        ? `The code excludes responses beyond 2.0 SD (line ${cutoffLine}), not 2.5 SD, and runs a one-tailed test (line ${oneTailedLine}), not the two-tailed test Methods describes.`
+        : "The analysis code could not be read.",
+      evidence: [`analysis/main.py line ${cutoffLine}: cutoff=2.0`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: two-tailed t tests, exclusion beyond 2.5 SD"],
+    },
+    {
+      claim_id: "C7",
+      status: "inconclusive",
+      confidence: 0.72,
+      rationale: "A waiting-list control with no activity cannot separate the training from expectancy or engagement effects, and the primary tests behind the claim are misreported (C1, C2).",
+      evidence: ["Methods: control group received no activity", "C1 and C2 findings"],
+    },
+    {
+      claim_id: "C8",
+      status: "unverifiable",
+      confidence: 0.6,
+      rationale:
+        recordFound === false
+          ? "The paper gives no registry or identifier for the preregistration, and OpenAlex has no record of its DOI."
+          : record?.ok
+            ? "The paper gives no registry or identifier for the preregistration."
+            : "The paper gives no registry or identifier for the preregistration, and its public record could not be checked.",
+      evidence: ["Data and code availability: preregistration 'available from the authors on request'", record?.ok ? `lookup_scholarly_record: found = ${String(recordFound)}` : "lookup_scholarly_record: not run"],
+    },
+  ];
+  return { text: JSON.stringify(findings, null, 2) };
+}
+
+function synthesis(req: ModelRequest): ScriptedTurn {
+  const { input, after } = turnMessages(req);
+  const step = stepOf(after);
+  if (step > 0) {
+    const r = lastToolText(after, "publish");
+    return { text: r.startsWith("Error") ? `The report could not be published: ${r}` : "The report is published on the page and covers 8 claims." };
+  }
+  let claims: typeof CLAIMS = CLAIMS;
+  let findings: Array<{ claim_id: string; status: string; confidence: number; rationale: string; evidence: string[] }> = [];
+  try {
+    const args = JSON.parse(input) as { claims?: string; findings?: string };
+    if (args.claims) claims = JSON.parse(args.claims);
+    if (args.findings) findings = JSON.parse(args.findings);
+  } catch {
+    /* fall back to the built-in claim list */
+  }
+  const text = new Map(claims.map((c) => [c.id, `${c.text}${c.numbers ? ` (${c.numbers})` : ""}`]));
+  return {
+    toolCalls: [
+      {
+        id: id("publish"),
+        name: "website_publish_report",
+        arguments: {
+          title: `Verification report: ${DEMO_PAPER.title.split(":")[0]}`,
+          summary:
+            "The headline result does not hold as reported: the primary p value comes from an undisclosed one-tailed test, and the digit-span interaction is not significant when recomputed. Sample descriptions contain arithmetic errors (an impossible mean age and a wrong percentage), and the analysis code contradicts the stated exclusion rule. The causal claim is not supported by a waiting-list design, and the preregistration cannot be verified.",
+          verdicts: findings.map((f) => ({ claim_id: f.claim_id, claim: text.get(f.claim_id) ?? f.claim_id, status: f.status, confidence: f.confidence, rationale: f.rationale, evidence: f.evidence })),
+        },
+      },
+    ],
+  };
+}
+
+const CRITIC_ANSWER =
+  "The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) Sixty participants give low power for a medium effect; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.";
+
+export function createDemoPolicy(getPaperId: () => string | null): ScriptPolicy {
+  return (req) => {
+    switch (agentOf(req)) {
+      case "lead":
+        return lead(req, getPaperId());
+      case "extractor":
+        return extractor(req);
+      case "verifier":
+        return verifier(req);
+      case "synthesis":
+        return synthesis(req);
+      case "critic":
+        return { text: CRITIC_ANSWER };
+      default:
+        return { text: "This agent has no scripted demo replies. Add an API key to run it live." };
+    }
+  };
+}
