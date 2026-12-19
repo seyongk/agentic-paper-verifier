@@ -1,0 +1,100 @@
+# Devpost 제출 설명문
+
+Devpost에서 "Create project"로 제출물을 만드는 사람이 각 칸에 그대로 붙여 넣는다. 코드 블록 안의 영어 본문은 심사위원이 읽는 글이다. 코드 블록 바깥의 한국어는 붙여 넣지 않는다.
+
+## 붙여 넣기 전에 확인할 것
+
+- 공식 양식 미확인: Devpost 챌린지 페이지와 Rules 페이지는 자동 수집을 막아(HTTP 403) 원문을 읽지 못했다. 이 문서는 Devpost의 표준 프로젝트 양식(프로젝트 이름 60자, 한 줄 소개 200자, About the project, Built with, Try it out 링크, 영상 링크, 이미지)에 맞췄다. 양식의 칸 이름이 다르면 같은 내용을 해당 칸에 옮긴다.
+- 사이트 URL: 심사 일괄 검사는 제출물에서 코드·영상·호스팅 플랫폼 주소가 아닌 첫 URL만 검사한다(규격 리포 `conformance/judging.md`). 사이트 URL을 묻는 칸과 Try it out 링크 모두 `https://agentic-paper-verifier.pages.dev/`를 맨 앞에 둔다.
+- 챌린지 추가 질문: 외부 공고에 따르면 Otari 계정 이메일을 묻는다(사용량과 제출물을 맞추는 용도). 한 참가자의 정리에는 "Otari를 쓰며 겪은 문제 하나와 개선 제안" 질문도 있다. 둘 다 Otari 키를 발급받은 사용자만 답할 수 있으므로 이 문서에 초안을 두지 않는다.
+- 트랙: 챌린지 사이트는 두 트랙(기존 웹사이트의 에이전트화, 기술 구성요소 구축)을 소개한다. 양식에서 트랙을 고르게 되어 있으면 각 트랙 설명을 읽고 고른다. 이 제출물은 새로 만든 에이전틱 웹사이트이고, 그 안에 직접 만든 브라우저 런타임과 다른 사이트가 가져다 쓰는 통계 도구 번들이 들어 있다.
+- 코드 링크: 리포가 비공개라 본문에 코드 링크를 넣지 않았다. 공개 여부와 라이선스는 사용자가 정한다. 공개하면 Try it out 링크의 사이트 URL 뒤에 리포 주소를 더한다.
+- 영상 링크: `docs/DEMO.md`대로 녹화해 YouTube에 공개로 올린 뒤 넣는다.
+- 실제 모델 확인: 본문은 실제 모델로 검증한 결과를 주장하지 않는다. Otari 키를 받으면 공개 논문 한 편을 붙여 넣어 실제 모델로 끝까지 돌려 보고, 잘 되면 그 예를 What it does에 한 줄 더한다.
+
+## Project name
+
+```text
+Paper & Pipeline Verifier
+```
+
+## Elevator pitch
+
+200자 제한 안이다(공백 포함 192자).
+
+```text
+An open agentic website whose agents recompute a paper's statistics, check its public record and compare its analysis code with its Methods, in your browser. Other agentic sites can call them.
+```
+
+## About the project
+
+Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣는다.
+
+```markdown
+## Inspiration
+
+In eight major psychology journals, half of the papers that use significance tests report at least one p value that does not match its own test statistic, and one in eight has an error that may change the conclusion (Nuijten et al., 2016, *Behavior Research Methods*). Tools like statcheck catch such numbers, but they cannot ask whether the code did what the Methods section says. We wanted agents that recompute the numbers, read the code, show their evidence, and can be used by any other site on the open agentic web.
+
+## What it does
+
+Paper & Pipeline Verifier checks the claims of a research paper against the paper's own numbers, its public record and, when the code is attached, its analysis code. It is for reviewers, editors and readers who want the arithmetic checked before they trust a result.
+
+- **Agents divide the work.** A lead agent delegates to three agents. Claim Extractor reads the paper and lists its checkable claims, Evidence & Code Verifier tests them, and Synthesis writes a claim-by-claim report with one verdict per claim: supported, contradicted, inconclusive or unverifiable.
+- **Statistics are recomputed, not trusted.** The verifier recomputes p values from t, F, r, z and chi-square statistics (the statcheck method), tests reported means with GRIM, checks percentages against their counts, reads the analysis code line by line, and looks the paper up in OpenAlex, including whether it was retracted.
+- **Evidence you can follow.** Verdicts cite their evidence. Evidence that names a code line or a section is a link: click it and the paper scrolls to that line or section. In the Zero-Key Demo on the sample paper (fictional, with planted errors), five of eight claims are contradicted. The headline p = .02 is the one-tailed value: line 16 of the analysis script runs a one-tailed test, while the Methods section says two-tailed.
+- **Composition both ways.** For design questions the lead calls Methods Critic, a second agent website we built on another origin; its network loads into your browser only after you agree. Other sites can list our network as a tool: the specification's reference runtime loads it, and our statistics checks ship as a coded-tool bundle built to run in the caller's browser. The Agent Inspector simulates such a caller.
+- **Every step on screen.** A live node graph and a streaming activity log show each agent, tool call, consent answer and limit. The Agent Inspector shows the JSON files we publish with their validation, and checks any agent network on the web with our runtime's rules.
+- **No key needed to try it.** On the sample paper, the Zero-Key Demo replays the model's choices from a script while the tools, consent prompts, limits and partner call run for real, and the page says so. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter), a live model checks a paper you paste for its statistics and public record; code checks need attached code, which today only the sample has. The key stays in your browser and goes only to the provider you pick.
+- **One screen.** Paper, agent graph and conversation sit side by side in a 16:9 layout, with consent dialogs that name each destination, expandable report cards, and light and dark themes.
+
+## How we built it
+
+- **On the Worldwide Agentic Web MVP Profile 0.3.** The site publishes `agent-manifest.json`, a network definition in the Neuro SAN data model (§2), `links.json` and a coded-tool bundle, all readable from other origins (§3.3). It passes the specification's Stage 1 conformance check at its public URL.
+- **Our own TypeScript browser runtime.** It validates every network before any model call and enforces depth, step and remote-call limits (§3.1). It loads peer sites only after the visitor agrees (§3.2), fetching their files without credentials or referrer (§3.4) and refusing redirects, which is stricter than §3.2 asks. It runs agent loops with streaming and parallel tool calls through an OpenAI-compatible router or a native Anthropic router (§4), and passes private context (`sly_data`) between networks only where a rule allows it (§5).
+- **Sandboxed code from other sites (§5).** A coded-tool bundle is checked against its Subresource Integrity digest when its site publishes one (ours does); a declared digest we cannot check blocks it. Each bundle runs in its own module Web Worker whose Content-Security-Policy blocks network access and code generation, with storage and messaging APIs removed before the tool code loads. Our own bundle follows the reference runtime's calling convention.
+- **Static only.** React 19, Vite, Tailwind CSS and React Flow, hosted on Cloudflare Pages. There is no backend, and no server of ours ever sees a key.
+- **Checked numbers.** The statistics functions match SciPy to within 1e-6 on the cases we checked.
+
+## Challenges we ran into
+
+- **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own worker, and we closed the storage and code-generation paths that the CSP alone leaves open.
+- **Working with sites we did not write.** We ran our validator on the 186 sites listed in the specification's repository. It rejected 10 of them for writing fields whose shape the specification leaves open in their own way. It now reads such a shape in the strictest safe way and warns, and it loads 183 of their 191 networks.
+- **Keeping a keyless demo honest.** Only the model's choices are scripted, and the page labels the replay.
+- **Never passing on half an answer.** A model turn cut off at the output or context-window limit now fails that agent instead of handing truncated findings to the agent that asked.
+
+## Accomplishments that we're proud of
+
+- Verdicts a reader can check, with evidence down to the line of code.
+- An agent network built for both directions: it calls a partner site on another origin with consent and private-context rules at each hop, and publishes files the specification's reference runtime accepts, so other sites can call it.
+- Peer code that runs isolated from the internet, the page and the visitor's key.
+
+## What we learned
+
+The hard part of an open agentic web is the boundary between sites: what may cross it (a question, a filtered slice of private context, a sandboxed bundle) and what never does (the visitor's key, cookies, the page itself). Building those rules into the runtime, and showing them on screen, mattered more than any prompt.
+
+## What's next for Paper & Pipeline Verifier
+
+- PDF input, and analysis code fetched from a paper's repository, so code checks work on any paper.
+- More checks: degrees of freedom against sample sizes, and effect sizes against their test statistics.
+```
+
+## Built with
+
+Devpost의 Built with 칸에 하나씩 넣는다.
+
+```text
+typescript, react, vite, tailwindcss, react-flow, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, openalex, otari, openai, anthropic, gemini, openrouter
+```
+
+## Try it out
+
+순서를 지킨다. 첫 줄이 심사 일괄 검사 대상이다.
+
+```text
+https://agentic-paper-verifier.pages.dev/
+https://apv-methods-critic.pages.dev/
+```
+
+## Image gallery
+
+스크린샷은 따로 준비한다(`docs/GOAL.md`의 개선 후보). 공개 사이트를 1920x1080 라이트 테마로 찍은 화면을 쓴다.
