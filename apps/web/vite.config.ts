@@ -36,5 +36,6 @@ export default defineConfig(({ command }) => ({
   plugins: [react(), tailwindcss(), linksJson(command)],
   server: { headers: corsHeaders, port: 5173, strictPort: true },
   preview: { headers: corsHeaders, port: 4173, strictPort: true },
-  build: { target: "es2023", sourcemap: true },
+  // No source maps: they would publish the private repository's source with the deployed site.
+  build: { target: "es2023", sourcemap: false },
 }));
