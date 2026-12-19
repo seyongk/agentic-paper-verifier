@@ -40,11 +40,11 @@ In eight major psychology journals, half of the papers that use significance tes
 Paper & Pipeline Verifier checks the claims of a research paper against the paper's own numbers, its public record and, when the code is attached, its analysis code. It is for reviewers, editors and readers who want the arithmetic checked before they trust a result.
 
 - **Agents divide the work.** A lead agent delegates to three agents. Claim Extractor reads the paper and lists its checkable claims, Evidence & Code Verifier tests them, and Synthesis writes a claim-by-claim report with one verdict per claim: supported, contradicted, inconclusive or unverifiable.
-- **Statistics are recomputed, not trusted.** The verifier recomputes p values from t, F, r, z and chi-square statistics (the statcheck method), tests reported means with GRIM, checks percentages against their counts, compares the analysis code with what the Methods section says, and looks the paper up in OpenAlex, including whether it was retracted.
+- **Statistics are recomputed, not trusted.** The verifier recomputes p values from t, F, r, z and chi-square statistics (the statcheck method), tests reported means with GRIM, checks percentages against their counts, compares the analysis code with what the Methods section says, and looks the paper up in OpenAlex, including whether it was retracted. For effect sizes and power, a helper agent calls an MCP server we run on another origin: it checks a reported Cohen's d against its t test, allowing for rounding and for the common alternative formulas, and computes the test's power.
 - **Evidence you can follow.** Verdicts cite their evidence. Evidence that names a code line or a section is a link: click it and the paper scrolls to that line or section. In the Zero-Key Demo on the sample paper (fictional, with planted errors), five of eight claims are contradicted. The headline p = .02 is the one-tailed value: line 16 of the analysis script runs a one-tailed test, while the Methods section says two-tailed.
 - **Composition both ways.** For design questions the lead calls Methods Critic, a second agent website we built on another origin; its network loads into your browser only after you agree. Other sites can list our network as a tool: the specification's conformance checker reports that its reference runtime loads it, and our statistics checks ship as a coded-tool bundle built to run in the caller's browser. The Agent Inspector simulates such a caller.
-- **Every step on screen.** A live node graph and a streaming activity log show each agent, tool call, consent answer and limit. The Agent Inspector shows the JSON files we publish with their validation, and checks any agent network on the web with our runtime's rules.
-- **No key needed to try it.** On the sample paper, the Zero-Key Demo replays the model's choices from a script while the tools, consent prompts, limits and partner call run for real, and the page says so. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter), a live model checks a paper you paste for its statistics and public record; code checks need attached code, which today only the sample has. The key stays in your browser and goes only to the provider you pick.
+- **Every step on screen.** A live node graph and a streaming activity log show each agent, tool call, consent answer and limit. The Agent Inspector shows the JSON files we publish with their validation, and checks any agent network on the web with our runtime's rules. Its §6 checks tab goes through the specification's interoperability items and runs the checks it can in the page.
+- **No key needed to try it.** On the sample paper, the Zero-Key Demo replays the model's choices from a script while the tools, consent prompts, limits and partner call run for real, and the page says so. Paste any paper without a key and a labelled rule-based check recomputes the test results, percentages and means it finds in standard reporting formats, and looks up the DOI if the paper prints one. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter), a live model checks a pasted paper and the analysis code you attach (Python, R, Stata and other languages), which the page reads in your browser without uploading it. The key stays in your browser and goes only to the provider you pick, which also receives what the agents read.
 - **One screen.** Paper, agent graph and conversation sit side by side in a 16:9 layout, with consent dialogs that name each destination, expandable report cards, and light and dark themes.
 
 ## How we built it
@@ -52,7 +52,7 @@ Paper & Pipeline Verifier checks the claims of a research paper against the pape
 - **On the Worldwide Agentic Web MVP Profile 0.3.** The site publishes `agent-manifest.json`, a network definition in the Neuro SAN data model (§2), `links.json` and a coded-tool bundle, all readable from other origins (§3.3). It passes the specification's Stage 1 conformance check at its public URL.
 - **Our own TypeScript browser runtime.** It validates every network before any model call and enforces depth, step and remote-call limits (§3.1). It loads peer sites only after the visitor agrees (§3.2), fetching their files without credentials or referrer (§3.4) and refusing redirects, which is stricter than §3.2 asks. It runs agent loops with streaming and parallel tool calls through an OpenAI-compatible router or a native Anthropic router (§4), and keeps private context (`sly_data`) from other networks unless a rule names the field (§5).
 - **Sandboxed code from other sites (§5).** A coded-tool bundle is checked against its Subresource Integrity digest when its site publishes one (ours does); a declared digest we cannot check blocks it. Each bundle runs in its own module Web Worker whose Content-Security-Policy blocks network access and code generation, with storage and messaging APIs removed before the tool code loads. Our own bundle follows the reference runtime's calling convention.
-- **Static only.** React 19, Vite, Tailwind CSS and React Flow, hosted on Cloudflare Pages. There is no backend, and no server of ours ever sees a key.
+- **Static site, one small MCP server.** React 19, Vite, Tailwind CSS and React Flow, hosted on Cloudflare Pages. Our only server code is the Effect Size MCP server, a stateless Cloudflare Worker built with the official MCP SDK; its tools take only the numbers they are asked to check, our code stores nothing, and no server of ours ever sees a key.
 - **Checked numbers.** The statistics functions match SciPy to within 1e-6 on the cases we checked.
 
 ## Challenges we ran into
@@ -74,8 +74,8 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 
 ## What's next for Paper & Pipeline Verifier
 
-- PDF input, and analysis code fetched from a paper's repository, so code checks work on any paper.
-- More checks: degrees of freedom against sample sizes, and effect sizes against their test statistics.
+- PDF input, and analysis code fetched from a paper's repository, so code checks need no files attached by hand.
+- More checks: degrees of freedom against sample sizes, and effect sizes for F and chi-square tests.
 ```
 
 ## Built with
@@ -83,7 +83,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 Devpost의 Built with 칸에 하나씩 넣는다.
 
 ```text
-typescript, react, vite, tailwindcss, react-flow, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, openalex, otari, openai, anthropic, gemini, openrouter
+typescript, react, vite, tailwindcss, react-flow, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openai, anthropic, gemini, openrouter
 ```
 
 ## Try it out
@@ -102,10 +102,11 @@ Additional info 단계의 선택 칸 두 개(직접 만들어 공개한 도구·
 ```text
 https://agentic-paper-verifier.pages.dev/paper_verifier.network.json
 https://apv-methods-critic.pages.dev/
+https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp
 ```
 
 ```text
-Two agent websites other agentic sites can use today, with all files public and readable from any origin. (1) Our network, paper_verifier: another site can list it as a tool, and in a runtime that supports the specification's optional coded-tool bundles (ours does), its statistics checks then run in that site's visitor's browser. Outside our page there is no paper or code to read, so it checks the statistics the caller sends: check_p_value recomputes a p value from a reported t, F, r, z or chi-square statistic (the statcheck method), grim_check tests whether a reported mean of integer data is possible for its sample size, and check_percentage checks a percentage against its count and total. Those checks are a coded-tool bundle (verifier-tools.js) published with a Subresource Integrity digest, so the caller's runtime can confirm what it runs. (2) Methods Critic, a second agent website whose one-agent network reviews a described study design for threats to validity; any site can link it as a partner.
+Two agent websites and an MCP server other agentic sites can use today, all public and readable from any origin. (1) Our network, paper_verifier: another site can list it as a tool, and in a runtime that supports the specification's optional coded-tool bundles (ours does), its statistics checks then run in that site's visitor's browser (the effect-size check calls our MCP server). Outside our page there is no paper or code to read, so it checks the statistics the caller sends: check_p_value recomputes a p value from a reported t, F, r, z or chi-square statistic (the statcheck method), grim_check tests whether a reported mean of integer data is possible for its sample size, and check_percentage checks a percentage against its count and total. Those checks are a coded-tool bundle (verifier-tools.js) published with a Subresource Integrity digest, so the caller's runtime can confirm what it runs. (2) Methods Critic, a second agent website whose one-agent network reviews a described study design for threats to validity; any site can link it as a partner. (3) The Effect Size MCP server (Streamable HTTP, no sign-in): check_effect_size says whether a reported Cohen's d agrees with its t test and group sizes, allowing for rounding, Hedges' g, the 2t/√df formula and Welch's t, and power_t_test gives a t test's power and the sample size for 80% power, matching R's pwr package to four decimals on the two cases we checked.
 ```
 
 ## Otari feedback
