@@ -14,3 +14,5 @@ export { filterSlyData, downstreamRule, upstreamRule, fromDownstreamRule } from 
 export { DEFAULT_INQUIRY_SCHEMA, normalizeSchema, sanitizeToolName, validateArgs, argsToPrompt } from "./runtime/schemas.ts";
 export { OpenAICompatibleRouter, ToolCallAssembler } from "./llm/openai-compatible.ts";
 export { McpHttpClient } from "./mcp/client.ts";
+export { ScriptedRouter } from "./llm/scripted.ts";
+export type { ScriptedTurn, ScriptPolicy, ScriptedRouterOptions } from "./llm/scripted.ts";

@@ -8,6 +8,7 @@ export type ToolRefKind =
   | { kind: "site_action"; action: string }
   | { kind: "peer"; ref: string }
   | { kind: "link"; name: string; url: string }
+  | { kind: "slot"; name: string }
   | { kind: "mcp"; server: McpToolReference }
   | { kind: "missing"; ref: string };
 
@@ -45,13 +46,14 @@ export function isExternalRef(ref: string): boolean {
  *
  * Order matters and mirrors Neuro SAN: MCP descriptors and MCP URLs, then external
  * networks, then internal agents, then site actions (a toolbox tool named by reference),
- * then symbolic peer links from links.json.
+ * then symbolic peer links from links.json, then unbound link slots.
  */
 export function classifyToolRef(
   ref: ToolReference,
   agents: ReadonlyMap<string, AgentSpec>,
   siteActions: ReadonlySet<string>,
   links: Readonly<Record<string, string>>,
+  slots: ReadonlySet<string> = new Set(),
 ): ToolRefKind {
   if (typeof ref !== "string") return { kind: "mcp", server: ref };
   if (isMcpUrl(ref)) return { kind: "mcp", server: { url: ref } };
@@ -68,5 +70,6 @@ export function classifyToolRef(
   }
   const url = links[ref];
   if (url) return { kind: "link", name: ref, url };
+  if (slots.has(ref)) return { kind: "slot", name: ref };
   return { kind: "missing", ref };
 }
