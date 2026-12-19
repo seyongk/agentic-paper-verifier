@@ -221,7 +221,7 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
         rows.push({ id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? "the scripted demo model" : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) });
         break;
       case "network.loaded":
-        rows.push({ id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} agents from ${e.origin}`, origin: e.origin });
+        rows.push({ id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin });
         break;
       case "network.invalid":
         rows.push({ id, t: e.t, tone: "bad", kind: "network", title: `Rejected network ${e.network}`, detail: e.issues.map((x) => x.message).join(" "), origin: e.origin });
