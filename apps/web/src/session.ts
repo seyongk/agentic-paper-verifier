@@ -21,6 +21,7 @@ import {
 import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./demo/paper.ts";
 import { createDemoPolicy } from "./demo/script.ts";
+import type { PaperTarget } from "./lib/evidence.ts";
 import { baseUrlFor, presetOf, providerForKey } from "./lib/providers.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
 
@@ -33,6 +34,8 @@ export interface ChatEntry {
   /** Shown above a message, e.g. for a simulated call from another site. */
   note?: string;
   report?: PublishedReport;
+  /** Id of the paper the run checked; evidence links work only while that paper is loaded. */
+  paperId?: string;
   mode?: "live" | "demo";
   elapsedMs?: number;
 }
@@ -75,6 +78,9 @@ export function useSession() {
   const [paper, setPaper] = useState<PaperDocument | null>(DEMO_PAPER);
   const paperRef = useRef(paper);
   paperRef.current = paper;
+  // Where the paper panel should scroll and flash; `seq` makes a repeated click flash again.
+  const [paperFocus, setPaperFocus] = useState<(PaperTarget & { seq: number }) | null>(null);
+  const showInPaper = useCallback((target: PaperTarget) => setPaperFocus((f) => ({ ...target, seq: (f?.seq ?? 0) + 1 })), []);
 
   const [settings, setSettings] = useState<ModelSettings>(() => storage.settings(DEFAULT_SETTINGS));
   const [apiKey, setApiKey] = useState(() => storage.key(storage.settings(DEFAULT_SETTINGS).provider));
@@ -181,6 +187,7 @@ export function useSession() {
     async (target: LoadedNetwork, input: string, opts: { pageOrigin?: string; withActions?: boolean; note?: string } = {}) => {
       if (running) return;
       const runMode = mode;
+      const paperId = paperRef.current?.id;
       const history = chat
         .filter((c) => c.role !== "error")
         .slice(-12)
@@ -211,7 +218,7 @@ export function useSession() {
         const result = await runtime.run({ network: target, input, history, signal: controller.signal });
         if (result.status === "completed") {
           const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs };
-          if (reportRef.current) entry.report = reportRef.current;
+          if (reportRef.current) Object.assign(entry, { report: reportRef.current }, paperId ? { paperId } : {});
           setChat((c) => [...c, entry]);
         } else {
           setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error) }]);
@@ -246,6 +253,8 @@ export function useSession() {
     loadError,
     paper,
     setPaper,
+    paperFocus,
+    showInPaper,
     settings,
     apiKey,
     mode,

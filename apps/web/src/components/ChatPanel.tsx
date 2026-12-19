@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, FileCheck2, MessagesSquare, Square } from "lucide-react";
-import type { PublishedReport, ReportStatus } from "@apv/core/verifier";
+import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, Square } from "lucide-react";
+import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
+import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
@@ -72,7 +73,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
                 </div>
               </div>
-              {m.report && <ReportCard report={m.report} />}
+              {m.report && <ReportCard report={m.report} paper={session.paper?.id === m.paperId ? session.paper : null} onShow={session.showInPaper} />}
             </div>
           ),
         )}
@@ -122,7 +123,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
   );
 }
 
-export function ReportCard({ report }: { report: PublishedReport }) {
+export function ReportCard({ report, paper, onShow }: { report: PublishedReport; paper: PaperDocument | null; onShow: (target: PaperTarget) => void }) {
   const counts = report.verdicts.reduce<Record<string, number>>((acc, v) => ((acc[v.status] = (acc[v.status] ?? 0) + 1), acc), {});
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -157,11 +158,21 @@ export function ReportCard({ report }: { report: PublishedReport }) {
                 <p>{v.rationale}</p>
                 {v.evidence.length > 0 && (
                   <ul className="space-y-0.5">
-                    {v.evidence.map((ev, i) => (
-                      <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
-                        {ev}
-                      </li>
-                    ))}
+                    {v.evidence.map((ev, i) => {
+                      const target = evidenceTarget(ev, paper);
+                      return (
+                        <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
+                          {target ? (
+                            <button type="button" onClick={() => onShow(target)} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
+                              <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
+                              <span>{ev}</span>
+                            </button>
+                          ) : (
+                            ev
+                          )}
+                        </li>
+                      );
+                    })}
                   </ul>
                 )}
                 <ConfidenceBar value={v.confidence} />
