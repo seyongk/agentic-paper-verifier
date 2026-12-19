@@ -17,6 +17,7 @@ the two disagree, fix both in the same commit.
 | `packages/core` | Claude Code | `@apv/core`: the browser runtime (validation, agent loop, routers, consent, limits, peers, MCP) and the verifier domain (`@apv/core/verifier`) |
 | `apps/web` | Claude Code | The site: published agent files in `public/`, the React UI in `src/` |
 | `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network |
+| `apps/web/test` | Claude Code | End-to-end tests of the site, run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
 | `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files |
 | `packages/validator-cli` | Codex | `apv-validate`, an open-source CLI that validates any site's published agent files |
 | deployment config | Codex | Static hosting with HTTPS and the CORS headers below |

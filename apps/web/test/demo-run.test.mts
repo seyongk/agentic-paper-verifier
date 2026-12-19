@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits } from "../../../packages/core/src/index.ts";
+import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
+import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
+import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
+
+const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
+const files: Record<string, string> = {
+  "http://localhost:5173/agent-manifest.json": `${ROOT}/web/public/agent-manifest.json`,
+  "http://localhost:5173/paper_verifier.network.json": `${ROOT}/web/public/paper_verifier.network.json`,
+  "http://localhost:5173/verifier-tools.js": `${ROOT}/web/public/verifier-tools.js`,
+  "http://localhost:5174/agent-manifest.json": `${ROOT}/peer-methods-critic/public/agent-manifest.json`,
+  "http://localhost:5174/methods_critic.network.json": `${ROOT}/peer-methods-critic/public/methods_critic.network.json`,
+  "http://localhost:5174/links.json": `${ROOT}/peer-methods-critic/public/links.json`,
+};
+const fakeFetch = (async (input: RequestInfo | URL) => {
+  const url = String(input);
+  if (url === "http://localhost:5173/links.json") return new Response(JSON.stringify({ version: 1, networks: { paper_verifier: { methods_critic: "http://localhost:5174/methods_critic" } } }));
+  if (url.startsWith("https://api.openalex.org/")) return new Response("{}", { status: 404 });
+  const f = files[url];
+  if (!f) return new Response("not found", { status: 404 });
+  return new Response(await readFile(f, "utf8"));
+}) as typeof fetch;
+
+let report: unknown = null;
+const actions = createVerifierActions({ origin: "http://localhost:5173", getPaper: () => DEMO_PAPER, onReport: (r) => (report = r), fetch: fakeFetch });
+const site = await loadSite("http://localhost:5173/", fakeFetch);
+const network = await loadNetwork(site, "paper_verifier", { fetch: fakeFetch, siteActions: new Set(VERIFIER_ACTIONS), codedTools: true });
+// Node has no browser Worker: run the verified bundle in-process (test only; the page uses WorkerExecutor).
+let codedRuns = 0;
+const nodeExecutor: CodedToolExecutor = {
+  async execute(job) {
+    codedRuns++;
+    const mod = await import(`data:text/javascript;base64,${Buffer.from(job.code).toString("base64")}`);
+    const Tool = mod[job.className.split(".").pop()!];
+    return JSON.parse(JSON.stringify(new Tool().invoke(job.args)));
+  },
+};
+const counts: Record<string, number> = {};
+const order: string[] = [];
+const runtime = new AgentRuntime({
+  pageOrigin: "http://localhost:5173",
+  router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
+  consent: { request: async (r) => { console.log("  [consent]", r.kind, r.origin, "|", r.purpose.slice(0, 90)); return { approved: true, scope: "once" }; } },
+  limits: resolveLimits({ maxStepsPerAgent: 12 }),
+  actions,
+  peerPolicy: site.manifest.peer_policy,
+  allowedPeers: site.manifest.allowed_peers ?? [],
+  fetch: fakeFetch,
+  codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
+  onEvent: (e) => {
+    counts[e.type] = (counts[e.type] ?? 0) + 1;
+    if (e.type === "consent.requested") order.push(`consent ${e.request.kind} ${e.request.origin}`);
+    if (e.type === "network.loaded") order.push(`loaded ${e.origin}`);
+    if (e.type === "tool.called") console.log(`  ${"  ".repeat(e.ref.depth)}${e.ref.agent} → ${e.tool}`);
+    if (e.type === "tool.failed") console.log("  FAILED", e.tool, e.error.message);
+    if (e.type === "network.loaded") console.log("  [network]", e.network, e.origin);
+  },
+});
+const runs: Array<{ status: string; answer: string }> = [];
+for (const q of ["Verify the key claims of this paper.", "Ask the methods critic whether the study design supports the causal claim."]) {
+  console.log(`\n=== ${q}`);
+  const res = await runtime.run({ network, input: q });
+  runs.push(res);
+  console.log(res.status, res.elapsedMs + "ms", res.error ?? "");
+  console.log(res.answer.slice(0, 700));
+}
+console.log("\nreport verdicts:", (report as any)?.verdicts?.map((v: any) => `${v.claim_id}:${v.status}`).join(" "));
+console.log("events:", JSON.stringify(counts));
+console.log("coded tool runs:", codedRuns, "bundle:", network.codedTools);
+
+// The sample paper's planted errors, found by the scripted demo; then the partner call.
+assert.deepEqual(runs.map((r) => r.status), ["completed", "completed"]);
+assert.equal((report as any)?.verdicts?.map((v: any) => `${v.claim_id}:${v.status}`).join(" "), "C1:contradicted C2:contradicted C3:supported C4:contradicted C5:contradicted C6:contradicted C7:inconclusive C8:unverifiable");
+assert.equal(codedRuns, 5, "coded tool runs");
+assert.match(runs[1]!.answer, /^Methods Critic, a partner agent site, reviewed the design/);
+// The partner network is loaded only after the visitor agreed to contact it.
+const asked = order.indexOf("consent peer_network http://localhost:5174");
+assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), order.join(" | "));
+
+// A closed peer policy refuses a partner that is not listed, before any consent or request; a listed one is used.
+async function partnerRun(allowedPeers: string[]) {
+  const seen: string[] = [];
+  const contacted: string[] = [];
+  const r = await new AgentRuntime({
+    pageOrigin: "http://localhost:5173",
+    router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
+    consent: { request: async () => ({ approved: true, scope: "once" }) },
+    limits: resolveLimits({ maxStepsPerAgent: 12 }),
+    actions,
+    peerPolicy: { ...site.manifest.peer_policy, mode: "closed" },
+    allowedPeers,
+    fetch: ((input: RequestInfo | URL, init?: RequestInit) => (String(input).startsWith("http://localhost:5174") && contacted.push(String(input)), fakeFetch(input, init))) as typeof fetch,
+    codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
+    onEvent: (e) => {
+      if (e.type === "consent.requested") seen.push(`consent ${e.request.origin}`);
+      if (e.type === "tool.failed") seen.push(`failed ${e.error.code}`);
+      if (e.type === "network.loaded") seen.push(`loaded ${e.origin}`);
+    },
+  }).run({ network, input: "Ask the methods critic whether the study design supports the causal claim." });
+  return { status: r.status, seen, contacted };
+}
+const closed = await partnerRun([]);
+assert.ok(closed.seen.includes("failed origin_denied") && !closed.seen.some((x) => x.includes("5174")) && closed.contacted.length === 0, JSON.stringify(closed));
+const listed = await partnerRun(["http://localhost:5174"]);
+assert.ok(listed.seen.includes("consent http://localhost:5174") && listed.seen.includes("loaded http://localhost:5174"), JSON.stringify(listed));

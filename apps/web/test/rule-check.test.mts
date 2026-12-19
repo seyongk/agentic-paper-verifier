@@ -1,0 +1,502 @@
+// End-to-end: the no-key rule-based check on pasted papers, through the real runtime, site actions and coded tools.
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits, type RuntimeEvent } from "../../../packages/core/src/index.ts";
+import { createVerifierActions, VERIFIER_ACTIONS, parsePlainTextPaper, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
+import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
+import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
+import { RULE_MODEL } from "../../../apps/web/src/lib/providers.ts";
+import { logRows } from "../../../apps/web/src/lib/trace.ts";
+
+const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
+const files: Record<string, string> = {
+  "http://localhost:5173/agent-manifest.json": `${ROOT}/web/public/agent-manifest.json`,
+  "http://localhost:5173/paper_verifier.network.json": `${ROOT}/web/public/paper_verifier.network.json`,
+  "http://localhost:5173/verifier-tools.js": `${ROOT}/web/public/verifier-tools.js`,
+};
+let openalex: Record<string, unknown> | null = null;
+const openalexUrls: string[] = [];
+const fakeFetch = (async (input: RequestInfo | URL) => {
+  const url = String(input);
+  if (url === "http://localhost:5173/links.json") return new Response(JSON.stringify({ version: 1, networks: {} }));
+  if (url.startsWith("https://api.openalex.org/")) {
+    openalexUrls.push(url);
+    return openalex ? new Response(JSON.stringify(openalex)) : new Response("{}", { status: 404 });
+  }
+  const f = files[url];
+  if (!f) return new Response("not found", { status: 404 });
+  return new Response(await readFile(f, "utf8"));
+}) as typeof fetch;
+
+const nodeExecutor: CodedToolExecutor = {
+  async execute(job) {
+    const mod = await import(`data:text/javascript;base64,${Buffer.from(job.code).toString("base64")}`);
+    const Tool = mod[job.className.split(".").pop()!];
+    return JSON.parse(JSON.stringify(new Tool().invoke(job.args)));
+  },
+};
+const site = await loadSite("http://localhost:5173/", fakeFetch);
+
+let failures = 0;
+const expect = (cond: boolean, label: string) => {
+  console.log(`${cond ? "ok  " : "FAIL"} ${label}`);
+  if (!cond) failures++;
+};
+
+async function run(paper: PaperDocument, input = "Verify the key claims of this paper.", approve = true) {
+  let report: any = null;
+  const events: RuntimeEvent[] = [];
+  const actions = createVerifierActions({ origin: "http://localhost:5173", getPaper: () => paper, onReport: (r) => (report = r), fetch: fakeFetch });
+  const network = await loadNetwork(site, "paper_verifier", { fetch: fakeFetch, siteActions: new Set(VERIFIER_ACTIONS), codedTools: true });
+  const runtime = new AgentRuntime({
+    pageOrigin: "http://localhost:5173",
+    router: new ScriptedRouter(createDemoPolicy(() => paper), { model: RULE_MODEL, thinkMs: 0, chunkDelayMs: 0 }),
+    consent: { request: async () => ({ approved: approve, scope: "once" }) },
+    limits: resolveLimits({}),
+    actions,
+    peerPolicy: site.manifest.peer_policy,
+    allowedPeers: site.manifest.allowed_peers ?? [],
+    fetch: fakeFetch,
+    codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
+    onEvent: (e) => events.push(e),
+  });
+  const res = await runtime.run({ network, input });
+  const verdicts: Record<string, string> = {};
+  for (const v of report?.verdicts ?? []) verdicts[v.claim_id] = v.status;
+  if (process.env.SHOW) {
+    console.log(res.answer);
+    if (report) {
+      console.log(report.title, "\n", report.summary);
+      for (const v of report.verdicts) console.log(`  ${v.claim_id} ${v.status}: ${v.claim}\n     ${v.rationale}\n     ${v.evidence.join(" | ")}`);
+    }
+    for (const r of logRows(events, network)) console.log("   log:", r.title, "|", r.detail ?? "");
+  }
+  return { res, report, verdicts, events, network };
+}
+
+// 1. The sample paper's own text, pasted: the rules must find its planted errors without the script.
+const sampleText = [DEMO_PAPER.title, `doi:${DEMO_PAPER.doi}`, ...DEMO_PAPER.sections.flatMap((s) => [s.heading, s.text])].join("\n");
+const pastedSample = parsePlainTextPaper(sampleText);
+console.log("== pasted sample:", pastedSample.sections.map((s) => s.heading).join(" / "), "| doi", pastedSample.doi);
+expect(pastedSample.doi === DEMO_PAPER.doi, "DOI taken from the header");
+{
+  const { res, report, verdicts } = await run(pastedSample);
+  expect(res.status === "completed", "sample: run completed");
+  const v = Object.entries(verdicts).map(([k, s]) => `${k}:${s}`).join(" ");
+  console.log("   verdicts:", v);
+  const byText = (re: RegExp) => report.verdicts.find((x: any) => re.test(x.evidence[0] ?? ""));
+  const t58 = byText(/t\(58\) = 2\.10/);
+  expect(t58?.status === "inconclusive" && /fits the one-tailed p/.test(t58.rationale) && /check what the paper says/.test(t58.rationale), "sample: t(58)=2.10, p=.02 fits only one-tailed -> left to the reader");
+  expect(byText(/F\(2, 116\) = 2\.91/)?.status === "contradicted" && /changes significance/.test(byText(/F\(2, 116\) = 2\.91/).rationale), "sample: F(2,116)=2.91, p<.05 contradicted with a decision error");
+  expect(byText(/r\(58\) = .\.31/)?.status === "supported", "sample: r(58)=-.31, p=.016 supported");
+  expect(byText(/20\.45/)?.status === "inconclusive", "sample: mean age 20.45 with n=30 is inconclusive (GRIM fails, whole numbers unknown)");
+  expect(byText(/20\.30/)?.status === "supported", "sample: mean age 20.30 with n=30 possible");
+  expect(byText(/41 \(73\.2%\)/)?.status === "contradicted", "sample: 41 of 60 = 73.2% contradicted");
+  expect(report.verdicts.every((x: any) => x.claim_id === "R1" || x.evidence.some((e: string) => /^(check_p_value|check_percentage|grim_check)/.test(e))), "sample: every verdict is a recomputed number or the record");
+  expect(/fits? only a one-tailed test \(C\d+(?:, C\d+)*\)/.test(report.summary) && /planned one-tailed/.test(report.summary), `sample: summary names the one-tailed fit (${report.summary.slice(0, 200)})`);
+  expect(verdicts["R1"] === "unverifiable", "sample: DOI not in OpenAlex -> unverifiable");
+  expect(/without a model/.test(report.summary) && report.title.startsWith("Rule-based check:"), "sample: report says it ran without a model");
+  expect(/rule-based check/.test(res.answer), "sample: answer names the rule-based check");
+}
+
+// 2. A paper whose numbers are right, with a declared one-tailed test.
+const clean = parsePlainTextPaper(`Effects of practice on recall
+https://doi.org/10.1234/clean.5678.
+Abstract
+We tested recall after practice.
+Methods
+Hypotheses were directional, so the practice effect was tested one-tailed. Of 40 participants, 12/40 (30%) were men.
+Results
+Practice improved recall, t(28) = 2.20, p = .036. The interaction was significant, F(1, 48) = 4.50, p = .039.
+Recall and sleep were related, r(98) = .25, p = .012. Group predicted completion, χ2(1, N = 100) = 3.84, p = .05.
+The planned contrast was z = 1.96, p = .05. The practice test gave t(40) = 1.80, p = .04, one-tailed.
+Ratings averaged M = 3.47, SD = 1.10, n = 15.
+References
+Smith, J. (2020). Old results, t(10) = 5.00, p = .50. https://doi.org/10.9999/ref.1
+`);
+openalex = { title: "Effects of practice on recall", publication_year: 2021, primary_location: { source: { display_name: "J. Test" } }, cited_by_count: 3, is_retracted: false, doi: "https://doi.org/10.1234/clean.5678" };
+{
+  console.log("== clean paper | doi", clean.doi);
+  expect(clean.doi === "10.1234/clean.5678", "DOI trailing period removed");
+  const { res, report, verdicts } = await run(clean);
+  console.log("   verdicts:", Object.entries(verdicts).map(([k, s]) => `${k}:${s}`).join(" "));
+  expect(res.status === "completed", "clean: run completed");
+  const statuses = report.verdicts.filter((x: any) => x.claim_id !== "R1").map((x: any) => x.status);
+  expect(!statuses.includes("contradicted"), "clean: nothing contradicted");
+  expect(!report.verdicts.some((x: any) => /5\.00/.test(x.claim + x.evidence.join(""))), "clean: references skipped");
+  const oneT = report.verdicts.find((x: any) => /t\(40\) = 1\.80/.test(x.evidence.join("")));
+  expect(oneT?.status === "supported" && /one-tailed/.test(oneT.rationale), "clean: t(40)=1.80, p=.04, one-tailed (label right after it) -> supported");
+  expect(verdicts["R1"] === "supported", "clean: OpenAlex record found, not retracted");
+  expect(openalexUrls.at(-1)?.includes("10.1234%2Fclean.5678") || openalexUrls.at(-1)?.includes("10.1234/clean.5678") || false, `clean: looked up the header DOI (${openalexUrls.at(-1)})`);
+  expect(/Every recomputed number matches/.test(report.summary), "clean: summary says everything matches");
+}
+
+// 3. Nothing to check.
+{
+  const prose = parsePlainTextPaper("A theory of everything\nAbstract\nWe argue that things are connected.\nDiscussion\nThey are.");
+  const { res, report } = await run(prose);
+  expect(res.status === "completed" && report === null && /nothing to recompute/.test(res.answer), "prose: no report, answer says nothing to recompute");
+}
+
+// 4. A long Results section: parts are read in order and a result past the first part is found.
+{
+  const filler = "Participants completed the task in a quiet room and the session lasted about twenty minutes in total. ";
+  const results = filler.repeat(118) + "The first test gave t(30) = 2.04, p = .050. " + filler.repeat(140) + "The late test gave t(20) = 3.00, p = .007.";
+  const long = parsePlainTextPaper(`Long paper\nAbstract\nShort.\nResults\n${results}`);
+  const { res, report, events } = await run(long);
+  const reads = events.filter((e) => e.type === "tool.called" && e.tool === "website_read_paper_section").length;
+  console.log("   results chars", results.length, "reads", reads, "verdicts", report?.verdicts?.length);
+  expect(res.status === "completed" && reads >= 4, "long: section read in several parts");
+  expect(report?.verdicts?.some((x: any) => /3\.00/.test(x.evidence.join("")) && x.status === "supported"), "long: result in a later part found and supported");
+  expect(report?.verdicts?.some((x: any) => /2\.04/.test(x.evidence.join(""))), "long: result near the first part's end found");
+}
+
+// 5. Retracted record, and a critic question without a key.
+openalex = { title: "Retracted", publication_year: 2019, is_retracted: true };
+{
+  const p = parsePlainTextPaper("Retracted\ndoi: 10.4321/retr.1\nResults\nIt worked, t(20) = 2.50, p = .021.");
+  const { report, verdicts } = await run(p);
+  expect(verdicts["R1"] === "contradicted" && /retracted/.test(report.summary), "retracted: R1 contradicted, summary leads with it");
+  const critic = await run(p, "Ask the methods critic whether the study design supports the causal claim.");
+  expect(critic.res.status === "completed" && /needs an API key/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic question: answered without calling anything");
+  const declined = await run(p, "Verify the key claims of this paper.", false);
+  expect(declined.verdicts["R1"] === "unverifiable", "declined OpenAlex consent -> R1 unverifiable");
+}
+
+// 6. Corrections: in the sentence or anywhere in the paper the result is left to the reader; without one, or "uncorrected", it is an error.
+{
+  const own = await run(parsePlainTextPaper("Own\nResults\nThe first contrast held after Bonferroni correction, t(30) = 2.50, p = .054."));
+  const v = own.report.verdicts.find((x: any) => /2\.50/.test(x.evidence[0]) && x.evidence.some((e: string) => e.startsWith("check_p_value")));
+  expect(v?.status === "inconclusive" && /Its sentence has the words “Bonferroni”; check whether they describe a correction applied to this p\.$/.test(v.rationale), "corrected p in its own sentence: inconclusive");
+  const other = await run(parsePlainTextPaper("Other\nResults\nThe first contrast held after Bonferroni correction, t(30) = 2.50, p = .054. The second was t(30) = 2.50, p = .054."));
+  const second = other.report.verdicts.filter((x: any) => /“t\(30\)/.test(x.evidence[0]));
+  expect(second.length === 2 && second.every((x: any) => x.status === "inconclusive" && /has the words “[^”]*Bonferroni[^”]*”/.test(x.rationale) && /check whether they describe a correction applied to this p\.$/.test(x.rationale)), "a correction mentioned in a sentence leaves its results to the reader");
+  const later = await run(parsePlainTextPaper("Later\nResults\nThe first contrast held after Bonferroni correction, t(30) = 2.50, p = .054. The second was t(30) = 2.50, p = .054."));
+  expect(later.report.verdicts.filter((x: any) => /“t\(30\)/.test(x.evidence[0]))[1]?.status === "inconclusive", "a correction mentioned anywhere in the paper leaves a larger p to the reader");
+  const wide = await run(parsePlainTextPaper("Wide\nMethods\nAll p values were Bonferroni-corrected for multiple comparisons (Holm 1979).\nResults\nThe contrast was t(30) = 2.50, p = .054."));
+  const w = wide.report.verdicts.find((x: any) => /2\.50/.test(x.evidence[0]));
+  expect(w?.status === "inconclusive" && /The paper has the words “[^”]*Bonferroni[^”]*” \(Methods: “All p values were Bonferroni-corrected/.test(w.rationale) && w.evidence.some((e: string) => e.startsWith("Methods: “All p values")), "paper-wide correction statement: inconclusive, quotes it");
+  expect(!/was corrected\b|were corrected\b/.test(w.rationale.replace(/check whether this p was corrected/, "")) , "the rationale never says the p was corrected");
+  expect(!wide.report.verdicts.some((x: any) => /Bonferroni/.test(x.claim)), "the correction statement is not a claim of its own");
+  const none = await run(parsePlainTextPaper("None\nResults\nThe contrast was t(30) = 2.50, p = .054. Uncorrected p values are reported."));
+  expect(none.report.verdicts.find((x: any) => /2\.50/.test(x.evidence[0]))?.status === "contradicted", "no correction (uncorrected): contradicted");
+  const smaller = await run(parsePlainTextPaper("Smaller\nMethods\nAll p values were Holm-adjusted.\nResults\nThe contrast was t(30) = 2.50, p = .002."));
+  expect(smaller.report.verdicts.find((x: any) => /2\.50/.test(x.evidence[0]))?.status === "contradicted", "a reported p below the uncorrected one is still an error under a correction");
+}
+
+// 8. Rounding ties, e-notation, p = .000.
+{
+  const p = parsePlainTextPaper(`Ties
+Results
+Of the 40 participants, 23 (58%) agreed. Also 1/8 (12%) and 1/16 (6.2%) and 23/40 (57%) did so.
+The effect was t(30) = 2.50, p = 1.8e-2. Another gave t(30) = 2.50, p = 2.0e-3. A third gave t(30) = 5.20, p = .000.
+A fourth gave t(30) = 2.50, p = .000.`);
+  const { report } = await run(p);
+  const find = (re: RegExp) => report.verdicts.find((x: any) => re.test(x.evidence[0]));
+  expect(find(/23 \(58%\)/)?.status === "supported" && find(/1\/8/)?.status === "supported" && find(/1\/16/)?.status === "supported" && find(/23\/40/)?.status === "supported", "percent ties round either way");
+  expect(find(/1\.8e-2/)?.status === "supported", "p = 1.8e-2 fits t(30) = 2.50");
+  expect(find(/2\.0e-3/)?.status === "contradicted", "p = 2.0e-3 does not fit t(30) = 2.50");
+  const z = find(/5\.20, p = \.000/);
+  expect(z?.status === "contradicted" && /cannot be exactly 0/.test(z.rationale) && /does round/.test(z.rationale), "p = .000: reporting error, value rounds");
+  const z2 = find(/2\.50, p = \.000/);
+  expect(z2?.status === "contradicted" && /changes significance/.test(z2.rationale) === false && /inconsistent/.test(z2.rationale), "p = .000 that is also wrong: explanation kept");
+}
+
+// 9. Direction wording: only a label printed right after the result decides; prose leaves it to the reader.
+{
+  const one = (r: any) => r.report.verdicts.find((x: any) => /1\.80/.test(x.evidence[0]));
+  const onlyNumbers = (r: any) => r.report.verdicts.every((x: any) => x.claim_id === "R1" || x.evidence.some((e: string) => /^(check_p_value|check_percentage|grim_check)/.test(e)));
+  for (const [label, text, want] of [
+    ["directional prose", "Methods\nHypotheses were directional.\nResults\nPractice helped, t(40) = 1.80, p = .04.", "inconclusive"],
+    ["paper says two-tailed", "Methods\nAll tests were two-tailed.\nResults\nPractice helped, t(40) = 1.80, p = .04.", "inconclusive"],
+    ["paper says one-sided", "Methods\nThe practice test was one-sided.\nResults\nPractice helped, t(40) = 1.80, p = .04.", "inconclusive"],
+    ["label before the result", "Results\nA planned 1-tailed test gave t(40) = 1.80, p = .04.", "inconclusive"],
+    ["mixed statement", "Methods\nAll tests were two-tailed except the planned contrast, which was one-tailed.\nResults\nThe contrast gave t(40) = 1.80, p = .04.", "inconclusive"],
+    ["(1-tailed) after the result", "Methods\nAll tests were two-tailed.\nResults\nA planned test gave t(40) = 1.80, p = .04 (1-tailed).", "supported"],
+    ["(one-tail) after the result", "Results\nPractice helped, t(40) = 1.80, p = .04 (one-tail).", "supported"],
+    [", one-tailed. after the result", "Results\nPractice helped, t(40) = 1.80, p = .04, one-tailed.", "supported"],
+    ["[one-sided] after the result", "Results\nPractice helped, t(40) = 1.80, p = .04 [one-sided].", "supported"],
+    ["(two-sided) after the result", "Results\nPractice helped, t(40) = 1.80, p = .04 (two-sided).", "contradicted"],
+    ["(both one-tailed)", "Results\nPractice helped, t(40) = 1.80, p = .04 (both one-tailed).", "inconclusive"],
+    ["(not one-tailed)", "Results\nPractice helped, t(40) = 1.80, p = .04 (not one-tailed).", "inconclusive"],
+    [", one-tailed tests follow", "Results\nPractice helped, t(40) = 1.80, p = .04, one-tailed tests follow.", "inconclusive"],
+    ["two-sided test named before", "Results\nThe two-sided test gave t(40) = 1.80, p = .04.", "inconclusive"],
+  ] as const) {
+    const r = await run(parsePlainTextPaper(`P\n${text}`));
+    const v = one(r);
+    const why = want === "inconclusive" ? /fits the one-tailed p \(0\.0\d+\), not the two-tailed p/.test(v?.rationale ?? "") && /check what the paper says/.test(v?.rationale ?? "") : want === "supported" ? /labels this result one-tailed/.test(v?.rationale ?? "") : /labels this result two-tailed/.test(v?.rationale ?? "");
+    expect(v?.status === want && why && onlyNumbers(r), `${label}: ${want} (${v?.status}: ${v?.rationale})`);
+  }
+  const flip = await run(parsePlainTextPaper("P\nResults\nPractice helped, t(40) = 1.80, p = .04."));
+  expect(/Two-tailed, this changes significance/.test(one(flip)?.rationale ?? "") && /two-tailed, significance changes for C1/.test(flip.report.summary), "a one-tailed fit that flips significance says so, in the verdict and the summary");
+}
+
+// 10. A DOI whose record has another title is not applied; a lookup that did not run is not claimed.
+openalex = { title: "A completely different study of fish", publication_year: 2015, is_retracted: true };
+{
+  const p = parsePlainTextPaper("Sleep timing and memory consolidation\ndoi: 10.5678/sleep.1\nResults\nSleep helped, t(20) = 2.50, p = .021.");
+  const { report, verdicts } = await run(p);
+  const r1 = report.verdicts.find((x: any) => x.claim_id === "R1");
+  expect(verdicts["R1"] === "unverifiable" && /nor those of its first two lines/.test(r1.rationale), "title mismatch: R1 unverifiable");
+  expect(!/retracted/.test(report.summary) && /neither this paper's first line nor its first two lines, so it was not applied/.test(report.summary), "title mismatch: summary does not claim retraction");
+  const declined = await run(p, "Verify the key claims of this paper.", false);
+  expect(!/looked up the DOI/.test(declined.report.summary) && /did not complete/.test(declined.report.summary), `declined lookup: summary does not claim it (${declined.report.summary})`);
+}
+
+// 11. The summary claims only what holds: a GRIM question is not "every number matches".
+{
+  const p = parsePlainTextPaper("Grim\nResults\nAge was M = 20.45, SD = 1.71, n = 30.");
+  const { report, res } = await run(p);
+  expect(!/Every recomputed number matches/.test(report.summary) && /No recomputed number contradicts/.test(report.summary) && /left to the reader \(C1\)/.test(report.summary), `GRIM question: summary honest (${report.summary})`);
+  expect(/No DOI was printed before the first heading, so no public record was looked up/.test(report.summary), "no DOI: summary says the record was not looked up");
+  expect(/^No recomputed number contradicts what the paper reports\. 1 number could not be settled/.test(report.summary), "no lead: the open count does not say 'other'");
+  expect(/1 needs a reader's judgement \(C1\)/.test(res.answer), "answer counts the open item");
+}
+
+// 12. A 127,000-character section is read whole in one more step; the last result is found.
+{
+  const filler = "Participants completed the task in a quiet room and the session lasted about twenty minutes in total. ";
+  const body = filler.repeat(1240) + "The last test gave t(20) = 3.00, p = .007.";
+  const long = parsePlainTextPaper(`Very long\nAbstract\nShort.\nResults\n${body}`);
+  const { report, events } = await run(long);
+  const reads = events.filter((e: any) => e.type === "tool.called" && e.tool === "website_read_paper_section");
+  const steps = new Set(reads.map((e: any) => (e.args?.offset === undefined ? "first" : "rest")));
+  console.log("   body chars", body.length, "reads", reads.length);
+  const rest = reads.filter((e: any) => e.args?.offset !== undefined).map((e: any) => e.args.offset);
+  const lastFirst = reads.map((e: any) => e.args?.offset === undefined).lastIndexOf(true);
+  expect(reads.length === long.sections.length + Math.ceil(body.length / 12000) - 1 && rest.join() === Array.from({ length: 10 }, (_, k) => (k + 1) * 12000).join() && lastFirst === long.sections.length - 1, `long: every part asked for once, after the first reads (${rest.join()})`);
+  expect(report?.verdicts?.some((x: any) => /3\.00/.test(x.evidence[0]) && x.status === "supported"), "long: the result at the very end found");
+}
+
+// 13. More numbers than the cap: the answer and summary say how many and where the rest are.
+{
+  const many = Array.from({ length: 45 }, (_, i) => `Test ${i + 1} gave t(30) = 2.50, p = .018.`);
+  const p = parsePlainTextPaper(`Many\nResults\n${many.slice(0, 38).join(" ")}\nDiscussion\n${many.slice(38).join(" ")}`);
+  const { report, res } = await run(p);
+  expect(/checked 40 of the 45 numbers I found; the other 5, in “Discussion”, were not checked/.test(res.answer), `cap: answer says 40 of 45 and where (${res.answer.slice(0, 260)})`);
+  expect(/checked 40 of the 45 numbers it found; the other 5, in “Discussion”, were not checked/.test(report.summary), "cap: summary says so too");
+}
+
+// 14. The chips route as they say.
+{
+  const p = parsePlainTextPaper("Chips\nResults\nIt worked, t(20) = 2.50, p = .021.");
+  const code = await run(p, "Does the analysis code match what the Methods section says?");
+  expect(/no code attached/.test(code.res.answer) && !code.events.some((e) => e.type === "tool.called"), "code chip: says it needs a model and code");
+  const pv = await run(p, "Are the reported p values consistent with the test statistics?");
+  expect(pv.report !== null, "p-value chip: runs the check");
+  const critic = await run(p, "Ask the methods critic whether the study design supports the causal claim.");
+  expect(/needs an API key/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic chip: critic text, nothing called");
+}
+
+// 15. Round-2 review: negated, conditional and cited statements; labels bound to their result; comment papers; header titles.
+{
+  const res = (t: string) => run(parsePlainTextPaper(t));
+  const num = (r: any, re: RegExp) => r.report.verdicts.find((x: any) => re.test(x.evidence[0]));
+  for (const [label, methods] of [
+    ["no Bonferroni", "Because the contrasts were planned, no Bonferroni correction was applied."],
+    ["conditional correction", "Had we applied a Bonferroni correction, the effect would not survive."],
+  ]) {
+    const r = await res(`P\nMethods\n${methods}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    const v = num(r, /2\.50/);
+    expect(v?.status === "inconclusive" && v.rationale.includes(`(Methods: “${methods}”)`) && /check whether they describe a correction applied to this p\.$/.test(v.rationale), `${label}: the mention is quoted and the reader decides (${v?.rationale})`);
+  }
+  for (const [label, methods] of [
+    ["Holm citation", "Holm and Larsen (2018) reported similar gains in older adults."],
+    ["uncorrected", "Uncorrected p values are reported."],
+  ]) {
+    const r = await res(`P\nMethods\n${methods}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    expect(num(r, /2\.50/)?.status === "contradicted" && /changes significance/.test(num(r, /2\.50/).rationale), `${label}: not a correction, decision error kept`);
+    expect(!/Every recomputed|No recomputed number contradicts/.test(r.report.summary), `${label}: summary leads with the error`);
+  }
+  for (const [label, methods] of [
+    ["negated one-tailed", "One-tailed tests were not used in this study."],
+    ["counterfactual one-tailed", "Had we used one-tailed tests, the second effect would also have reached significance."],
+    ["cited one-tailed", "The original study used one-tailed tests."],
+    ["cited with year", "Smith (2018) used one-tailed tests."],
+  ]) {
+    const r = await res(`P\nMethods\n${methods}\nResults\nThe effect was reliable, t(28) = 2.20, p = .018.`);
+    const v = num(r, /“t\(28\)/);
+    expect(v?.status === "inconclusive" && !r.report.verdicts.some((x: any) => x.claim_id !== v.claim_id && /one-tailed/.test(x.claim)), `${label}: no statement taken, result left to reader (${v?.status})`);
+  }
+  const cited = await res("P\nMethods\nFollowing Smith et al. (2018), we used one-tailed tests.\nResults\nThe effect was reliable, t(28) = 2.20, p = .018.");
+  expect(num(cited, /“t\(28\)/)?.status === "inconclusive", "own statement after a citation clause: still left to the reader");
+  const leak = await res("P\nResults\nH1 held, t(28) = 2.20, p = .018 (one-tailed), but H2 did not, t(28) = 1.20, p = .12.");
+  expect(num(leak, /“t\(28\) = 2\.20/)?.status === "supported" && num(leak, /“t\(28\) = 1\.20/)?.status !== "supported", "a label binds to the nearest result only");
+  const corrLeak = await res("P\nResults\nH1 held after Bonferroni correction, t(30) = 2.50, p = .054, and H2 was t(30) = 2.50, p = .054.");
+  expect(corrLeak.report.verdicts.filter((x: any) => /“t\(30\)/.test(x.evidence[0])).every((x: any) => x.status === "inconclusive"), "a correction in the sentence leaves both results to the reader");
+  const etol = await res("P\nMethods\nAll tests were one-tailed.\nResults\nMemory improved, t(100) = 4.40, p = 1.5e-5.");
+  expect(num(etol, /4\.40/)?.status === "contradicted", "e-notation tolerance: 1.5e-5 fits neither tail");
+}
+openalex = { title: "Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance", publication_year: 2010, is_retracted: true };
+{
+  const comment = parsePlainTextPaper("Comment on “Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance”\nCarney, D. R., Cuddy, A. J. C., & Yap, A. J. (2010). Psychological Science, 21, 1363–1368.\nhttps://doi.org/10.1177/0956797610383437\nResults\nThe reanalysis gave t(40) = 1.10, p = .278.");
+  const c = await run(comment);
+  expect(c.verdicts["R1"] === "unverifiable" && !/retracted/.test(c.report.summary) && /neither this paper's first line nor its first two lines, so it was not applied/.test(c.report.summary), `comment: a commented work's DOI under the title is looked up but not applied (${comment.doi})`);
+  const journal = await run(parsePlainTextPaper("Psychological Science\nComment on “Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance”\nhttps://doi.org/10.1177/0956797610383437\nResults\nThe reanalysis gave t(40) = 1.10, p = .278."));
+  expect(journal.verdicts["R1"] !== "contradicted" && !/retracted/.test(journal.report.summary), `comment on the second line under a journal name: not applied (${journal.verdicts["R1"]})`);
+  const titled = parsePlainTextPaper("Comment on “Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance”\nA. Author and B. Author\n\nhttps://doi.org/10.1177/0956797616000001\nResults\nThe reanalysis gave t(40) = 1.10, p = .278.");
+  const { report, verdicts } = await run(titled);
+  expect(verdicts["R1"] === "unverifiable" && !/retracted/.test(report.summary) && /neither this paper's first line nor its first two lines, so it was not applied/.test(report.summary), "comment: the discussed work's record is not applied");
+  expect(parsePlainTextPaper("Paper\nORIGINAL ARTICLE https://doi.org/10.1002/ejsp.2345\nResults\nx").doi === "10.1002/ejsp.2345", "ORIGINAL ARTICLE label keeps the DOI");
+}
+openalex = { title: "Breath training and memory", publication_year: 2020, is_retracted: true };
+{
+  const journal = parsePlainTextPaper("Journal of Experimental Psychology: General\nBreath training and memory\nhttps://doi.org/10.1037/xge0000123\nResults\nMemory improved, t(40) = 2.10, p = .042.");
+  const { verdicts, report } = await run(journal);
+  expect(verdicts["R1"] === "unverifiable" && !/retracted/.test(report.summary), "journal name on the first line: the record is not applied (line 1 is not its title)");
+}
+
+// 16. DOI wording: a printed DOI the rule did not use is named; a reply keeps its own DOI and record.
+{
+  const repo = await run(parsePlainTextPaper("Sleep and memory\nData: https://doi.org/10.17605/OSF.IO/ABCDE\nResults\nSleep helped, t(20) = 2.50, p = .021."));
+  expect(/The DOI before the first heading \(doi:10\.17605\/OSF\.IO\/ABCDE\) looks like another work's/.test(repo.report.summary) && !repo.verdicts["R1"], `a skipped DOI is named, not denied (${repo.report.summary})`);
+  openalex = { title: "Reply to Smith et al.: Sleep still helps memory", publication_year: 2021, is_retracted: false };
+  const reply = await run(parsePlainTextPaper("Reply to Smith et al.: Sleep still helps memory\nhttps://doi.org/10.1111/reply.1\nResults\nSleep helped, t(20) = 2.50, p = .021."));
+  expect(reply.verdicts["R1"] === "supported", "a reply's own DOI is looked up and its matching record applied");
+  openalex = { title: "Amygdala response to fearful faces", publication_year: 2019, is_retracted: true };
+  const oneLine = await run(parsePlainTextPaper("Amygdala response to fearful faces https://doi.org/10.1111/amyg.1\nResults\nIt held, t(20) = 2.50, p = .021."));
+  expect(oneLine.verdicts["R1"] === "contradicted" && /retracted/.test(oneLine.report.summary), "a one-line title with 'response to' keeps its DOI and record");
+  openalex = { title: "Gut bacteria and mood", publication_year: 2018, is_retracted: true };
+  const later = await run(parsePlainTextPaper("Sleep and memory\nA. Author\n\nCited work: Gut bacteria and mood\nhttps://doi.org/10.1111/gut.1\nResults\nIt held, t(20) = 2.50, p = .021."));
+  expect(later.verdicts["R1"] === "unverifiable" && !/retracted/.test(later.report.summary), "a title on a later header line is not this paper's");
+}
+
+// 17. Round 5: a number after a label, wording that is not multiple-comparison correction, sphericity, title lines, DOI place.
+{
+  const res = (x: string) => run(parsePlainTextPaper(x));
+  const first = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  for (const text of ["Recall improved, t(28) = 2.20, p = .018 (two-tailed .036).", "Recall improved, t(28) = 2.20, p = .018, two-tailed .036."]) {
+    const r = await res(`P\nResults\n${text}`);
+    expect(first(r)?.status === "inconclusive", `a label followed by a number is another p's: ${text} (${first(r)?.status})`);
+  }
+  for (const methods of ["Outliers were down-weighted with Tukey's biweight method.", "We report covariate-adjusted p values from ANCOVA.", "Benjamini's approach to replicability motivates our design."]) {
+    const r = await res(`P\nMethods\n${methods}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    expect(first(r)?.status === "contradicted" && !/correcting p values/.test(first(r)?.rationale ?? ""), `not multiple-comparison wording: ${methods.slice(0, 40)} (${first(r)?.status})`);
+  }
+  const gg = await res("P\nMethods\nGreenhouse–Geisser corrected p values are reported for within-subject effects.\nResults\nThe session effect was F(2, 56) = 3.50, p = .061.");
+  expect(first(gg)?.status === "inconclusive" && /sphericity correction/.test(first(gg).rationale) && /Methods: “Greenhouse–Geisser corrected/.test(first(gg).rationale), `sphericity wording leaves a larger F-test p to the reader (${first(gg)?.rationale})`);
+  const ggT = await res("P\nMethods\nGreenhouse–Geisser corrected p values are reported for within-subject effects.\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.");
+  expect(first(ggT)?.status === "contradicted", "sphericity wording does not touch a t test");
+  openalex = { title: "Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance", publication_year: 2010, is_retracted: true };
+  const revisit = await res("Is power posing real?\nRevisiting “Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance”\nhttps://doi.org/10.1177/0956797610383437\nResults\nThe reanalysis gave t(40) = 1.10, p = .278.");
+  expect(revisit.verdicts["R1"] === "unverifiable" && !/retracted/.test(revisit.report.summary) && /nor those of its first two lines/.test(revisit.report.verdicts.find((x: any) => x.claim_id === "R1").rationale), "a second line quoting another title does not apply its record");
+  const oneLineRevisit = await res("Is power posing real? Revisiting “Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance” https://doi.org/10.1177/0956797610383437\nResults\nThe reanalysis gave t(40) = 1.10, p = .278.");
+  expect(oneLineRevisit.verdicts["R1"] === "unverifiable", "a one-line title quoting another title does not apply its record");
+  openalex = { title: "Correcting misinformation in older adults", publication_year: 2021, is_retracted: false };
+  const running = await res("Correcting misinformation in older adults\nRunning head: MISINFORMATION CORRECTION\nhttps://doi.org/10.1037/pag0000999\nResults\nRecall improved, t(40) = 2.10, p = .042.");
+  expect(running.verdicts["R1"] === "supported", "a running head does not stop a matching record");
+  openalex = { title: "Saccadic adaptation and error <i>correction</i>", publication_year: 2021, is_retracted: true };
+  const sacc = await res("Saccadic adaptation and error correction https://doi.org/10.1167/jov.21.5.1\nResults\nIt held, t(40) = 2.10, p = .042.");
+  expect(sacc.verdicts["R1"] === "contradicted", "a one-line title with its DOI and an <i> tag in the record still matches");
+  const front = "Sleep and memory\nA. Author\n" + "We studied sleep in a long unheaded abstract. ".repeat(60) + "\nData and materials: https://doi.org/10.17605/OSF.IO/ABCDE\nIntroduction\nText.\nResults\nRecall improved, t(40) = 2.10, p = .042.";
+  const d1 = await res(front);
+  expect(/The DOI before the first heading \(doi:10\.17605\/OSF\.IO\/ABCDE\)/.test(d1.report.summary), "a DOI after 2,000 characters of front matter is named");
+  const d2 = await res("Sleep and memory\n" + "We studied sleep in a long paste with no headings at all. ".repeat(40) + " https://doi.org/10.1111/late.1 Recall improved, t(40) = 2.10, p = .042.");
+  expect(/No DOI was printed in the first 2,000 characters \(the paste has no headings\)/.test(d2.report.summary), `a paste with no headings says where it looked (${d2.report.summary.slice(-260)})`);
+}
+
+// 18. Round 6: a question made of the target's words; disclosed post hoc procedures; a title broken over two lines.
+{
+  const res = (x: string) => run(parsePlainTextPaper(x));
+  const first = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  openalex = { title: "Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance", publication_year: 2010, is_retracted: true };
+  const question = await res("Do brief nonverbal displays affect neuroendocrine levels?\nA. Critic\nhttps://doi.org/10.1177/0956797610383437\nAbstract\nWe question the claim.\nResults\nThe reanalysis gave t(40) = 1.10, p = .278.");
+  expect(question.verdicts["R1"] === "unverifiable" && !/retracted/.test(question.report.summary), "a question made of the target's words does not take its record");
+  const target = parsePlainTextPaper("Do brief nonverbal displays affect neuroendocrine levels?\nA. Critic\nTarget article: https://doi.org/10.1177/0956797610383437\nAbstract\nx");
+  expect(target.doi === undefined, "'Target article:' before a DOI skips it");
+  openalex = { title: "Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance", publication_year: 2010, is_retracted: false };
+  const broken = await res("Power posing: Brief nonverbal displays affect\nneuroendocrine levels and risk tolerance\nhttps://doi.org/10.1177/0956797610383437\nResults\nIt held, t(40) = 2.10, p = .042.");
+  const r1 = broken.report.verdicts.find((x: any) => x.claim_id === "R1");
+  expect(r1?.status === "supported" && /its title is this paper's first two lines/.test(r1.rationale), `a title broken over two lines: supported, 'first two lines' (${r1?.rationale})`);
+  const whole = await res("Power posing: Brief nonverbal displays affect neuroendocrine levels and risk tolerance\nhttps://doi.org/10.1177/0956797610383437\nResults\nIt held, t(40) = 2.10, p = .042.");
+  expect(/its title is this paper's first line/.test(whole.report.verdicts.find((x: any) => x.claim_id === "R1")?.rationale ?? ""), "the whole title on line 1: 'is'");
+  for (const [methods, result] of [
+    ["Holm's method was applied to the six contrasts.", "The contrast was reliable, t(30) = 2.50, p = .054."],
+    ["P values were corrected for the number of tests performed.", "The contrast was reliable, t(30) = 2.50, p = .054."],
+    ["P values were adjusted for multiplicity.", "The contrast was reliable, t(30) = 2.50, p = .054."],
+    ["Post hoc comparisons used Tukey's HSD.", "Group A scored higher than group C, t(57) = 2.50, p = .040."],
+    ["Each dose was compared with placebo using Dunnett's test.", "The dose effect was t(57) = 2.50, p = .040."],
+    ["Post hoc contrasts used Scheffé's method.", "The contrast was t(76) = 2.50, p = .090."],
+    ["Pairwise tests used the Games–Howell procedure.", "The contrast was t(76) = 2.50, p = .090."],
+  ]) {
+    const r = await res(`P\nMethods\n${methods}\nResults\n${result}`);
+    expect(first(r)?.status === "inconclusive" && first(r).rationale.includes(`(Methods: “${methods}”)`), `disclosed procedure leaves the p to the reader: ${methods.slice(0, 45)} (${first(r)?.status})`);
+  }
+}
+
+// 19. Round 7: a record whose title extends the first line; wording about covariates or authors.
+{
+  const res = (x: string) => run(parsePlainTextPaper(x));
+  const first = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  openalex = { title: "Mindfulness and memory: A meta-analysis", publication_year: 2020, is_retracted: true };
+  const p1 = await res("Mindfulness and memory\nWe tested 40 adults. A prior meta-analysis found small effects (Smith, 2019; https://doi.org/10.1037/bul0000999). Recall improved, t(38) = 2.10, p = .042.");
+  const p2 = await res("Mindfulness and memory\nA. Author\nExtends https://doi.org/10.1037/bul0000999\nAbstract\nWe tested 40 adults.\nResults\nRecall improved, t(38) = 2.10, p = .042.");
+  expect([p1, p2].every((r) => r.verdicts["R1"] !== "contradicted" && !/retracted/.test(r.report.summary)), "a record whose title extends the first line is not applied");
+  const p3 = await res("Mindfulness and memory:\nA meta-analysis\nhttps://doi.org/10.1037/bul0000999\nResults\nRecall improved, t(38) = 2.10, p = .042.");
+  expect(p3.verdicts["R1"] === "contradicted", "the same title broken over two lines is applied");
+  openalex = { title: "Sleep & memory in adolescents", publication_year: 2020, is_retracted: false };
+  const amp = await res("Sleep and memory in adolescents\nhttps://doi.org/10.1111/amp.1\nResults\nRecall improved, t(38) = 2.10, p = .042.");
+  expect(amp.verdicts["R1"] === "supported", "'&' and 'and' are the same word");
+  for (const sentence of ["Dunnett and Kiefer (2015) found similar effects.", "We used the Holm and Larsen sequential priming task.", "Outliers were down-weighted with Tukey's biweight method."]) {
+    const r = await res(`P\nIntroduction\n${sentence}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    expect(first(r)?.status === "contradicted", `a surname is not correction wording: ${sentence.slice(0, 50)} (${first(r)?.status})`);
+  }
+  // A quote never stops just before words that make it something else: covariate, continuity and repeated-measures wording is no correction.
+  for (const sentence of ["We controlled for the number of comparisons participants made per day.", "Holm (2015) adjusted scores for age, and so do we.", "P values were adjusted for number of children and age.", "Cells were controlled for multiplicity of infection.", "Models accounted for multiple tests per participant.", "Models were adjusted for multiple confounders.", "Analyses controlled for multiple sclerosis subtype.", "P values were adjusted for age and sex.", "We report BMI-adjusted p values.", "For 2 x 2 tables we report continuity-corrected p values."]) {
+    const r = await res(`P\nMethods\n${sentence}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    expect(first(r)?.status === "contradicted", `not a correction, in context: ${sentence.slice(0, 50)} (${first(r)?.status}: ${first(r)?.rationale?.slice(-120)})`);
+  }
+  // Words that can describe a correction leave a larger p to the reader; the rationale quotes them whole and asserts nothing more.
+  for (const sentence of ["Familywise error inflation is a known problem in this literature.", "We corrected for the number of comparisons.", "P values were adjusted for multiplicity of testing.", "Analyses accounted for the number of tests performed.", "All p values were Bonferroni-corrected for multiple comparisons (Holm 1979)."]) {
+    const r = await res(`P\nMethods\n${sentence}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    const v = first(r);
+    expect(v?.status === "inconclusive" && /The paper has the words “[^”]+” \(Methods: “/.test(v.rationale) && /check whether they describe a correction applied to this p\.$/.test(v.rationale), `quoted words, nothing asserted: ${sentence.slice(0, 50)} (${v?.status})`);
+  }
+  for (const sentence of ["Alpha was adjusted for the number of tests.", "Holm-adjusted p values are reported.", "Pairwise contrasts used Dunnett's procedure.", "Significance levels were Bonferroni-corrected for multiple comparisons."]) {
+    const r = await res(`P\nMethods\n${sentence}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    expect(first(r)?.status === "inconclusive", `correction wording kept: ${sentence} (${first(r)?.status})`);
+  }
+}
+
+// 20. Round 10: neuroimaging corrections; the rationale asks and never asserts.
+{
+  const res = (x: string) => run(parsePlainTextPaper(x));
+  const first = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  for (const methods of ["We report FWE-corrected p values.", "Peaks survived whole-brain FWE correction.", "Results are cluster-corrected.", "We used small volume corrected p values.", "Permutation-corrected p values are reported.", "Clusters were TFCE-corrected."]) {
+    const r = await res(`fMRI\nMethods\n${methods}\nResults\nThe amygdala peak was reliable, t(23) = 4.50, p = .030.`);
+    expect(first(r)?.status === "inconclusive", `neuroimaging correction leaves the p to the reader: ${methods} (${first(r)?.status})`);
+  }
+  const own = await res("fMRI\nResults\nThe amygdala peak was reliable, t(23) = 4.50, p = .030, pFWE.");
+  expect(first(own)?.status === "inconclusive" && /Its sentence has the words “pFWE”/.test(first(own).rationale), "pFWE in the result's sentence");
+  for (const methods of ["Outliers were removed with Tukey's method (values beyond 1.5 IQR).", "Speeches by FDR were coded for optimism.", "Models controlled for the number of tests, age and sex."]) {
+    const r = await res(`Study\nMethods\n${methods}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
+    const v = first(r);
+    expect(v?.status === "contradicted" || (v?.status === "inconclusive" && /check whether they describe a correction applied to this p\.$/.test(v.rationale) && !/can describe|describes? a correction\b(?! applied)/.test(v.rationale)), `a stray match asks, never asserts: ${methods.slice(0, 40)} (${v?.status})`);
+  }
+}
+
+// 21. Round 22, from real papers and their review: numbered list lines stay text, so their correction words are still found;
+// a table caption in the body is not a heading; tables after the references are read.
+{
+  const head = "Effects of practice on Stroop interference\nA. Author, B. Author\nhttps://doi.org/10.1234/abcd.5678\n\nAbstract\nWe tested whether practice reduces Stroop interference.\n";
+  openalex = { title: "Effects of practice on Stroop interference", publication_year: 2022, is_retracted: false };
+  const c1 = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  const list = await run(parsePlainTextPaper(head + "\n2. Method\n2.4 Statistical analysis\nWe ran the following analyses:\n1. Paired t tests between the three conditions, with Bonferroni correction\nfor the three comparisons.\n2. Correlations between interference and practice time.\n\n3. Results\nInterference was smaller after practice, t(29) = 2.10, p = .13.\n"));
+  expect(c1(list)?.status === "inconclusive" && /The paper has the words “Bonferroni”/.test(c1(list).rationale), `correction words in a numbered list line are found (${c1(list)?.status})`);
+  const fig = await run(parsePlainTextPaper(head + "\nResults\nMean response times are shown in Fig.\n2. All post hoc tests used the Bonferroni correction and showed that\nthe congruent condition was faster than the neutral condition,\nt(29) = 2.10, p = .13.\n\nDiscussion\nPractice helps.\n"));
+  expect(c1(fig)?.status === "inconclusive" && c1(fig).evidence[0].startsWith("Results:"), `a wrapped line starting "2." stays in its paragraph (${c1(fig)?.status}, ${c1(fig)?.evidence[0]})`);
+  const body = await run(parsePlainTextPaper(head + "\nResults\nTable 1 Means by condition.\nCongruent\t512\nIncongruent\t580\nThe groups differed, t(29) = 2.10, p = .045.\n"));
+  expect(c1(body)?.status === "supported" && c1(body).evidence[0].startsWith("Results:"), `text after a body table caption is cited under Results (${c1(body)?.evidence[0]})`);
+  const manuscript = await run(parsePlainTextPaper(head + "\nMethod\nParticipants completed three Stroop blocks.\n\nResults\nInterference was smaller after practice than before, t(29) = 2.10, p = .13 (see Table 1).\n\nDiscussion\nPractice may reduce interference.\n\nReferences\nStroop, J. R. (1935). Studies of interference in serial verbal reactions. Journal of Experimental Psychology, 18, 643-662.\n\nTable 1\nPairwise comparisons of interference between blocks\nBlock 1 vs. Block 2: t(29) = 2.10, p = .13\nBlock 1 vs. Block 3: t(29) = 3.40, p = .006\nBlock 2 vs. Block 3: t(29) = 1.20, p = .48\nNote. p values are Bonferroni-corrected for three comparisons.\n"));
+  const ms = manuscript.report.verdicts.filter((x: any) => /^C/.test(x.claim_id));
+  expect(ms.length === 4 && ms.every((x: any) => x.status === "inconclusive") && ms.slice(1).every((x: any) => x.evidence[0].startsWith("Table 1:")), `a table after the references is read and its note quoted (${ms.map((x: any) => x.status).join(",")})`);
+}
+
+// 7. The sample paper itself still runs the scripted demo.
+{
+  const { res, verdicts } = await run(DEMO_PAPER);
+  expect(res.status === "completed" && verdicts["C1"] === "contradicted" && Object.keys(verdicts).length === 8, "sample paper still uses the scripted demo (8 verdicts)");
+}
+
+console.log(failures ? `FAILURES: ${failures}` : "ALL PASS");
+process.exit(failures ? 1 : 0);
