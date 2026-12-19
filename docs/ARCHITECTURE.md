@@ -231,4 +231,6 @@ check passes; record the command and its result in the commit or in
 - Deployment: static hosting over HTTPS that serves `apps/web/dist` with
   `Access-Control-Allow-Origin: *` on `agent-manifest.json`, `*.network.json` and
   `links.json`, and the partner site on a second origin; set `APV_METHODS_CRITIC_URL` to
-  the partner's network URL at build time.
+  the partner's network URL at build time. The host is Cloudflare Pages: each site's
+  `public/_headers` sets the CORS header there, and each site is its own Pages project
+  (so its own `*.pages.dev` origin).
