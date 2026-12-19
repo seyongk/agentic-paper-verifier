@@ -70,7 +70,7 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
       className={cx(
         "relative rounded-xl border bg-surface py-2 shadow-card transition-colors",
         tool ? "px-2.5" : "px-3",
-        external ? "border-dashed" : "",
+        data.kind === "mcp" ? "border-dotted" : external ? "border-dashed" : "",
         status === "active" ? cx(tone.border, "apv-pulse") : status === "failed" ? "border-warn" : status === "done" ? tone.border : "border-line",
         data.kind === "slot" && "opacity-70",
       )}
@@ -127,10 +127,16 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   };
   const staticEdges = new Set<string>();
 
+  // Agents without a fixed place (a helper such as effect_size_checker) join, like other sites,
+  // only once a run calls them, so the resting graph keeps its size.
+  const late: Array<[string, Omit<Data, "state">]> = [];
   for (const spec of network.definition.tools) {
     if (!isLlmAgent(spec)) continue;
     const info = AGENT_INFO[spec.name];
-    addNode(`agent:${spec.name}`, STATIC_POS[`agent:${spec.name}`] ?? { x: 0, y: 480 }, { label: humanize(spec.name), sub: info?.role ?? "Agent", tone: info?.tone ?? "accent", kind: "agent", icon: "agent" });
+    const data: Omit<Data, "state"> = { label: info?.label ?? humanize(spec.name), sub: info?.role ?? "Agent", tone: info?.tone ?? "accent", kind: "agent", icon: "agent" };
+    const fixed = STATIC_POS[`agent:${spec.name}`];
+    if (fixed) addNode(`agent:${spec.name}`, fixed, data);
+    else if (stateOf(`agent:${spec.name}`).status !== "idle") late.push([`agent:${spec.name}`, data]);
     for (const ref of spec.tools ?? []) {
       if (typeof ref !== "string") continue;
       const from = `agent:${spec.name}`;
@@ -161,7 +167,8 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
     if (!calledBy.has(target)) calledBy.set(target, source);
   }
   let callers = 0;
-  for (const [key, d] of trace.dynamicNodes) {
+  for (const [key, d] of trace.dynamicNodes) late.push([key, { label: d.label, sub: d.kind === "mcp" ? "Its tools run on that server" : "Other site", tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network", host: new URL(d.origin).host }]);
+  for (const [key, data] of late) {
     if (seen.has(key)) continue;
     const from = calledBy.get(key);
     const src = from === undefined ? undefined : nodes.find((n) => n.id === from)?.position;
@@ -174,7 +181,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
       const row = nodes.filter((n) => n.position.y === y);
       pos = { x: row.length ? Math.max(...row.map((n) => n.position.x + widthOf(n.data.kind))) + ROW_GAP : src.x, y };
     }
-    addNode(key, pos, { label: d.label, sub: d.kind === "mcp" ? "MCP server" : "Other site", tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network", host: new URL(d.origin).host });
+    addNode(key, pos, data);
   }
 
   const byId = new Map(nodes.map((n) => [n.id, n]));
@@ -284,6 +291,7 @@ export function AgentGraph({ session, theme, className }: { session: Session; th
         <div className="hidden items-center gap-3 text-[11px] text-muted sm:flex">
           <Legend className="border-line" label="On this site" />
           <Legend className="border-dashed border-peer" label="Other site, runs in your browser" />
+          {session.events.some((e) => e.type === "tool.called" && e.kind === "mcp") && <Legend className="border-dotted border-peer" label="MCP server, runs on its site" />}
         </div>
       }
     >

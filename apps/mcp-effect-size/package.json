@@ -1,0 +1,15 @@
+{
+  "name": "@apv/mcp-effect-size",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "description": "An MCP server on its own origin (Cloudflare Workers) with effect size and power checks for t tests.",
+  "scripts": {
+    "typecheck": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/server": "2.4.0",
+    "agents": "0.37.0",
+    "zod": "4.6.7"
+  }
+}

@@ -22,9 +22,15 @@ A Verification Lead plans the check and delegates to three agents:
 | Evidence & Code Verifier | Recomputes reported test results, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
+When a claim rests on an effect size or on statistical power, the Verifier hands it to an
+Effect Size Checker. That agent's tools come from an MCP server on another origin
+(`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), which checks a reported Cohen's d against its t test and
+computes a t test's power.
+
 The Lead can also ask Methods Critic, a partner network on another site
 (<https://apv-methods-critic.pages.dev/>), about the study design. The page asks the visitor
-before an agent loads a partner network or looks up a DOI on OpenAlex.
+before an agent loads a partner network, connects to or calls the MCP server, or looks up a DOI
+on OpenAlex.
 
 The site offers three ways to run:
 
@@ -117,6 +123,7 @@ whether a reported result is consistent, but not have its own paper read.
 | `packages/core` | `@apv/core`: the browser runtime and the verifier domain (`@apv/core/verifier`). The runtime covers validation, the agent loop, model routers, consent, limits, peer networks and the coded-tool sandbox. |
 | `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, end-to-end tests in `test/` |
 | `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
+| `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
 | `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
 | `docs/ARCHITECTURE.md` | The contracts: published files, runtime API, safety rules, modes and deployment |
 

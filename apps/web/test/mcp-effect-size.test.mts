@@ -1,0 +1,113 @@
+// The Effect Size MCP server through the real runtime: evidence_verifier hands a d to
+// effect_size_checker, whose tools come from the MCP server after the visitor agrees. The
+// server is the Worker's own fetch handler, reached through a fake fetch (no network).
+import assert from "node:assert/strict";
+import { fileURLToPath } from "node:url";
+import { readFile } from "node:fs/promises";
+import { AgentRuntime, ScriptedRouter, loadNetwork, loadSite, resolveLimits, type ConsentRequest, type ModelRequest } from "../../../packages/core/src/index.ts";
+import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
+import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
+import worker from "../../../apps/mcp-effect-size/src/index.ts";
+
+const ROOT = fileURLToPath(new URL("../../../apps/web/public", import.meta.url));
+const files: Record<string, string> = {
+  "http://localhost:5173/agent-manifest.json": `${ROOT}/agent-manifest.json`,
+  "http://localhost:5173/paper_verifier.network.json": `${ROOT}/paper_verifier.network.json`,
+  "http://localhost:5173/verifier-tools.js": `${ROOT}/verifier-tools.js`,
+};
+const definition = JSON.parse(await readFile(files["http://localhost:5173/paper_verifier.network.json"]!, "utf8"));
+const MCP_URL: string = definition.tools.find((a: { name: string }) => a.name === "effect_size_checker").tools[0];
+const MCP_ORIGIN = new URL(MCP_URL).origin;
+
+let mcpRequests = 0;
+const ctx = { waitUntil() {}, passThroughOnException() {}, props: {} } as never;
+const fakeFetch = (async (input: RequestInfo | URL, init?: RequestInit) => {
+  const url = String(input);
+  if (url === "http://localhost:5173/links.json") return new Response(JSON.stringify({ version: 1, networks: {} }));
+  if (url === MCP_URL) {
+    mcpRequests++;
+    // The Workers runtime sets Host and the browser sets Origin; Node's Request does neither.
+    const headers = new Headers(init?.headers);
+    headers.set("Host", new URL(url).host);
+    headers.set("Origin", "http://localhost:5173");
+    return worker.fetch(new Request(url, { ...init, headers }), {}, ctx);
+  }
+  const f = files[url];
+  if (!f) return new Response("not found", { status: 404 });
+  return new Response(await readFile(f, "utf8"));
+}) as typeof fetch;
+
+const system = (req: ModelRequest) => (req.messages[0]?.role === "system" ? String(req.messages[0].content) : "");
+const lastTool = (req: ModelRequest) => [...req.messages].reverse().find((m) => m.role === "tool");
+const offered: string[][] = [];
+const policy = (req: ModelRequest) => {
+  const s = system(req);
+  const done = lastTool(req);
+  if (s.includes("You lead the verification desk")) return done ? { text: String(done.content) } : { toolCalls: [{ name: "evidence_verifier", arguments: { claims: "C1: t(58) = 2.10, d = 0.54, two groups of 30" } }] };
+  if (s.includes("You verify claims")) return done ? { text: String(done.content) } : { toolCalls: [{ name: "effect_size_checker", arguments: { request: "independent groups, t = 2.10, n1 = 30, n2 = 30, reported d = 0.54" } }] };
+  if (s.includes("You check effect sizes")) {
+    offered.push((req.tools ?? []).map((t) => t.function.name));
+    if (done) return { text: `check_effect_size: ${String(done.content)}` };
+    if (!(req.tools ?? []).some((t) => t.function.name === "check_effect_size")) return { text: "The Effect Size MCP server is not available in this run." };
+    return { toolCalls: [{ name: "check_effect_size", arguments: { design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.54" } }] };
+  }
+  return { text: "?" };
+};
+
+const site = await loadSite("http://localhost:5173/", fakeFetch);
+async function run(approve: boolean) {
+  const asked: ConsentRequest[] = [];
+  const network = await loadNetwork(site, "paper_verifier", { fetch: fakeFetch, siteActions: new Set(VERIFIER_ACTIONS), codedTools: true });
+  const runtime = new AgentRuntime({
+    pageOrigin: "http://localhost:5173",
+    router: new ScriptedRouter(policy, { thinkMs: 0, chunkDelayMs: 0 }),
+    consent: { request: async (r) => (asked.push(r), { approved: approve, scope: "once" }) },
+    limits: resolveLimits({}),
+    actions: createVerifierActions({ origin: "http://localhost:5173", getPaper: () => DEMO_PAPER, onReport: () => {}, fetch: fakeFetch }),
+    peerPolicy: site.manifest.peer_policy,
+    allowedPeers: site.manifest.allowed_peers ?? [],
+    fetch: fakeFetch,
+  });
+  return { res: await runtime.run({ network, input: "Is the effect size right?" }), asked };
+}
+
+const cases: [string, () => Promise<void>][] = [
+  ["the verifier reaches the MCP tools after two consents and gets the recomputed d", async () => {
+    mcpRequests = 0;
+    offered.length = 0;
+    const { res, asked } = await run(true);
+    assert.equal(res.status, "completed");
+    assert.deepEqual(asked.map((a) => `${a.kind} ${a.origin}`), [`mcp_discovery ${MCP_ORIGIN}`, `mcp_call ${MCP_ORIGIN}`]);
+    assert.ok(offered[0]!.includes("check_effect_size") && offered[0]!.includes("power_t_test"), offered[0]!.join(","));
+    assert.match(res.answer, /t = 2\.10 gives d = 0\.541–0\.544 .*consistent with the reported d = 0\.54/);
+    assert.ok(mcpRequests >= 3, `${mcpRequests} MCP requests`);
+  }],
+  ["declined: the server is never contacted and the agent runs without its tools", async () => {
+    mcpRequests = 0;
+    offered.length = 0;
+    const { res, asked } = await run(false);
+    assert.equal(res.status, "completed");
+    assert.deepEqual(asked.map((a) => a.kind), ["mcp_discovery"]);
+    assert.equal(mcpRequests, 0);
+    assert.ok(!offered[0]!.includes("check_effect_size"));
+    assert.match(res.answer, /not available/);
+  }],
+  ["the server refuses an opaque Origin and answers a web Origin with CORS", async () => {
+    const post = (origin: string) => worker.fetch(new Request(MCP_URL, { method: "POST", headers: { Host: new URL(MCP_URL).host, Origin: origin, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) }), {}, ctx);
+    assert.equal((await post("null")).status, 403);
+    const ok = await post("https://another-site.example");
+    assert.equal(ok.headers.get("access-control-allow-origin"), "*");
+  }],
+];
+let failed = 0;
+for (const [name, fn] of cases) {
+  try {
+    await fn();
+    console.log("PASS", name);
+  } catch (e) {
+    failed++;
+    console.log("FAIL", name, (e as Error).message);
+  }
+}
+console.log(failed ? `${failed} FAILED` : "ALL PASS");
+process.exit(failed ? 1 : 0);

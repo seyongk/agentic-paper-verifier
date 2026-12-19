@@ -1,0 +1,82 @@
+// Effect size and power math behind the Effect Size MCP server, against published reference values.
+import assert from "node:assert/strict";
+import { checkEffectSize, noncentralTCdf, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+
+const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got} vs ${want}`);
+const cases: [string, () => void][] = [
+  // R pwr.t.test(n = 64, d = 0.5) and pwr.t.test(n = 26, d = 0.8): 0.8014596 and 0.8074866 (Cohen 1988 table 2.3.5 gives n = 64 and 26 for 80%).
+  ["power matches pwr.t.test", () => {
+    near(powerTTest({ design: "independent", d: 0.5, n1: 64, n2: 64 }).power, 0.8015, 1e-4, "n64 d.5");
+    near(powerTTest({ design: "independent", d: 0.8, n1: 26, n2: 26 }).power, 0.8075, 1e-4, "n26 d.8");
+    assert.equal(powerTTest({ design: "independent", d: 0.5, n1: 20, n2: 20 }).n_for_80_percent, 64);
+  }],
+  // Simulated with 400,000 draws of (Z + delta) / sqrt(chi2_df / df): 0.8083, 0.0821, 0.0699, 0.8993.
+  ["noncentral t CDF agrees with simulation", () => {
+    near(noncentralTCdf(2, 10, 1), 0.8083, 0.003, "t=2 df=10 ncp=1");
+    near(noncentralTCdf(-1, 5, 0.5), 0.0821, 0.003, "t=-1 df=5 ncp=.5");
+    near(noncentralTCdf(1.5, 20, 3), 0.0699, 0.003, "t=1.5 df=20 ncp=3");
+    near(noncentralTCdf(0.3, 4, -1), 0.8993, 0.003, "t=.3 df=4 ncp=-1");
+    near(noncentralTCdf(1.7, 12, 0), 1 - 0.5 * 0.11486, 1e-4, "central t");
+  }],
+  ["one-tailed power is higher than two-tailed", () => {
+    assert.ok(powerTTest({ design: "paired", d: 0.4, n1: 30, tails: 1 }).power > powerTTest({ design: "paired", d: 0.4, n1: 30 }).power);
+  }],
+  ["d from t allows rounding of both numbers", () => {
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.54" }).status, "consistent");
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.80" }).status, "inconsistent");
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.53" }).status, "consistent_as_hedges_g");
+    assert.equal(checkEffectSize({ design: "one_sample", t: "−3.00", n1: 25, reported_d: "0.6" }).status, "consistent");
+    assert.equal(checkEffectSize({ design: "paired", t: "3.00", n1: 25, reported_d: "0.90" }).status, "unclear");
+  }],
+  // Rosenthal's d = 2t/√df: t(38) = 2.10 gives 0.681, while d_s with 20 per group is 0.662–0.666.
+  ["a d from 2t/√df is not called an error", () => {
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 20, n2: 20, reported_d: "0.68" }).status, "consistent_with_approximation");
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 20, n2: 20, reported_d: "0.90" }).status, "inconsistent");
+  }],
+  // A Welch t with a pooled-SD d is unclear; a d no Welch t could give is still an error.
+  ["unequal groups: Welch's t within its bound is unclear, a d outside it is inconsistent", () => {
+    for (const [n1, n2, s1, s2] of [[20, 60, 1, 3], [20, 60, 3, 1], [30, 31, 0.2, 2], [12, 40, 1, 1.0001]] as const) {
+      const diff = 0.6;
+      const welch = diff / Math.sqrt(s1 ** 2 / n1 + s2 ** 2 / n2);
+      const pooled = diff / Math.sqrt(((n1 - 1) * s1 ** 2 + (n2 - 1) * s2 ** 2) / (n1 + n2 - 2));
+      const r = checkEffectSize({ design: "independent", t: welch.toFixed(2), n1, n2, reported_d: pooled.toFixed(2) });
+      assert.notEqual(r.status, "inconsistent", `${n1}/${n2} sd ${s1}/${s2}: ${r.explanation}`);
+    }
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 31, reported_d: "1.50" }).status, "inconsistent");
+    assert.equal(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 31, reported_d: "0.10" }).status, "inconsistent");
+    // Hedges' g from a Welch t with small unequal groups (12/6, SDs 2 and 0.05): g = 0.86 lies below the d-only band (0.903 up).
+    {
+      const [n1, n2, s1, s2, diff] = [12, 6, 2, 0.05, 1.5];
+      const welch = diff / Math.sqrt(s1 ** 2 / n1 + s2 ** 2 / n2);
+      const df = n1 + n2 - 2;
+      const g = (diff / Math.sqrt(((n1 - 1) * s1 ** 2 + (n2 - 1) * s2 ** 2) / df)) * (1 - 3 / (4 * df - 1));
+      assert.notEqual(checkEffectSize({ design: "independent", t: welch.toFixed(2), n1, n2, reported_d: g.toFixed(2) }).status, "inconsistent");
+    }
+    // 2t/√df is for equal groups only.
+    assert.notEqual(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 31, reported_d: "0.54" }).status, "consistent_with_approximation");
+  }],
+  // At df = 1 the old approximate J was 0, so any small number passed as g.
+  ["Hedges' g is not offered at tiny df", () => {
+    assert.equal(checkEffectSize({ design: "one_sample", t: "5.0", n1: 2, reported_d: "0" }).status, "inconsistent");
+    near(checkEffectSize({ design: "independent", t: "2.10", n1: 30, n2: 30, reported_d: "0.53" }).status === "consistent_as_hedges_g" ? 1 : 0, 1, 0, "g at df 58");
+  }],
+  // Critical t for df = 1 at alpha = 1e-4 is about 6366, above the old search limit of 1000.
+  ["power at tiny df and alpha is not overstated", () => {
+    const p = powerTTest({ design: "paired", d: 1, n1: 2, alpha: 1e-4 }).power;
+    assert.ok(p < 1e-3, `power ${p}`);
+  }],
+  ["blank numbers are refused", () => {
+    assert.throws(() => checkEffectSize({ design: "independent", t: "", n1: 30, n2: 30, reported_d: " " }), /not a number/);
+  }],
+  ["bad input is refused, not guessed", () => {
+    assert.throws(() => checkEffectSize({ design: "independent", t: "2.10", n1: 30, reported_d: "0.54" }), /n2/);
+    assert.throws(() => powerTTest({ design: "independent", d: 0, n1: 30, n2: 30 }), /non-zero/);
+    assert.throws(() => checkEffectSize({ design: "one_sample", t: "abc", n1: 30, reported_d: "0.5" }), /not a number/);
+  }],
+];
+let failed = 0;
+for (const [name, fn] of cases) {
+  try { fn(); console.log("PASS", name); } catch (e) { failed++; console.log("FAIL", name, (e as Error).message); }
+}
+console.log(failed ? `${failed} FAILED` : "ALL PASS");
+process.exit(failed ? 1 : 0);

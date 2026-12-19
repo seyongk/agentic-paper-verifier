@@ -1,0 +1,215 @@
+/**
+ * Effect size and power checks for t tests, served to other sites by the Effect Size MCP server
+ * (apps/mcp-effect-size).
+ *
+ * - Cohen's d from t (Lakens, 2013, Front Psychol 4:863, eqs. 2 and 7): independent groups
+ *   d_s = t·√(1/n1 + 1/n2); one sample or paired d_z = t/√n. Hedges' g = d·(1 − 3/(4·df − 1)).
+ *   Rounding is allowed for as statcheck does for p: the printed t and d each stand for an
+ *   interval half a unit of their last decimal wide, and they agree when the intervals meet.
+ *   A mismatch is not called an error when a common alternative explains it: d = 2t/√df
+ *   (Rosenthal, 1991), which papers use for equal groups; with unequal groups, Welch's t, whose
+ *   pooled-SD d lies within a range the group sizes bound (with equal groups Welch's t equals
+ *   Student's).
+ * - Power of a t test from the noncentral t distribution, as G*Power and R's pwr.t.test
+ *   compute it. Noncentral t CDF: Lenth (1989), Appl Stat 38:185–189 (AS 243).
+ */
+import { decimalsOf, incompleteBeta, logGamma, pValue, upperIncompleteGamma } from "./stats.ts";
+
+export type TDesign = "independent" | "paired" | "one_sample";
+
+export interface EffectSizeInput {
+  design: TDesign;
+  /** The t statistic as printed, e.g. "2.10". */
+  t: string;
+  /** Group sizes for independent groups; `n1` alone is the number of pairs or the sample size otherwise. */
+  n1: number;
+  n2?: number;
+  /** The reported Cohen's d (or g) as printed, e.g. "0.54". */
+  reported_d: string;
+}
+
+export interface EffectSizeResult {
+  status: "consistent" | "consistent_as_hedges_g" | "consistent_with_approximation" | "inconsistent" | "unclear";
+  recomputed_d: { low: number; high: number };
+  explanation: string;
+}
+
+const round = (x: number, k = 3) => Math.round(x * 10 ** k) / 10 ** k;
+const half = (text: string) => 0.5 * 10 ** -decimalsOf(text);
+
+function parseNumber(text: string, what: string): number {
+  const v = text.trim() === "" ? Number.NaN : Number(text.trim().replace("−", "-"));
+  if (!Number.isFinite(v)) throw new RangeError(`${what} "${text}" is not a number.`);
+  return v;
+}
+
+function sizes(design: TDesign, n1: number, n2: number | undefined): { df: number; scale: number } {
+  if (!Number.isInteger(n1) || n1 < 2) throw new RangeError("n1 must be an integer of at least 2.");
+  if (design === "independent") {
+    if (n2 === undefined || !Number.isInteger(n2) || n2 < 2) throw new RangeError("Independent groups need n2, an integer of at least 2.");
+    return { df: n1 + n2 - 2, scale: Math.sqrt(1 / n1 + 1 / n2) };
+  }
+  return { df: n1 - 1, scale: 1 / Math.sqrt(n1) };
+}
+
+/** Whether a reported d agrees with the d its t test and sample sizes imply. Signs are ignored: papers orient d and t differently. */
+export function checkEffectSize(input: EffectSizeInput): EffectSizeResult {
+  const t = Math.abs(parseNumber(input.t, "t"));
+  const d = Math.abs(parseNumber(input.reported_d, "reported_d"));
+  const { df, scale } = sizes(input.design, input.n1, input.n2);
+  const tLow = Math.max(0, t - half(input.t));
+  const tHigh = t + half(input.t);
+  const dLow = d - half(input.reported_d);
+  const dHigh = d + half(input.reported_d);
+  const fromT = { low: tLow * scale, high: tHigh * scale };
+  const meets = (lo: number, hi: number) => hi + 1e-9 >= dLow && lo - 1e-9 <= dHigh;
+  const recomputed = { low: round(fromT.low), high: round(fromT.high) };
+  const range = recomputed.low === recomputed.high ? `${recomputed.low}` : `${recomputed.low}–${recomputed.high}`;
+  const formula = input.design === "independent" ? `t·√(1/n1 + 1/n2) with n1 = ${input.n1}, n2 = ${input.n2}` : `t/√n with n = ${input.n1}`;
+  if (meets(fromT.low, fromT.high)) {
+    return { status: "consistent", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}), consistent with the reported d = ${input.reported_d}.` };
+  }
+  // Exact small-sample correction (Hedges, 1981); below df = 4 it shrinks d so far that almost any
+  // smaller number would pass as g.
+  const j = Math.exp(logGamma(df / 2) - 0.5 * Math.log(df / 2) - logGamma((df - 1) / 2));
+  if (df >= 4 && meets(fromT.low * j, fromT.high * j)) {
+    return { status: "consistent_as_hedges_g", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}); the reported ${input.reported_d} matches Hedges' g (d × ${round(j, 4)}), not d.` };
+  }
+  if (input.design === "independent" && input.n1 === input.n2) {
+    const r = Math.sqrt(df);
+    if (meets((2 * tLow) / r, (2 * tHigh) / r)) {
+      return { status: "consistent_with_approximation", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}); the reported ${input.reported_d} matches the approximation d = 2t/√df with df = ${df}, which is exact only for equal groups.` };
+    }
+  }
+  if (input.design === "independent" && input.n1 !== input.n2) {
+    // A Welch t is R times the pooled t, where R² lies between the limits below (one group's SD
+    // going to 0), so the pooled-SD d it stands for is bounded too.
+    const n1 = input.n1;
+    const n2 = input.n2 as number;
+    const big = n1 + n2;
+    const r1 = Math.sqrt(((n1 - 1) * big) / ((big - 2) * n2));
+    const r2 = Math.sqrt(((n2 - 1) * big) / ((big - 2) * n1));
+    // The lower end also allows a Hedges' g, as above.
+    const low = ((tLow * scale) / Math.max(r1, r2)) * (df >= 4 ? j : 1);
+    if (meets(low, (tHigh * scale) / Math.min(r1, r2))) {
+      return { status: "unclear", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}), not the reported ${input.reported_d}. With unequal groups, a Welch t test can give it (the d or g it allows here is ${round(low)}–${round((tHigh * scale) / Math.min(r1, r2))}), so check the means and SDs before calling it an error.` };
+    }
+  }
+  if (input.design === "paired") {
+    return { status: "unclear", recomputed_d: recomputed, explanation: `t = ${input.t} gives d_z = ${range} (${formula}), not the reported ${input.reported_d}. Paired designs also use d_av or d_rm, which need the correlation between measures, so this alone is not an error.` };
+  }
+  return { status: "inconsistent", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}), not the reported d = ${input.reported_d}, even allowing for rounding.` };
+}
+
+/** P(Z > x) for a standard normal Z. */
+function normalUpper(x: number): number {
+  const tail = 0.5 * upperIncompleteGamma(0.5, (x * x) / 2);
+  return x >= 0 ? tail : 1 - tail;
+}
+
+/** P(T ≤ t) for noncentral t with `df` degrees of freedom and noncentrality `delta` (AS 243). */
+export function noncentralTCdf(t: number, df: number, delta: number): number {
+  const negative = t < 0;
+  const tt = negative ? -t : t;
+  const del = negative ? -delta : delta;
+  let tnc = 0;
+  const x = (tt * tt) / (tt * tt + df);
+  if (x > 0) {
+    const lambda = del * del;
+    let p = 0.5 * Math.exp(-0.5 * lambda);
+    let q = Math.sqrt(2 / Math.PI) * p * del;
+    let s = 0.5 - p;
+    let a = 0.5;
+    const b = 0.5 * df;
+    const rxb = (1 - x) ** b;
+    const albeta = 0.5 * Math.log(Math.PI) + logGamma(b) - logGamma(a + b);
+    let xodd = incompleteBeta(x, a, b);
+    let godd = 2 * rxb * Math.exp(a * Math.log(x) - albeta);
+    let xeven = 1 - rxb;
+    let geven = b * x * rxb;
+    tnc = p * xodd + q * xeven;
+    for (let en = 1; en <= 1000; en++) {
+      a += 1;
+      xodd -= godd;
+      xeven -= geven;
+      godd *= (x * (a + b - 1)) / a;
+      geven *= (x * (a + b - 0.5)) / (a + 0.5);
+      p *= lambda / (2 * en);
+      q *= lambda / (2 * en + 1);
+      s -= p;
+      tnc += p * xodd + q * xeven;
+      if (2 * s * (xodd - godd) <= 1e-12) break;
+    }
+  }
+  tnc += normalUpper(del);
+  const cdf = negative ? 1 - tnc : tnc;
+  return Math.min(1, Math.max(0, cdf));
+}
+
+/** The t with two-tailed p equal to `p` at `df` degrees of freedom. */
+function tQuantileTwoTailed(p: number, df: number): number {
+  let lo = 0;
+  let hi = 1000;
+  while (pValue("t", hi, df) > p && hi < 1e12) hi *= 10;
+  for (let i = 0; i < 200; i++) {
+    const mid = (lo + hi) / 2;
+    if (pValue("t", mid, df) > p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+export interface PowerInput {
+  design: TDesign;
+  /** Cohen's d, the effect the test is meant to detect. */
+  d: number;
+  n1: number;
+  n2?: number;
+  alpha?: number;
+  tails?: 1 | 2;
+}
+
+export interface PowerResult {
+  power: number;
+  /** Per group for independent groups, else pairs or participants, that would give 80% power at this d. */
+  n_for_80_percent: number | null;
+  explanation: string;
+}
+
+function powerOf(design: TDesign, d: number, n1: number, n2: number | undefined, alpha: number, tails: 1 | 2): number {
+  const { df, scale } = sizes(design, n1, n2);
+  const ncp = Math.abs(d) / scale;
+  const crit = tQuantileTwoTailed(tails === 2 ? alpha : 2 * alpha, df);
+  const upper = 1 - noncentralTCdf(crit, df, ncp);
+  return tails === 2 ? upper + noncentralTCdf(-crit, df, ncp) : upper;
+}
+
+/** Power of a t test to detect `d` with these sample sizes, and the size that would give 80%. */
+export function powerTTest(input: PowerInput): PowerResult {
+  const alpha = input.alpha ?? 0.05;
+  const tails = input.tails ?? 2;
+  if (!(alpha > 0 && alpha < 0.5)) throw new RangeError("alpha must be between 0 and 0.5.");
+  if (!(Math.abs(input.d) > 0 && Math.abs(input.d) <= 10)) throw new RangeError("d must be non-zero and at most 10 in size.");
+  const power = powerOf(input.design, input.d, input.n1, input.n2, alpha, tails);
+  // The size for 80%: equal groups for independent designs, found by bisection (power rises with n).
+  const at = (n: number) => powerOf(input.design, input.d, n, input.design === "independent" ? n : undefined, alpha, tails);
+  let needed: number | null = null;
+  if (at(100000) >= 0.8) {
+    let lo = 2;
+    let hi = 100000;
+    while (lo < hi) {
+      const mid = Math.floor((lo + hi) / 2);
+      if (at(mid) >= 0.8) hi = mid;
+      else lo = mid + 1;
+    }
+    needed = lo;
+  }
+  const sample = input.design === "independent" ? `n1 = ${input.n1}, n2 = ${input.n2}` : `n = ${input.n1}`;
+  const unit = input.design === "independent" ? " per group" : input.design === "paired" ? " pairs" : "";
+  const need = needed === null ? "" : ` About ${needed}${unit} would give 80% power.`;
+  return {
+    power: round(power, 4),
+    n_for_80_percent: needed,
+    explanation: `A ${tails}-tailed ${input.design.replace("_", "-")} t test at alpha = ${alpha} with ${sample} has ${(power * 100).toFixed(1)}% power to detect d = ${Math.abs(input.d)}.${need}`,
+  };
+}

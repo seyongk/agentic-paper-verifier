@@ -1,0 +1,96 @@
+/**
+ * Effect Size MCP server: a stateless MCP endpoint at /mcp on its own origin, so agentic sites
+ * can call two t-test checks from the visitor's browser. The math is @apv/core's
+ * (packages/core/src/verifier/effect.ts); this file only exposes it over MCP.
+ */
+import { createMcpHandler } from "agents/mcp/server";
+import { McpServer } from "@modelcontextprotocol/server";
+import { z } from "zod";
+import { checkEffectSize, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+
+const design = z.enum(["independent", "paired", "one_sample"]).describe('"independent" for two groups, "paired" for repeated measures, "one_sample" against a fixed value.');
+
+const text = (value: unknown) => ({ content: [{ type: "text" as const, text: JSON.stringify(value) }] });
+const failure = (err: unknown) => ({ content: [{ type: "text" as const, text: err instanceof Error ? err.message : String(err) }], isError: true });
+
+function createServer() {
+  const server = new McpServer({ name: "apv-effect-size", version: "0.1.0" });
+  server.registerTool(
+    "check_effect_size",
+    {
+      description:
+        "Whether a reported Cohen's d agrees with the d its t test and sample sizes imply (Lakens 2013), allowing for rounding of both printed numbers. Status inconsistent is an error; consistent_with_approximation (d = 2t/√df) and unclear (paired designs, unequal groups) are not. Copy t and d exactly as printed.",
+      inputSchema: z.object({
+        design,
+        t: z.string().describe('The t statistic as printed, e.g. "2.10".'),
+        n1: z.number().int().min(2).describe("Size of group 1; for paired or one-sample designs, the number of pairs or participants."),
+        n2: z.number().int().min(2).optional().describe("Size of group 2 (independent groups only)."),
+        reported_d: z.string().describe('The reported d as printed, e.g. "0.54".'),
+      }),
+    },
+    async (args) => {
+      try {
+        return text(checkEffectSize({ design: args.design, t: args.t, n1: args.n1, ...(args.n2 === undefined ? {} : { n2: args.n2 }), reported_d: args.reported_d }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+  server.registerTool(
+    "power_t_test",
+    {
+      description:
+        "Power of a t test to detect an effect of size d with these sample sizes (noncentral t, as G*Power and R pwr.t.test), and the sample size that would give 80% power.",
+      inputSchema: z.object({
+        design,
+        d: z.number().describe("Cohen's d to detect."),
+        n1: z.number().int().min(2).describe("Size of group 1; for paired or one-sample designs, the number of pairs or participants."),
+        n2: z.number().int().min(2).optional().describe("Size of group 2 (independent groups only)."),
+        alpha: z.number().optional().describe("Significance level; 0.05 if left out."),
+        tails: z.union([z.literal(1), z.literal(2)]).optional().describe("1 or 2; 2 if left out."),
+      }),
+    },
+    async (args) => {
+      try {
+        return text(
+          powerTTest({
+            design: args.design,
+            d: args.d,
+            n1: args.n1,
+            ...(args.n2 === undefined ? {} : { n2: args.n2 }),
+            ...(args.alpha === undefined ? {} : { alpha: args.alpha }),
+            ...(args.tails === undefined ? {} : { tails: args.tails }),
+          }),
+        );
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+  return server;
+}
+
+const handler = createMcpHandler(createServer, {
+  // Any agentic site may call these tools from a visitor's browser. They hold no state, no
+  // credentials and no user data, so the DNS-rebinding risk the default Origin allowlist guards
+  // against (a page reaching a private server) does not apply; the check below still refuses
+  // Origins that are not http(s) web origins, as the handler would.
+  allowedOriginHostnames: "*",
+});
+
+export default {
+  fetch(request: Request, env: unknown, ctx: Parameters<typeof handler>[2]): Promise<Response> | Response {
+    const origin = request.headers.get("Origin");
+    if (origin !== null) {
+      let ok = false;
+      try {
+        const u = new URL(origin);
+        ok = (u.protocol === "https:" || u.protocol === "http:") && u.origin === origin;
+      } catch {
+        ok = false;
+      }
+      if (!ok) return new Response("Forbidden origin", { status: 403 });
+    }
+    return handler(request, env, ctx);
+  },
+};
