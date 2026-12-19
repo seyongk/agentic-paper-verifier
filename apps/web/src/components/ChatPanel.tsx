@@ -5,7 +5,7 @@ import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
-import { Badge, Button, Panel, cx } from "./ui.tsx";
+import { Badge, Button, Panel } from "./ui.tsx";
 
 const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
 
@@ -175,7 +175,6 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
                     })}
                   </ul>
                 )}
-                <ConfidenceBar value={v.confidence} />
               </div>
             </details>
           </li>
@@ -185,15 +184,3 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
   );
 }
 
-function ConfidenceBar({ value }: { value: number }) {
-  const pct = Math.round(Math.max(0, Math.min(1, value)) * 100);
-  return (
-    <div className="flex items-center gap-2 text-[11px]">
-      <span>Confidence</span>
-      <span className="h-1.5 w-24 overflow-hidden rounded-full bg-surface-2">
-        <span className={cx("block h-full rounded-full bg-accent")} style={{ width: `${pct}%` }} />
-      </span>
-      <span>{pct}%</span>
-    </div>
-  );
-}

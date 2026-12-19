@@ -18,7 +18,7 @@ export type ReportStatus = "supported" | "contradicted" | "inconclusive" | "unve
 export interface PublishedReport {
   title: string;
   summary: string;
-  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; confidence: number; rationale: string; evidence: string[] }>;
+  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; rationale: string; evidence: string[] }>;
 }
 
 export interface VerifierEnvironment {
@@ -164,7 +164,6 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
                 claim_id: { type: "string" },
                 claim: { type: "string" },
                 status: { type: "string", enum: ["supported", "contradicted", "inconclusive", "unverifiable"] },
-                confidence: { type: "number", minimum: 0, maximum: 1 },
                 rationale: { type: "string" },
                 evidence: {
                   type: "array",
@@ -173,7 +172,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
                   description: 'At least one item from the findings. Cite code as "path line N: ..." and paper text as the section heading, a colon and the quote, such as "Methods: ...", so the reader can jump there.',
                 },
               },
-              required: ["claim_id", "claim", "status", "confidence", "rationale", "evidence"],
+              required: ["claim_id", "claim", "status", "rationale", "evidence"],
             },
           },
         },
@@ -188,7 +187,6 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
             claim_id: String(o["claim_id"] ?? ""),
             claim: String(o["claim"] ?? ""),
             status: (["supported", "contradicted", "inconclusive", "unverifiable"].includes(String(o["status"])) ? o["status"] : "inconclusive") as ReportStatus,
-            confidence: Math.min(1, Math.max(0, Number(o["confidence"] ?? 0.5))),
             rationale: String(o["rationale"] ?? ""),
             evidence: Array.isArray(o["evidence"]) ? o["evidence"].map(String) : [],
           };
