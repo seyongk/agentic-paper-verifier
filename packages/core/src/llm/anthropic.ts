@@ -196,15 +196,24 @@ export class AnthropicRouter implements LlmRouter {
     }
 
     const host = new URL(this.origin).host;
-    let message: Anthropic.Beta.BetaMessage;
+    let message: Anthropic.Beta.BetaMessage | undefined;
     let received = false;
+    let stopped = false;
     try {
       const stream = client.beta.messages.stream(params, resend ? { signal, maxRetries: 0 } : { signal });
-      for await (const event of stream) {
-        received = true;
-        if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield { type: "text", delta: event.delta.text };
+      try {
+        for await (const event of stream) {
+          received = true;
+          if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield { type: "text", delta: event.delta.text };
+          // message_delta carries the stop reason and comes after every content block has closed.
+          if (event.type === "message_delta" && event.delta.stop_reason) stopped = true;
+        }
+        message = await stream.finalMessage();
+      } catch (err) {
+        // A drop after the stop reason loses only message_stop: the turn is complete, so use it.
+        if (!(stopped && !signal.aborted && err instanceof Sdk.APIConnectionError && stream.currentMessage?.stop_reason)) throw err;
+        message = stream.currentMessage;
       }
-      message = await stream.finalMessage();
     } catch (err) {
       if (signal.aborted) throw signal.reason ?? err;
       // The connection broke after the answer began. The SDK raises APIConnectionError for a body
