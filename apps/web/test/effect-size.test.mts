@@ -1,6 +1,6 @@
 // Effect size and power math behind the Effect Size MCP server, against published reference values.
 import assert from "node:assert/strict";
-import { checkEffectSize, checkEtaSquared, noncentralTCdf, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+import { checkCramersV, checkEffectSize, checkEtaSquared, noncentralTCdf, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got} vs ${want}`);
 const cases: [string, () => void][] = [
@@ -97,6 +97,28 @@ const cases: [string, () => void][] = [
     assert.equal(at(".04", "1.50", 2, 88.82).status, "unclear");
     assert.equal(at(".04", "1.50", 2, 89).status, "inconsistent");
     assert.throws(() => at(""), RangeError);
+  }],
+  // V = √(χ² / (N·(k − 1))): χ²(2, N = 90) = 6.10 in a 3×2 table (k = 2) means 6.095–6.105, so V = 0.26023–0.26045.
+  // χ²(4, N = 200) = 12.40 in a 3×3 table (k = 3): V = √(12.395/400) to √(12.405/400) = 0.17603–0.17610; w = √(χ²/200) = 0.24895–0.24905.
+  ["Cramér's V from chi-square, with rounding", () => {
+    const at = (reported: string, chi2 = "6.10", n = 90, rows = 3, cols = 2) => checkCramersV({ chi2, n, rows, cols, reported });
+    assert.deepEqual(at(".26").recomputed_v, { low: 0.26, high: 0.26 });
+    assert.equal(at(".26").status, "consistent");
+    assert.equal(at("−.26").status, "consistent", "sign ignored");
+    assert.equal(at(".30").status, "inconsistent");
+    assert.equal(at(".20").status, "unclear", "smaller: may be bias-corrected");
+    assert.equal(at(".18", "12.40", 200, 3, 3).status, "consistent");
+    assert.equal(at(".25", "12.40", 200, 3, 3).status, "consistent_as_cohens_w");
+    assert.equal(at(".22", "12.40", 200, 3, 3).status, "inconsistent");
+    // 2×2: a larger phi may come from the uncorrected χ² when Yates' corrected one is printed, by at most
+    // N/(2(N − 1)): .26 + 90/178 = .766 allows .30; √(1.005/1000) + 1000/1998 = .532 does not allow .90.
+    assert.equal(at(".30", "6.10", 90, 2, 2).status, "unclear");
+    assert.equal(at(".90", "1.00", 1000, 2, 2).status, "inconsistent");
+    // V above 1 means the χ², N or table size is wrong.
+    assert.throws(() => at(".99", "200", 90, 2, 2), RangeError);
+    assert.throws(() => at(".26", "6.10", 90, 1, 2), RangeError);
+    assert.throws(() => at("1.5"), RangeError);
+    assert.throws(() => at(".26", "Infinity"), RangeError);
   }],
 ];
 let failed = 0;

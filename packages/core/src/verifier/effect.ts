@@ -1,5 +1,5 @@
 /**
- * Effect size checks for t and F tests and power for t tests, served to other sites by the Effect Size MCP server
+ * Effect size checks for t, F and chi-square tests and power for t tests, served to other sites by the Effect Size MCP server
  * (apps/mcp-effect-size).
  *
  * - Cohen's d from t (Lakens, 2013, Front Psychol 4:863, eqs. 2 and 7): independent groups
@@ -16,6 +16,13 @@
  *   unless the F is not an ANOVA F on its sums of squares: Welch's or Brown-Forsythe's F (integer
  *   df1, fractional df2), or a mixed-model F with Satterthwaite df. Sphericity-corrected F scales
  *   both df by the same epsilon, so the formula stays exact with fractional df.
+ * - Cramér's V from a chi-square test of independence: V = √(χ² / (N·(k − 1))), k the smaller of the
+ *   table's rows and columns (phi for a 2×2 table). Cohen's w = √(χ²/N) is the same for k = 2 and
+ *   larger otherwise, so a value matching w is named as such. A smaller value may be a
+ *   bias-corrected V (Bergsma, 2013); a larger 2×2 value may come from the uncorrected χ² when the
+ *   paper printed Yates' corrected one, but by at most N/(2(N − 1)): Yates lowers |ad − bc| by N/2
+ *   and √(product of margins) ≥ N − 1. Only a larger value beyond these explanations is an error.
+ *   Pearson χ² only: SPSS and R compute V from it, so a printed likelihood-ratio G² does not fit.
  * - Power of a t test from the noncentral t distribution, as G*Power and R's pwr.t.test
  *   compute it. Noncentral t CDF: Lenth (1989), Appl Stat 38:185–189 (AS 243).
  */
@@ -149,6 +156,61 @@ export function checkEtaSquared(input: EtaSquaredInput): EtaSquaredResult {
     return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}. A fractional df2 with a whole df1 suggests a Welch or Brown-Forsythe F, or a mixed-model F, which this formula does not cover; the eta squared may come from the sums of squares, so check them before calling it an error.` };
   }
   return { status: "inconsistent", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}, even allowing for rounding; no common eta squared is larger than the partial one. This holds for ANOVA F tests, not for a Welch or Brown-Forsythe F.` };
+}
+
+export interface CramersVInput {
+  /** The chi-square statistic as printed, e.g. "6.10". */
+  chi2: string;
+  /** The chi-square test's N (the table total, as in χ²(df, N = …)). */
+  n: number;
+  rows: number;
+  cols: number;
+  /** The reported Cramér's V or phi as printed, e.g. ".26". */
+  reported: string;
+}
+
+export interface CramersVResult {
+  status: "consistent" | "consistent_as_cohens_w" | "inconsistent" | "unclear";
+  recomputed_v: { low: number; high: number };
+  explanation: string;
+}
+
+/** Whether a reported Cramér's V (or phi) agrees with its chi-square test, sample size and table size. Signs are ignored. */
+export function checkCramersV(input: CramersVInput): CramersVResult {
+  const chi2 = parseNumber(input.chi2, "chi2");
+  const reported = Math.abs(parseNumber(input.reported, "reported"));
+  if (chi2 < 0 || !Number.isFinite(chi2)) throw new RangeError("chi2 must be a non-negative number.");
+  if (reported > 1) throw new RangeError("Cramér's V lies between 0 and 1.");
+  if (!Number.isInteger(input.n) || input.n < 2) throw new RangeError("n must be an integer of at least 2.");
+  for (const [name, v] of [["rows", input.rows], ["cols", input.cols]] as const) {
+    if (!Number.isInteger(v) || v < 2) throw new RangeError(`${name} must be an integer of at least 2.`);
+  }
+  const k = Math.min(input.rows, input.cols);
+  const cLow = Math.max(0, chi2 - half(input.chi2));
+  const cHigh = chi2 + half(input.chi2);
+  const rLow = reported - half(input.reported);
+  const rHigh = reported + half(input.reported);
+  const meets = (lo: number, hi: number) => hi + 1e-9 >= rLow && lo - 1e-9 <= rHigh;
+  const v = (c: number) => Math.sqrt(c / (input.n * (k - 1)));
+  const w = (c: number) => Math.sqrt(c / input.n);
+  if (v(cLow) > 1) throw new RangeError(`χ² = ${input.chi2} is more than N·(k − 1) = ${input.n * (k - 1)} allows, so the χ², N or table size is not the one the test used.`);
+  const recomputed = { low: round(v(cLow)), high: round(v(cHigh)) };
+  const range = recomputed.low === recomputed.high ? `${recomputed.low}` : `${recomputed.low}–${recomputed.high}`;
+  const name = k === 2 ? "phi (Cramér's V)" : "Cramér's V";
+  const from = `χ² = ${input.chi2} with N = ${input.n} in a ${input.rows}×${input.cols} table gives ${name} = ${range} (√(χ² / (N·(k − 1))), k = ${k})`;
+  if (meets(v(cLow), v(cHigh))) {
+    return { status: "consistent", recomputed_v: recomputed, explanation: `${from}, consistent with the reported ${input.reported}.` };
+  }
+  if (k > 2 && meets(w(cLow), w(cHigh))) {
+    return { status: "consistent_as_cohens_w", recomputed_v: recomputed, explanation: `${from}; the reported ${input.reported} matches Cohen's w = √(χ²/N) (or phi computed for a table larger than 2×2), not V.` };
+  }
+  if (rHigh < v(cLow)) {
+    return { status: "unclear", recomputed_v: recomputed, explanation: `${from}, more than the reported ${input.reported}. A bias-corrected V is smaller than V, so check how the paper computed it before calling it an error.` };
+  }
+  if (input.rows === 2 && input.cols === 2 && rLow <= v(cHigh) + input.n / (2 * (input.n - 1)) + 1e-9) {
+    return { status: "unclear", recomputed_v: recomputed, explanation: `${from}, less than the reported ${input.reported}. If the printed χ² has Yates' continuity correction, phi from the uncorrected χ² is larger, so check which χ² the paper printed before calling it an error.` };
+  }
+  return { status: "inconsistent", recomputed_v: recomputed, explanation: `${from}, less than the reported ${input.reported}, even allowing for rounding${k > 2 ? " and for Cohen's w" : " and, in a 2×2 table, for Yates' correction"}.` };
 }
 
 /** P(Z > x) for a standard normal Z. */
