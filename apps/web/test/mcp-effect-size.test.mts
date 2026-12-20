@@ -136,6 +136,8 @@ const cases: [string, () => Promise<void>][] = [
     assert.deepEqual(asked.map((a) => a.kind), ["mcp_discovery", "mcp_call", "mcp_call"], "consent before discovery and before each call (scope once)");
     assert.deepEqual(status(report), { C1: "supported", C2: "supported", C3: "supported", C4: "contradicted" });
     assert.match(report!.verdicts[3]!.rationale, /F\(2, 116\) = 2\.91 gives partial η² = 0\.048.*less than the reported \.12/);
+    assert.match((report!.verdicts[1] as unknown as { claim: string }).claim, /\[checks the eta squared \.07 against F\(1, 58\) = 4\.41\]$/);
+    assert.match((report!.verdicts[0] as unknown as { claim: string }).claim, /\[checks “F\(1, 58\) = 4\.41, p = \.040”\]$/);
     assert.match(report!.summary, /2 eta squared values found by pattern with this site's statistics tools and the Effect Size MCP server/);
   }],
   ["rule-based check: declined, the eta squared items say the check could not run and the rest still runs", async () => {
