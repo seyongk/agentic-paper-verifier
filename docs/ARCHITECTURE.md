@@ -18,8 +18,8 @@ the two disagree, fix both in the same commit.
 | `apps/web` | Claude Code | The site: published agent files in `public/`, the React UI in `src/` |
 | `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network |
 | `apps/mcp-effect-size` | Claude Code | The Effect Size MCP server: a stateless Streamable HTTP endpoint at `/mcp` on a Cloudflare Worker, serving `check_effect_size`, `check_eta_squared`, `check_cramers_v` and `power_t_test` from `packages/core/src/verifier/effect.ts` |
-| `apps/web/test` | Claude Code | End-to-end tests of the site, run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
-| `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files |
+| `apps/web/test` | Claude Code | Whole-run tests of the site (runtime, agents and tools together), run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
+| `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files (planned; not created yet) |
 | `packages/validator-cli` | Codex (first version by Claude Code on 2026-12-20, while Codex was unavailable) | `apv-validate`, an open-source CLI that validates any site's published agent files |
 | deployment config | Codex | Static hosting with HTTPS and the CORS headers below |
 
@@ -206,8 +206,9 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `lookup_scholarly_record` | read | OpenAlex record by DOI or title, after `third_party_fetch` consent for `https://api.openalex.org` |
 | `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report |
 
-The statistical functions match SciPy to at least 1e-6 on the cases checked so far; tests
-should keep that bound.
+The statistical functions are tested against closed-form values to 1e-9 relative
+(`apps/web/test/p-values.test.mts`) and t-test power against R's `pwr` to four decimals
+(`apps/web/test/effect-size.test.mts`); there is no SciPy comparison yet.
 
 The demo paper ([`apps/web/src/demo/paper.ts`](../apps/web/src/demo/paper.ts)) is
 fictional and has planted errors. They are the expected results of the verifier and good
