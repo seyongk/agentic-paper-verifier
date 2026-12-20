@@ -216,6 +216,26 @@ console.log("PASS no key");
   await assert.rejects(collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }] }, new AbortController().signal)), (e: unknown) => e instanceof RuntimeError && !/dropped/.test(e.message));
   assert.equal(requests.length - before3, 1, "an error event the API sent is not resent");
   console.log("PASS error event mid-stream is not resent");
+  const done = stream([{ type: "text", text: "finished" }, { type: "tool_use", id: "tu_1", name: "recompute_p", input: { t: 2.1 } }], "tool_use");
+  next = () => {
+    const enc = new TextEncoder();
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode(done.slice(0, done.indexOf("event: message_stop"))));
+        setTimeout(() => c.error(new TypeError("network error")), 20);
+      },
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  };
+  const before4 = requests.length;
+  const late = await collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }], tools }, new AbortController().signal));
+  assert.equal(requests.length - before4, 1, "a turn that dropped after its stop reason is not resent");
+  assert.ok(!late.some((c) => c.type === "retry"));
+  const lateCalls = late.filter((c) => c.type === "tool_call");
+  assert.equal(lateCalls.length, 1);
+  assert.deepEqual(lateCalls[0]?.type === "tool_call" && JSON.parse(lateCalls[0].call.function.arguments), { t: 2.1 });
+  assert.equal(late.at(-1)?.type === "done" && late.at(-1)?.finishReason, "tool_calls");
+  console.log("PASS drop after the stop reason keeps the finished turn");
 }
 // 10. An empty user turn is replaced by a visible placeholder.
 assert.deepEqual(toAnthropicMessages([{ role: "user", content: "  " }]).messages, [{ role: "user", content: "(empty request)" }]);
