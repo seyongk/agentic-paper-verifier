@@ -117,7 +117,8 @@ coded-tool bundles runs them from `verifier-tools.js`.
    is sent once more as a whole, with no retries of its own (at most 4 requests a step);
    the engine then discards the text it streamed and, if any had streamed, re-emits
    `model.started` for the step, so the page clears its live preview.
-   `AnthropicRouter` leaves retries to the SDK.
+   `AnthropicRouter` leaves the other retries to the SDK and resends a dropped stream the
+   same way, with the SDK's retries off for the resent request.
 4. A tool call goes to one of five kinds of target (`ToolKind`):
    - `agent`: another agent of the same network, called with its `function.parameters`
      or the default required `inquiry` string;

@@ -177,6 +177,46 @@ console.log("PASS no key");
   console.log("PASS mid-output fallback");
 }
 
+// 11. A stream that breaks mid-answer is sent once more, with no SDK retries; a second drop fails.
+{
+  const dropping = () => {
+    const enc = new TextEncoder();
+    const full = stream([{ type: "text", text: "partial answer" }], "end_turn");
+    const body = new ReadableStream<Uint8Array>({
+      start(c) {
+        c.enqueue(enc.encode(full.slice(0, full.indexOf("content_block_stop"))));
+        setTimeout(() => c.error(new TypeError("network error")), 20);
+      },
+    });
+    return new Response(body, { headers: { "content-type": "text/event-stream" } });
+  };
+  const queue = [dropping, ok(stream([{ type: "text", text: "whole" }], "end_turn"))];
+  next = () => queue.shift()!();
+  const before = requests.length;
+  const chunks = await collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }] }, new AbortController().signal));
+  const types = chunks.map((c) => c.type);
+  assert.equal(requests.length - before, 2);
+  assert.ok(types.indexOf("retry") > 0 && types.indexOf("retry") < types.lastIndexOf("text"), types.join(","));
+  assert.equal(chunks.slice(types.indexOf("retry")).map((c) => (c.type === "text" ? c.delta : "")).join(""), "whole");
+  assert.equal(chunks.at(-1)?.type === "done" && chunks.at(-1)?.finishReason, "stop");
+  console.log("PASS mid-stream drop is sent once more");
+  let n = 0;
+  next = () => (n++ === 0 ? dropping() : new Response(JSON.stringify({ type: "error", error: { type: "overloaded_error", message: "busy" } }), { status: 529, headers: { "content-type": "application/json" } }));
+  const before2 = requests.length;
+  await assert.rejects(collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }] }, new AbortController().signal)), (e: unknown) => e instanceof RuntimeError && /529/.test(e.message));
+  assert.equal(requests.length - before2, 2, "the resent request makes no SDK retries");
+  console.log("PASS resent request makes no SDK retries");
+  next = () => dropping();
+  await assert.rejects(collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }] }, new AbortController().signal)), (e: unknown) => e instanceof RuntimeError && /dropped while the model was answering/.test(e.message));
+  console.log("PASS second drop fails");
+  const full = stream([{ type: "text", text: "partial answer" }], "end_turn");
+  const withError = full.slice(0, full.indexOf("event: content_block_stop")) + sse([{ type: "error", error: { type: "overloaded_error", message: "Overloaded" } }]);
+  next = ok(withError);
+  const before3 = requests.length;
+  await assert.rejects(collect(router.complete({ model: "claude-opus-5-5", messages: [{ role: "user", content: "x" }] }, new AbortController().signal)), (e: unknown) => e instanceof RuntimeError && !/dropped/.test(e.message));
+  assert.equal(requests.length - before3, 1, "an error event the API sent is not resent");
+  console.log("PASS error event mid-stream is not resent");
+}
 // 10. An empty user turn is replaced by a visible placeholder.
 assert.deepEqual(toAnthropicMessages([{ role: "user", content: "  " }]).messages, [{ role: "user", content: "(empty request)" }]);
 console.log("PASS empty user turn");
