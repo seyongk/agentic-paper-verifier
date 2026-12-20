@@ -346,7 +346,8 @@ export type ModelChunk =
   | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue }
   /**
    * The router is about to wait `delayMs` and send the request again (`attempt` of `of`), because
-   * of `reason`. Only before any text or tool call of the turn; the engine reports it as
+   * of `reason`. Never after a tool call of the turn; it may follow text when the connection
+   * dropped mid-answer, and the engine then discards that text. The engine reports it as
    * `model.retrying`.
    */
   | { type: "retry"; attempt: number; of: number; delayMs: number; reason: string };

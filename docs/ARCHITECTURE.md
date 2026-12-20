@@ -113,7 +113,11 @@ coded-tool bundles runs them from `verifier-tools.js`.
    409, 429 or 5xx up to twice, as the official OpenAI and Anthropic SDKs do (waiting
    `retry-after-ms` or `Retry-After` where the provider exposes it to the browser, else
    0.5 s doubling, and not retrying when asked to wait over a minute); each retry is a
-   `model.retrying` event. `AnthropicRouter` leaves retries to the SDK.
+   `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason
+   is sent once more as a whole, with no retries of its own (at most 4 requests a step);
+   the engine then discards the text it streamed and, if any had streamed, re-emits
+   `model.started` for the step, so the page clears its live preview.
+   `AnthropicRouter` leaves retries to the SDK.
 4. A tool call goes to one of five kinds of target (`ToolKind`):
    - `agent`: another agent of the same network, called with its `function.parameters`
      or the default required `inquiry` string;

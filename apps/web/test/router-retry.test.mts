@@ -2,7 +2,7 @@
 import { fileURLToPath } from "node:url";
 import { OpenAICompatibleRouter, AgentRuntime, resolveLimits, loadSite, loadNetwork, RuntimeError } from "../../../packages/core/src/index.ts";
 import { VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
-import { logRows } from "../../../apps/web/src/lib/trace.ts";
+import { liveAnswer, logRows } from "../../../apps/web/src/lib/trace.ts";
 import { readFile } from "node:fs/promises";
 
 let pass = 0;
@@ -129,8 +129,9 @@ for (const [name, resp, code] of [
   const res = await drain(r);
   ok("message carries the upstream reason", /Provider returned error: z-ai\/glm-5\.3:free is temporarily rate-limited upstream/.test(res.error?.message ?? ""), res.error?.message);
 }
-// 12. A stream that breaks mid-answer gives the dropped-connection message, after the text read so far.
-{
+// 12. A stream that breaks mid-answer is sent once more; a second drop gives the dropped-connection
+// message. The text read before a drop comes first, and the retry chunk tells the engine to drop it.
+const dropping = () => {
   const enc = new TextEncoder();
   const body = new ReadableStream<Uint8Array>({
     start(c) {
@@ -138,9 +139,25 @@ for (const [name, resp, code] of [
       setTimeout(() => c.error(new TypeError("network error")), 20);
     },
   });
-  const { r } = router([() => new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } })]);
+  return new Response(body, { status: 200, headers: { "content-type": "text/event-stream" } });
+};
+{
+  const { r, calls } = router([dropping, dropping]);
   const res = await drain(r);
-  ok("mid-stream drop is named", res.error?.code === "model_error" && /dropped while the model was answering/.test(res.error.message) && res.chunks[0]?.delta === "partial", res.error?.message);
+  ok("mid-stream drop twice is named", res.error?.code === "model_error" && /dropped while the model was answering/.test(res.error.message) && res.chunks[0]?.delta === "partial" && calls() === 2, res.error?.message);
+  ok("one resend after a mid-stream drop", res.chunks.map((c) => c.type).join(",") === "text,retry,text" && res.chunks[1].of === 1, JSON.stringify(res.chunks.map((c) => c.type)));
+  const { r: r2, calls: calls2 } = router([dropping, good]);
+  const res2 = await drain(r2);
+  const { r: r4, calls: calls4 } = router([dropping, () => status(429), good]);
+  const res4 = await drain(r4);
+  ok("a resent request makes no retries of its own", !!res4.error && /429/.test(res4.error.message) && calls4() === 2, `calls ${calls4()} ${res4.error?.message}`);
+  const ac = new AbortController();
+  const { r: r5, calls: calls5 } = router([dropping, good]);
+  const pending = drain(r5, ac.signal);
+  setTimeout(() => ac.abort(new DOMException("Stopped", "AbortError")), 60);
+  const res5 = await pending;
+  ok("Stop during the resend wait stops at once", res5.error?.name === "AbortError" && calls5() === 1, `calls ${calls5()} ${res5.error?.name}`);
+  ok("a resent turn after a drop completes", !res2.error && calls2() === 2 && res2.chunks.at(-1)?.finishReason === "stop" && res2.chunks.at(-2)?.delta === "hi", res2.error?.message);
 }
 // 13. An error event in the stream still reports the provider's words (not the dropped message).
 {
@@ -171,6 +188,14 @@ for (const [name, resp, code] of [
   ok("engine emits model.retrying", !!ev && ev.attempt === 1 && ev.of === 2 && ev.delayMs === 50 && /HTTP 429/.test(ev.reason), `run ${result.status}`);
   const row = logRows(events, network).find((x) => x.kind === "model");
   ok("log row reads as a retry", row?.title === "Verification Lead: retrying in 1 s (1 of 2)" && row.tone === "warn", row?.title);
+  // 14b. After a mid-stream drop the engine drops the text it streamed: the answer is the resent turn's alone.
+  {
+    const { r: r3 } = router([dropping, good]);
+    const events3: any[] = [];
+    const rt3 = new AgentRuntime({ pageOrigin: "http://localhost:5173", router: r3, consent: { request: async () => ({ approved: true, scope: "once" }) }, limits: resolveLimits(), fetch: fileFetch, onEvent: (e) => events3.push(e) });
+    const result3 = await rt3.run({ network, input: "hello" });
+    ok("engine uses only the resent turn's text", result3.status === "completed" && result3.answer === "hi" && liveAnswer(events3) === "hi", `${result3.status} ${JSON.stringify(result3.answer)} live ${JSON.stringify(liveAnswer(events3))}`);
+  }
 }
 
 // 15. Drop after the finish reason: the turn is complete and used.
