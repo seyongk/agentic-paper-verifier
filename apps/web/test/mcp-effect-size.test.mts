@@ -4,11 +4,12 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { AgentRuntime, ScriptedRouter, loadNetwork, loadSite, resolveLimits, type ConsentRequest, type ModelRequest } from "../../../packages/core/src/index.ts";
-import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
+import { AgentRuntime, CodedToolSandbox, ScriptedRouter, type CodedToolExecutor, loadNetwork, loadSite, resolveLimits, type ConsentRequest, type ModelRequest } from "../../../packages/core/src/index.ts";
+import { createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import worker from "../../../apps/mcp-effect-size/src/index.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
+import { RULE_MODEL } from "../../../apps/web/src/lib/providers.ts";
 
 const ROOT = fileURLToPath(new URL("../../../apps/web/public", import.meta.url));
 const files: Record<string, string> = {
@@ -55,22 +56,40 @@ const policy = (req: ModelRequest) => {
   return { text: "?" };
 };
 
+// The coded statistics tools run in Node here, as in rule-check.test.mts.
+const nodeExecutor: CodedToolExecutor = {
+  async execute(job) {
+    const mod = await import(`data:text/javascript;base64,${Buffer.from(job.code).toString("base64")}`);
+    const Tool = mod[job.className.split(".").pop()!];
+    return JSON.parse(JSON.stringify(new Tool().invoke(job.args)));
+  },
+};
+
 const site = await loadSite("http://localhost:5173/", fakeFetch);
-async function run(approve: boolean, scripted = false, input = "Is the effect size right?") {
+async function run(approve: boolean, scripted = false, input = "Is the effect size right?", paper: PaperDocument = DEMO_PAPER) {
   const asked: ConsentRequest[] = [];
+  let report: { summary: string; verdicts: { claim_id: string; status: string; rationale: string }[] } | null = null;
   const network = await loadNetwork(site, "paper_verifier", { fetch: fakeFetch, siteActions: new Set(VERIFIER_ACTIONS), codedTools: true });
   const runtime = new AgentRuntime({
     pageOrigin: "http://localhost:5173",
-    router: new ScriptedRouter(scripted ? createDemoPolicy(() => DEMO_PAPER) : policy, { thinkMs: 0, chunkDelayMs: 0 }),
+    router: new ScriptedRouter(scripted ? createDemoPolicy(() => paper) : policy, { ...(paper === DEMO_PAPER ? {} : { model: RULE_MODEL }), thinkMs: 0, chunkDelayMs: 0 }),
     consent: { request: async (r) => (asked.push(r), { approved: approve, scope: "once" }) },
     limits: resolveLimits({}),
-    actions: createVerifierActions({ origin: "http://localhost:5173", getPaper: () => DEMO_PAPER, onReport: () => {}, fetch: fakeFetch }),
+    actions: createVerifierActions({ origin: "http://localhost:5173", getPaper: () => paper, onReport: (r) => (report = r as never), fetch: fakeFetch }),
     peerPolicy: site.manifest.peer_policy,
     allowedPeers: site.manifest.allowed_peers ?? [],
     fetch: fakeFetch,
+    codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
   });
-  return { res: await runtime.run({ network, input }), asked };
+  const res = await runtime.run({ network, input });
+  return { res, asked, report: report as typeof report };
 }
+
+// A pasted paper for the rule-based check. 4.41/62.41 = .0707 fits η²p = .07; 5.82/121.82 = .0478 does not fit .12.
+const pasted = parsePlainTextPaper(
+  ["Breathing and recall", "Results", "Recall improved, F(1, 58) = 4.41, p = .040, η²p = .07. Group by session was not significant, F(2, 116) = 2.91, p = .059, η²p = .12."].join("\n"),
+);
+const status = (r: Awaited<ReturnType<typeof run>>["report"]) => Object.fromEntries((r?.verdicts ?? []).map((v) => [v.claim_id, v.status]));
 
 const cases: [string, () => Promise<void>][] = [
   ["the verifier reaches the MCP tools after two consents and gets the recomputed d", async () => {
@@ -109,6 +128,38 @@ const cases: [string, () => Promise<void>][] = [
     const { res } = await run(false, true, query);
     assert.equal(mcpRequests, 0);
     assert.match(res.answer, /not available in this run .* nothing was checked/);
+  }],
+  ["rule-based check: a partial eta squared after an F test is checked on the MCP server after consent", async () => {
+    mcpRequests = 0;
+    const { res, asked, report } = await run(true, true, "Verify the key claims of this paper.", pasted);
+    assert.equal(res.status, "completed");
+    assert.deepEqual(asked.map((a) => a.kind), ["mcp_discovery", "mcp_call", "mcp_call"], "consent before discovery and before each call (scope once)");
+    assert.deepEqual(status(report), { C1: "supported", C2: "supported", C3: "supported", C4: "contradicted" });
+    assert.match(report!.verdicts[3]!.rationale, /F\(2, 116\) = 2\.91 gives partial η² = 0\.048.*less than the reported \.12/);
+    assert.match(report!.summary, /2 eta squared values found by pattern with this site's statistics tools and the Effect Size MCP server/);
+  }],
+  ["rule-based check: declined, the eta squared items say the check could not run and the rest still runs", async () => {
+    mcpRequests = 0;
+    const { report } = await run(false, true, "Verify the key claims of this paper.", pasted);
+    assert.equal(mcpRequests, 0);
+    assert.deepEqual(status(report), { C1: "supported", C2: "inconclusive", C3: "supported", C4: "inconclusive" });
+    assert.match(report!.verdicts[1]!.rationale, /^The check could not run: The Effect Size MCP server is not available/);
+    assert.match(report!.summary, /\(2 checks could not run\)/);
+  }],
+  ["rule-based check: a Welch F with whole df and a larger eta squared is left to the reader with the words quoted", async () => {
+    const welch = parsePlainTextPaper(["Recall", "Results", "Variances differed, so we used Welch's ANOVA: F(2, 40) = 3.10, p = .056, η² = .20."].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", welch);
+    assert.deepEqual(status(report), { C1: "supported", C2: "inconclusive" });
+    assert.match(report!.verdicts[1]!.rationale, /less than the reported \.20.*Its sentence has the words “Welch”; check whether this F is such a test/);
+  }],
+  ["rule-based check: at most 8 eta squared values go to the server, and the DOI lookup still runs", async () => {
+    const many = parsePlainTextPaper(["Recall", "doi:10.1234/abcd.5678", "Results", Array.from({ length: 9 }, (_, i) => `Effect ${i + 1}: F(1, 58) = 4.41, p = .040, η²p = .07.`).join(" ")].join("\n"));
+    mcpRequests = 0;
+    const { report } = await run(true, true, "Verify the key claims of this paper.", many);
+    const etaVerdicts = report!.verdicts.filter((v) => Number(v.claim_id.slice(1)) % 2 === 0);
+    assert.equal(etaVerdicts.filter((v) => v.status === "supported").length, 8);
+    assert.match(etaVerdicts[8]!.rationale, /^The check could not run: a run sends at most 8 eta squared values/);
+    assert.ok(report!.verdicts.some((v) => v.claim_id === "R1" && !/Remote call limit/.test(v.rationale)), "the DOI lookup is not starved");
   }],
   ["the server refuses an opaque Origin and answers a web Origin with CORS", async () => {
     const post = (origin: string) => worker.fetch(new Request(MCP_URL, { method: "POST", headers: { Host: new URL(MCP_URL).host, Origin: origin, "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 1, method: "tools/list", params: {} }) }), {}, ctx);

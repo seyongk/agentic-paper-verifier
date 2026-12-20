@@ -25,6 +25,17 @@ eq(kinds("in 3 of 4 conditions (45% of trials)"), [], "percent of something else
 eq(kinds("M = 3.45, SD = 1.2, n = 30"), ["M3.45n30"], "APA mean");
 eq(kinds("M = 3.45, SD = 1.2, n = 300"), [], "GRIM not applicable (n >= 100)");
 eq(kinds("mean age was 20.45 years (SD = 1.71, n = 30)"), ["M20.45n30"], "worded mean");
+const etas = (t: string) => findReportedNumbers(t).flatMap((x) => (x.kind === "eta_squared" ? [`F${x.df1},${x.df2}=${x.f}:${x.value}`] : []));
+eq(etas("F(1, 58) = 4.41, p = .04, η²p = .07."), ["F1,58=4.41:.07"], "eta squared after F, sentence end");
+eq(etas("F(2, 116) = 2.91, p < .05, ηp² = .048"), ["F2,116=2.91:.048"], "ηp²");
+eq(etas("F(1, 58) = 4.41, p = .04; η² = .30 for B"), [], "after a semicolon it may be another effect's");
+eq(etas("F(1.67, 48.43) = 4.41, p = .03, partial eta squared = .13"), ["F1.67,48.43=4.41:.13"], "worded, fractional df");
+eq(etas("F(1, 58) = 4.41, p = .04, η2 = .07, and t(5) = 2.1, p = .09"), ["F1,58=4.41:.07"], "plain η2");
+eq(etas("F(1, 58) = 4.41, p = .04, ηG² = .02"), [], "generalized eta squared is another measure");
+eq(etas("F(1, 58) = 4.41, p = .04, d = 0.50"), [], "d is not eta squared");
+eq(etas("F(1, 58) = 4.41, p = .04, which gave η²p = .07"), [], "words between: needs reading");
+eq(etas("t(58) = 2.10, p = .04, η² = .07"), [], "only after an F test");
+eq(findReportedNumbers("F(1, 58) = 4.41, p = .04, η²p = .07").map((x) => x.kind), ["test", "eta_squared"], "the F test stays first, the eta squared after it");
 eq(findDoi("see https://doi.org/10.1037/a0012345)."), "10.1037/a0012345", "doi trailing ).");
 eq(findDoi("doi:10.1016/S0140-6736(20)30183-5."), "10.1016/S0140-6736(20)30183-5", "doi with balanced parens");
 eq(findDoi("no doi here 10.12/abc"), null, "short prefix not a DOI");

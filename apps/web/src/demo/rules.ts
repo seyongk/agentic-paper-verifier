@@ -1,6 +1,6 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { CORRECTION_EVIDENCE, decimalsOf, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
-import { field, id, lastToolText, result, stepOf, turnMessages } from "./turns.ts";
+import { CORRECTION_EVIDENCE, decimalsOf, ROBUST_F_EVIDENCE, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 /**
  * The no-key check of a pasted paper. It drives the same four agents and tools as a live
@@ -58,7 +58,7 @@ function codeNeedsModel(paper: PaperDocument): string {
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -234,7 +234,46 @@ export function ruleExtractor(req: ModelRequest): ScriptedTurn {
   return { text: JSON.stringify(found, null, 2) };
 }
 
-function toolArguments(x: ReportedNumber): { name: string; arguments: Record<string, JsonValue> } {
+/** The number a claim stands for: the one whose text is the claim's, as the extractor matched it. */
+const numberOf = (c: Claim): ReportedNumber | undefined => {
+  const all = findReportedNumbers(c.numbers);
+  return all.find((x) => x.text === c.numbers) ?? all[0];
+};
+
+type EtaSquared = Extract<ReportedNumber, { kind: "eta_squared" }>;
+/** Eta squared values sent to the MCP server in one run: with its discovery and the DOI lookup, within the runtime's 12 remote calls. */
+const MAX_ETAS = 8;
+const EFFECT_REQUEST = "Check each eta squared against its F test with check_eta_squared, copying F, df1, df2 and the reported value: ";
+const EFFECT_UNAVAILABLE = "The Effect Size MCP server is not available in this run (it was not approved, or could not be reached), so nothing was checked.";
+
+/**
+ * The Effect Size Checker in the rule-based check: one check_eta_squared call per item the
+ * verifier sent (EFFECT_REQUEST followed by JSON), then the results as JSON.
+ */
+export function ruleEffect(req: ModelRequest): ScriptedTurn | null {
+  const { input, after } = turnMessages(req);
+  if (!input.startsWith(EFFECT_REQUEST)) return null;
+  const items = parseArray<{ id: string; f: string; df1: number; df2: number; reported: string }>(input.slice(EFFECT_REQUEST.length)) ?? [];
+  if (!offers(req, (n) => n === "check_eta_squared")) return { text: EFFECT_UNAVAILABLE };
+  if (stepOf(after) === 0) return { toolCalls: items.map((x) => ({ id: id(`eta${x.id}`), name: "check_eta_squared", arguments: { f: x.f, df1: x.df1, df2: x.df2, reported: x.reported } })) };
+  return {
+    text: JSON.stringify(
+      items.map((x) => {
+        const text = lastToolText(after, `eta${x.id}`);
+        try {
+          const d = JSON.parse(text) as JsonValue;
+          const status = field(d, "status");
+          if (typeof status === "string") return { id: x.id, status, explanation: String(field(d, "explanation") ?? "") };
+        } catch {
+          /* an error message, below */
+        }
+        return { id: x.id, error: text.replace(/^Error from .*?: /, "") || "no result" };
+      }),
+    ),
+  };
+}
+
+function toolArguments(x: Exclude<ReportedNumber, EtaSquared>): { name: string; arguments: Record<string, JsonValue> } {
   switch (x.kind) {
     case "test":
       return {
@@ -320,15 +359,25 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   const { input, after } = turnMessages(req);
   const step = stepOf(after);
   const claims = parseArray<Claim>(input) ?? [];
-  const parsed = new Map(claims.flatMap((c) => (c.kind === "quantitative" ? findReportedNumbers(c.numbers).slice(0, 1).map((x) => [c.id, x] as const) : [])));
+  const parsed = new Map(claims.flatMap((c) => { const x = c.kind === "quantitative" ? numberOf(c) : undefined; return x ? [[c.id, x] as const] : []; }));
+  const etas = [...parsed].filter((e): e is [string, EtaSquared] => e[1].kind === "eta_squared");
+  const hasEffectAgent = offers(req, (n) => n === "effect_size_checker");
   if (step === 0) {
-    const calls = [...parsed].map(([claimId, x]) => ({ id: id(`v${claimId}`), ...toolArguments(x) }));
+    const calls: { id: string; name: string; arguments: Record<string, JsonValue> }[] = [...parsed].flatMap(([claimId, x]) => (x.kind === "eta_squared" ? [] : [{ id: id(`v${claimId}`), ...toolArguments(x) }]));
+    if (etas.length && hasEffectAgent) {
+      const items = etas.slice(0, MAX_ETAS).map(([claimId, x]) => ({ id: claimId, f: x.f, df1: x.df1, df2: x.df2, reported: x.value }));
+      calls.push({ id: id("veffect"), name: "effect_size_checker", arguments: { request: `${EFFECT_REQUEST}${JSON.stringify(items)}` } });
+    }
     if (paper.doi) calls.push({ id: id("vrecord"), name: "website_lookup_scholarly_record", arguments: { doi: paper.doi } });
     if (calls.length) return { toolCalls: calls };
   }
 
   const cite = (c: Claim) => `${c.section}: “${c.numbers}”`;
   const findings: Finding[] = [];
+  const effectText = lastToolText(after, "veffect");
+  const paperRobustF = mention(paper, ROBUST_F_EVIDENCE);
+  const sentToServer = new Set(etas.slice(0, MAX_ETAS).map(([claimId]) => claimId));
+  const effects = new Map((parseArray<{ id: string; status?: string; explanation?: string; error?: string }>(effectText) ?? []).map((e) => [e.id, e]));
   const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
   const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
   // A sentence can print the same result twice; claims come in text order, so the n-th claim of a sentence and result is its n-th occurrence.
@@ -336,6 +385,32 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   for (const c of claims) {
     const x = parsed.get(c.id);
     if (!x) continue;
+    if (x.kind === "eta_squared") {
+      const e = effects.get(c.id);
+      const tool = (text: string) => `check_eta_squared (Effect Size MCP server): ${text}`;
+      if (!e || e.error !== undefined || !e.status) {
+        const why = !hasEffectAgent
+          ? "this network has no Effect Size Checker."
+          : !sentToServer.has(c.id)
+            ? `a run sends at most ${MAX_ETAS} eta squared values to the Effect Size MCP server.`
+            : e?.error ?? (effectText.replace(/^Error from .*?: /, "") || "no result");
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${CHECK_FAILED} ${why}`, evidence: [cite(c)] });
+      } else if (e.status === "consistent") {
+        findings.push({ claim_id: c.id, status: "supported", rationale: `${e.explanation} This checks the reported numbers, not the conclusion drawn from them.`, evidence: [cite(c), tool(e.explanation ?? "")] });
+      } else {
+        // Eta squared follows from an ANOVA F, not from a Welch, Brown–Forsythe or mixed-model F; where the paper names one, whether this F is it needs reading.
+        const own = ROBUST_F_EVIDENCE.exec(c.text);
+        const robust = e.status === "inconsistent" && (own || paperRobustF);
+        const wording = own ? `Its sentence has the words “${own[0]}”` : paperRobustF ? `The paper has the words “${paperRobustF.words}” (${paperRobustF.cite})` : "";
+        findings.push({
+          claim_id: c.id,
+          status: e.status === "inconsistent" && !robust ? "contradicted" : "inconclusive",
+          rationale: robust ? `${e.explanation} ${wording}; check whether this F is such a test, whose eta squared comes from the sums of squares rather than from F.` : (e.explanation ?? ""),
+          evidence: [cite(c), tool(e.explanation ?? ""), ...(robust && !own && paperRobustF ? [paperRobustF.cite] : [])],
+        });
+      }
+      continue;
+    }
     const key = `${c.text}\u0000${c.numbers}`;
     const occurrence = seenIn.get(key) ?? 0;
     seenIn.set(key, occurrence + 1);
@@ -479,9 +554,9 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
-  const kinds = { test: 0, percentage: 0, mean: 0 };
+  const kinds = { test: 0, percentage: 0, mean: 0, eta_squared: 0 };
   for (const c of claims) {
-    const x = c.kind === "quantitative" && !failed.has(c.id) ? findReportedNumbers(c.numbers)[0] : undefined;
+    const x = c.kind === "quantitative" && !failed.has(c.id) ? numberOf(c) : undefined;
     if (x) kinds[x.kind]++;
   }
   const ids = (pred: (f: Finding) => boolean) => findings.filter(pred).map((f) => f.claim_id);
@@ -511,7 +586,9 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         : "No recomputed number contradicts what the paper reports.";
   const openLine = open.length ? `${plural(open.length, lead.length ? "other number" : "number")} could not be settled by the rules and ${open.length === 1 ? "is" : "are"} left to the reader (${list(open)}).` : "";
   const found = numberFindings.length
-    ? `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")} and ${plural(kinds.mean, "mean")} found by pattern with this site's statistics tools${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
+    ? kinds.eta_squared
+      ? `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")}, ${plural(kinds.mean, "mean")} and ${plural(kinds.eta_squared, "eta squared", "eta squared values")} found by pattern with this site's statistics tools and the Effect Size MCP server on another site${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
+      : `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")} and ${plural(kinds.mean, "mean")} found by pattern with this site's statistics tools${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
     : "it found no reported number by pattern";
   const printed = paper.doi ? null : findDoi(paperHeader(paper.sections));
   const recordLine = !paper.doi

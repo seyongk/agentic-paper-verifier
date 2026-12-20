@@ -1,7 +1,7 @@
 import type { JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/core";
 import { DEMO_PAPER } from "./paper.ts";
 import type { PaperDocument } from "@apv/core/verifier";
-import { ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
+import { ruleEffect, ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 /**
@@ -359,7 +359,7 @@ export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPo
       case "synthesis":
         return synthesis(req);
       case "effect":
-        return effectChecker(req);
+        return ruleEffect(req) ?? effectChecker(req);
       case "critic":
         return { text: CRITIC_ANSWER };
       case "caller":

@@ -15,7 +15,9 @@
  *   η²p's and more), so a smaller reported value may be one of them; a larger one is an error
  *   unless the F is not an ANOVA F on its sums of squares: Welch's or Brown-Forsythe's F (integer
  *   df1, fractional df2), or a mixed-model F with Satterthwaite df. Sphericity-corrected F scales
- *   both df by the same epsilon, so the formula stays exact with fractional df.
+ *   both df by the same epsilon, so the formula stays exact with fractional df. A larger value
+ *   that rounding the recomputed one twice (to one more decimal, then to the printed ones) gives
+ *   is left unclear, here and for Cramér's V: authors often round a three-decimal output again.
  * - Cramér's V from a chi-square test of independence: V = √(χ² / (N·(k − 1))), k the smaller of the
  *   table's rows and columns (phi for a 2×2 table). Cohen's w = √(χ²/N) is the same for k = 2 and
  *   larger otherwise, so a value matching w is named as such. A smaller value may be a
@@ -48,6 +50,17 @@ export interface EffectSizeResult {
 }
 
 const round = (x: number, k = 3) => Math.round(x * 10 ** k) / 10 ** k;
+
+/**
+ * Whether a value in [low, high] printed with one more decimal and then rounded again, as
+ * authors do from a three-decimal software output, can give the printed text: .7547 → .755 → .76.
+ */
+function doubleRounds(low: number, high: number, printed: string): boolean {
+  const d = decimalsOf(printed);
+  const target = Math.round(Math.abs(Number(printed.trim().replace("−", "-"))) * 10 ** d);
+  const twice = (x: number) => Math.round(Math.round(x * 10 ** (d + 1)) / 10);
+  return twice(low - 1e-9) <= target && target <= twice(high + 1e-9);
+}
 const half = (text: string) => 0.5 * 10 ** -decimalsOf(text);
 
 function parseNumber(text: string, what: string): number {
@@ -152,6 +165,9 @@ export function checkEtaSquared(input: EtaSquaredInput): EtaSquaredResult {
   if (rHigh < low) {
     return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, more than the reported ${input.reported}. Eta squared and generalized eta squared are never larger than partial eta squared, so the paper may report one of them; check which before calling it an error.` };
   }
+  if (doubleRounds(low, high, input.reported)) {
+    return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}, but rounding it to ${decimalsOf(input.reported) + 1} decimals and then to ${decimalsOf(input.reported)} gives ${input.reported}, so this may be double rounding rather than an error.` };
+  }
   if (Number.isInteger(input.df1) && !Number.isInteger(input.df2)) {
     return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}. A fractional df2 with a whole df1 suggests a Welch or Brown-Forsythe F, or a mixed-model F, which this formula does not cover; the eta squared may come from the sums of squares, so check them before calling it an error.` };
   }
@@ -206,6 +222,9 @@ export function checkCramersV(input: CramersVInput): CramersVResult {
   }
   if (rHigh < v(cLow)) {
     return { status: "unclear", recomputed_v: recomputed, explanation: `${from}, more than the reported ${input.reported}. A bias-corrected V is smaller than V, so check how the paper computed it before calling it an error.` };
+  }
+  if (doubleRounds(v(cLow), v(cHigh), input.reported)) {
+    return { status: "unclear", recomputed_v: recomputed, explanation: `${from}, less than the reported ${input.reported}, but rounding it to ${decimalsOf(input.reported) + 1} decimals and then to ${decimalsOf(input.reported)} gives ${input.reported}, so this may be double rounding rather than an error.` };
   }
   if (input.rows === 2 && input.cols === 2 && rLow <= v(cHigh) + input.n / (2 * (input.n - 1)) + 1e-9) {
     return { status: "unclear", recomputed_v: recomputed, explanation: `${from}, less than the reported ${input.reported}. If the printed χ² has Yates' continuity correction, phi from the uncorrected χ² is larger, so check which χ² the paper printed before calling it an error.` };
