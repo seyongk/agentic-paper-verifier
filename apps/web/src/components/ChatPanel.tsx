@@ -27,7 +27,14 @@ export function ChatPanel({ session, className }: { session: Session; className?
   const samples = (network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [];
 
   useEffect(() => {
-    scroller.current?.scrollTo({ top: scroller.current.scrollHeight, behavior: "smooth" });
+    const box = scroller.current;
+    if (!box) return;
+    // A finished answer opens at its first line: its report card can be taller than the pane, and
+    // scrolling to the bottom would hide the summary's opening. A short one still ends at the bottom.
+    const last = chat.at(-1);
+    const answer = !running && last?.role === "assistant" ? box.querySelector<HTMLElement>(`[data-message="${last.id}"]`) : null;
+    const top = answer ? box.scrollTop + answer.getBoundingClientRect().top - box.getBoundingClientRect().top - 12 : box.scrollHeight;
+    box.scrollTo({ top, behavior: "smooth" });
   }, [chat.length, live, running]);
 
   const submit = () => {
@@ -65,7 +72,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
               {m.text}
             </div>
           ) : (
-            <div key={m.id} className="space-y-2">
+            <div key={m.id} data-message={m.id} className="space-y-2">
               <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
                 <p className="text-[13px] leading-5 whitespace-pre-wrap wrap-break-word">{m.text}</p>
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
