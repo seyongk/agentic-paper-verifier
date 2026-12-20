@@ -82,7 +82,7 @@ npm run typecheck
 npm test
 ```
 
-`npm test` runs the end-to-end tests in `apps/web/test`. They run without network access or a
+`npm test` runs the tests in `apps/web/test`, which drive whole runs through the runtime, agents and tools. They run without network access or a
 browser, using fake `fetch` functions. They cover:
 
 - the scripted demo and the partner call, including consent and peer policy;
@@ -141,7 +141,7 @@ whether a reported result is consistent, but not have its own paper read.
 | Path | What it holds |
 | - | - |
 | `packages/core` | `@apv/core`: the browser runtime and the verifier domain (`@apv/core/verifier`). The runtime covers validation, the agent loop, model routers, consent, limits, peer networks and the coded-tool sandbox. |
-| `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, end-to-end tests in `test/` |
+| `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, tests in `test/` |
 | `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
 | `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
 | `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |

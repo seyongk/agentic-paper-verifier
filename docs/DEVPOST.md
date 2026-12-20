@@ -121,7 +121,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 2026-12-20에 Devpost 권장 비율 3:2(1920x1280)로 Zero-Key Demo에서 찍은 PNG다(1-6은 공개 사이트, 7-8은 배포한 것과 같은 빌드를 로컬에서)(장당 약 0.6 MB, 권장 한도 5 MB 이하). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6과 10은 2026-12-21 공개 사이트, 7-8은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20)(장당 약 0.6 MB, 권장 한도 5 MB 이하). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
 
 | 파일 | 캡션 |
 | - | - |
@@ -134,3 +134,4 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `7-section6-checks.png` | `The Agent Inspector's §6 checks tab lists the specification's interoperability items and runs six checks in the page against stand-in sites it serves itself; all six pass, including that the visitor's key never reaches a partner site.` |
 | `8-effect-size-mcp.png` | `Without a key, the fifth sample question sends an effect size check to our MCP server on another origin after three consent prompts; the answer quotes the server's results (d = 0.541–0.544 for t(58) = 2.10, 53.9% power).` |
 | `9-pdf-input.png` | `Open PDF reads a paper's text layer in the browser with pdf.js and fills the paste box to check before use; nothing is uploaded. Here the fictional sample paper, saved as a PDF.` |
+| `10-rule-check-pasted.png` | `Without a key, a pasted paper gets a labelled rule-based check: its reported p values are recomputed in the browser, and each eta squared printed after an F test is checked on our MCP server after consent. Here a short made-up paste; one eta squared does not fit its F test.` |
