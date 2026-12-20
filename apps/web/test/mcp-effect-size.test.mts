@@ -79,7 +79,7 @@ const cases: [string, () => Promise<void>][] = [
     const { res, asked } = await run(true);
     assert.equal(res.status, "completed");
     assert.deepEqual(asked.map((a) => `${a.kind} ${a.origin}`), [`mcp_discovery ${MCP_ORIGIN}`, `mcp_call ${MCP_ORIGIN}`]);
-    assert.ok(offered[0]!.includes("check_effect_size") && offered[0]!.includes("power_t_test"), offered[0]!.join(","));
+    assert.ok(["check_effect_size", "check_eta_squared", "power_t_test"].every((t) => offered[0]!.includes(t)), offered[0]!.join(","));
     assert.match(res.answer, /t = 2\.10 gives d = 0\.541–0\.544 .*consistent with the reported d = 0\.54/);
     assert.ok(mcpRequests >= 3, `${mcpRequests} MCP requests`);
   }],
@@ -115,6 +115,12 @@ const cases: [string, () => Promise<void>][] = [
     assert.equal((await post("null")).status, 403);
     const ok = await post("https://another-site.example");
     assert.equal(ok.headers.get("access-control-allow-origin"), "*");
+  }],
+  ["check_eta_squared over MCP takes fractional df as printed", async () => {
+    const call = (args: Record<string, unknown>) => worker.fetch(new Request(MCP_URL, { method: "POST", headers: { Host: new URL(MCP_URL).host, Origin: "https://another-site.example", "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 2, method: "tools/call", params: { name: "check_eta_squared", arguments: args } }) }), {}, ctx).then((r) => r.text());
+    const body = await call({ f: "4.41", df1: 1.67, df2: 48.43, reported: ".13" });
+    assert.match(body, /consistent with the reported \.13/, body);
+    assert.doesNotMatch(body, /isError/, body);
   }],
 ];
 let failed = 0;
