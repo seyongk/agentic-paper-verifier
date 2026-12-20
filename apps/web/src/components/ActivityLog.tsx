@@ -32,7 +32,16 @@ export function ActivityLog({ session, className }: { session: Session; classNam
         role="log"
         aria-label="Agent activity"
       >
-        {rows.length === 0 && <p className="px-3 py-2 text-[12px] text-faint">Each agent step, tool call, consent answer and limit appears here as it happens.</p>}
+        {rows.length === 0 && (
+          <div className="px-3 py-2 text-[12px] leading-5 text-faint">
+            <p>Each agent step, tool call, consent answer and limit appears here as it happens.</p>
+            <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
+              <li>Each tool call shows what was sent and what came back; open a row to see it whole.</li>
+              <li>Before the agents contact a partner site, an MCP server or OpenAlex, the page asks you, unless you allowed it for this visit; each answer is logged.</li>
+              <li>Calls to partner sites and MCP servers show in the graph above as they happen.</li>
+            </ul>
+          </div>
+        )}
         {rows.map((r) => (
           <LogLine key={r.id} r={r} />
         ))}

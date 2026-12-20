@@ -53,8 +53,14 @@ export function ChatPanel({ session, className }: { session: Session; className?
               Ask the agents to check the paper on the left. They read it, recompute its statistics, compare its code with its Methods section, look up its public record, and publish a report. Every step shows in the graph and the activity log.
             </p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {samples.map((q) => (
-                <button key={q} type="button" onClick={() => session.send(q)} disabled={running || !network} className="rounded-full border border-line bg-surface px-2.5 py-1 text-left text-[12px] text-fg hover:border-accent hover:text-accent disabled:opacity-50">
+              {samples.map((q, i) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => session.send(q)}
+                  disabled={running || !network}
+                  className={`rounded-full border px-2.5 py-1 text-left text-[12px] disabled:opacity-50 ${i === 0 ? "border-accent bg-accent font-medium text-accent-fg hover:opacity-90" : "border-line bg-surface text-fg hover:border-accent hover:text-accent"}`}
+                >
                   {q}
                 </button>
               ))}
