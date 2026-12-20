@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, FlaskConical, Paperclip, X } from "lucide-react";
+import { BookOpenText, ClipboardPaste, FileText, FlaskConical, Paperclip, X } from "lucide-react";
 import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
+import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -44,6 +45,9 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [code, setCode] = useState<PaperCodeFile[]>([]);
   const [codeNotes, setCodeNotes] = useState<string[]>([]);
   const filePicker = useRef<HTMLInputElement>(null);
+  const pdfPicker = useRef<HTMLInputElement>(null);
+  const [pdfNote, setPdfNote] = useState<{ text: string; warn: boolean } | null>(null);
+  const [readingPdf, setReadingPdf] = useState(false);
   const reads = useReadings(session);
   const body = useRef<HTMLDivElement>(null);
   const activeKey = [...reads].find(([, r]) => r.active)?.[0];
@@ -78,7 +82,30 @@ export function PaperPanel({ session, className }: { session: Session; className
     const doc = parsePlainTextPaper(text, title.trim() || undefined);
     session.setPaper(code.length ? { ...doc, code } : doc);
     setCodeNotes([]);
+    setPdfNote(null);
     setPasting(false);
+  };
+
+  const openPdf = async (file: File | undefined) => {
+    if (!file) return;
+    setReadingPdf(true);
+    setPdfNote({ text: `Reading ${file.name}…`, warn: false });
+    try {
+      const pdf = await readPdfText(file);
+      if (!pdf.text) {
+        setPdfNote({ text: `${file.name} has no text layer (a scanned image?), so nothing could be read. Paste the paper's text instead.`, warn: true });
+        return;
+      }
+      setText(pdf.text);
+      setTitle(pdf.title ?? "");
+      const skipped = pdf.skippedPages ? ` Only the first ${MAX_PDF_PAGES} of its ${pdf.pages} pages were read.` : "";
+      setPdfNote({ text: `Read ${pdf.pages} page${pdf.pages === 1 ? "" : "s"} of ${file.name} in your browser; nothing was uploaded.${skipped} Check the text and title below: headings should sit on lines of their own.`, warn: Boolean(skipped) });
+    } catch (err) {
+      const name = err instanceof Error ? err.name : "";
+      setPdfNote({ text: name === "PasswordException" ? `${file.name} is password-protected, so it could not be read.` : `${file.name} could not be read as a PDF${err instanceof Error && err.message ? ` (${err.message})` : ""}.`, warn: true });
+    } finally {
+      setReadingPdf(false);
+    }
   };
 
   const attach = async (files: FileList | null) => {
@@ -107,7 +134,28 @@ export function PaperPanel({ session, className }: { session: Session; className
       <div ref={body} className="h-full overflow-y-auto">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[12px] leading-[18px] text-muted">Paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
+            <p className="text-[12px] leading-[18px] text-muted">Open a PDF or paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
+            <div className="flex flex-wrap items-center gap-1.5">
+              <Button size="sm" onClick={() => pdfPicker.current?.click()} disabled={session.running || readingPdf}>
+                <FileText className="size-3.5" aria-hidden /> Open PDF
+              </Button>
+              <input
+                ref={pdfPicker}
+                type="file"
+                accept="application/pdf,.pdf"
+                className="hidden"
+                onChange={(e) => {
+                  void openPdf(e.target.files?.[0]);
+                  e.target.value = "";
+                }}
+              />
+              <span className="text-[11.5px] text-faint">or paste the text below</span>
+            </div>
+            {pdfNote && (
+              <p role="status" className={cx("text-[11.5px] leading-[17px]", pdfNote.warn ? "text-warn" : "text-muted")}>
+                {pdfNote.text}
+              </p>
+            )}
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
             <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
             <div className="flex flex-wrap items-center gap-1.5">
