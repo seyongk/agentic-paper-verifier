@@ -550,7 +550,14 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   } catch {
     /* no arguments: publish what there is */
   }
-  const claimText = new Map(claims.map((c) => [c.id, c.text]));
+  // Claims from one sentence would show the same text, so each names the number it checks.
+  const shared = new Map<string, number>();
+  for (const c of claims) shared.set(c.text, (shared.get(c.text) ?? 0) + 1);
+  const checks = (c: Claim) => {
+    const x = numberOf(c);
+    return x?.kind === "eta_squared" ? `the eta squared ${x.value} against F(${x.df1}, ${x.df2}) = ${x.f}` : `“${c.numbers}”`;
+  };
+  const claimText = new Map(claims.map((c) => [c.id, (shared.get(c.text) ?? 0) > 1 && c.kind === "quantitative" ? `${c.text} [checks ${checks(c)}]` : c.text]));
   const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
