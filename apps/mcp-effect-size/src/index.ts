@@ -1,12 +1,12 @@
 /**
  * Effect Size MCP server: a stateless MCP endpoint at /mcp on its own origin, so agentic sites
- * can call two t-test checks from the visitor's browser. The math is @apv/core's
+ * can call its effect size checks (t tests and F tests) from the visitor's browser. The math is @apv/core's
  * (packages/core/src/verifier/effect.ts); this file only exposes it over MCP.
  */
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { checkEffectSize, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+import { checkEffectSize, checkEtaSquared, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 
 const design = z.enum(["independent", "paired", "one_sample"]).describe('"independent" for two groups, "paired" for repeated measures, "one_sample" against a fixed value.');
 
@@ -31,6 +31,26 @@ function createServer() {
     async (args) => {
       try {
         return text(checkEffectSize({ design: args.design, t: args.t, n1: args.n1, ...(args.n2 === undefined ? {} : { n2: args.n2 }), reported_d: args.reported_d }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+  server.registerTool(
+    "check_eta_squared",
+    {
+      description:
+        "Whether a reported partial eta squared agrees with its F test: partial η² = F·df1 / (F·df1 + df2) (Lakens 2013), allowing for rounding of both printed numbers. For ANOVA F tests, including sphericity-corrected ones; do not use it for a Welch or Brown-Forsythe F. Status inconsistent (reported larger than F allows) is an error; unclear is not: a smaller reported value may be eta squared or generalized eta squared, which are never larger. Copy F, both df and eta squared exactly as printed, fractional df included.",
+      inputSchema: z.object({
+        f: z.string().describe('The F statistic as printed, e.g. "4.41".'),
+        df1: z.number().positive().describe("Numerator degrees of freedom as printed; corrected df may be fractional, e.g. 1.67."),
+        df2: z.number().positive().describe("Denominator degrees of freedom as printed, e.g. 48.43."),
+        reported: z.string().describe('The reported (partial) eta squared as printed, e.g. ".07".'),
+      }),
+    },
+    async (args) => {
+      try {
+        return text(checkEtaSquared({ f: args.f, df1: args.df1, df2: args.df2, reported: args.reported }));
       } catch (err) {
         return failure(err);
       }

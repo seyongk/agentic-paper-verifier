@@ -1,5 +1,5 @@
 /**
- * Effect size and power checks for t tests, served to other sites by the Effect Size MCP server
+ * Effect size checks for t and F tests and power for t tests, served to other sites by the Effect Size MCP server
  * (apps/mcp-effect-size).
  *
  * - Cohen's d from t (Lakens, 2013, Front Psychol 4:863, eqs. 2 and 7): independent groups
@@ -10,6 +10,12 @@
  *   (Rosenthal, 1991), which papers use for equal groups; with unequal groups, Welch's t, whose
  *   pooled-SD d lies within a range the group sizes bound (with equal groups Welch's t equals
  *   Student's).
+ * - Partial eta squared from F (Lakens, 2013, eq. 13): η²p = F·df1 / (F·df1 + df2), with the same
+ *   rounding allowance. η² and generalized η² are never larger than η²p (their denominators hold
+ *   η²p's and more), so a smaller reported value may be one of them; a larger one is an error
+ *   unless the F is not an ANOVA F on its sums of squares: Welch's or Brown-Forsythe's F (integer
+ *   df1, fractional df2), or a mixed-model F with Satterthwaite df. Sphericity-corrected F scales
+ *   both df by the same epsilon, so the formula stays exact with fractional df.
  * - Power of a t test from the noncentral t distribution, as G*Power and R's pwr.t.test
  *   compute it. Noncentral t CDF: Lenth (1989), Appl Stat 38:185–189 (AS 243).
  */
@@ -99,6 +105,50 @@ export function checkEffectSize(input: EffectSizeInput): EffectSizeResult {
     return { status: "unclear", recomputed_d: recomputed, explanation: `t = ${input.t} gives d_z = ${range} (${formula}), not the reported ${input.reported_d}. Paired designs also use d_av or d_rm, which need the correlation between measures, so this alone is not an error.` };
   }
   return { status: "inconsistent", recomputed_d: recomputed, explanation: `t = ${input.t} gives d = ${range} (${formula}), not the reported d = ${input.reported_d}, even allowing for rounding.` };
+}
+
+export interface EtaSquaredInput {
+  /** The F statistic as printed, e.g. "4.41". */
+  f: string;
+  df1: number;
+  df2: number;
+  /** The reported partial eta squared as printed, e.g. ".07". */
+  reported: string;
+}
+
+export interface EtaSquaredResult {
+  status: "consistent" | "inconsistent" | "unclear";
+  recomputed_partial_eta_squared: { low: number; high: number };
+  explanation: string;
+}
+
+/** Whether a reported partial η² agrees with its F test and degrees of freedom. */
+export function checkEtaSquared(input: EtaSquaredInput): EtaSquaredResult {
+  const f = parseNumber(input.f, "F");
+  const reported = parseNumber(input.reported, "reported");
+  if (f < 0 || !Number.isFinite(f * input.df1)) throw new RangeError("F must be a non-negative number.");
+  if (reported < 0 || reported > 1) throw new RangeError("An eta squared lies between 0 and 1.");
+  for (const [name, v] of [["df1", input.df1], ["df2", input.df2]] as const) {
+    if (!Number.isFinite(v) || v <= 0) throw new RangeError(`${name} must be a positive number.`);
+  }
+  const eta = (x: number) => (x * input.df1) / (x * input.df1 + input.df2);
+  const low = eta(Math.max(0, f - half(input.f)));
+  const high = eta(f + half(input.f));
+  const rLow = reported - half(input.reported);
+  const rHigh = reported + half(input.reported);
+  const recomputed = { low: round(low), high: round(high) };
+  const range = recomputed.low === recomputed.high ? `${recomputed.low}` : `${recomputed.low}–${recomputed.high}`;
+  const from = `F(${input.df1}, ${input.df2}) = ${input.f} gives partial η² = ${range} (F·df1 / (F·df1 + df2))`;
+  if (high + 1e-9 >= rLow && low - 1e-9 <= rHigh) {
+    return { status: "consistent", recomputed_partial_eta_squared: recomputed, explanation: `${from}, consistent with the reported ${input.reported}.` };
+  }
+  if (rHigh < low) {
+    return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, more than the reported ${input.reported}. Eta squared and generalized eta squared are never larger than partial eta squared, so the paper may report one of them; check which before calling it an error.` };
+  }
+  if (Number.isInteger(input.df1) && !Number.isInteger(input.df2)) {
+    return { status: "unclear", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}. A fractional df2 with a whole df1 suggests a Welch or Brown-Forsythe F, or a mixed-model F, which this formula does not cover; the eta squared may come from the sums of squares, so check them before calling it an error.` };
+  }
+  return { status: "inconsistent", recomputed_partial_eta_squared: recomputed, explanation: `${from}, less than the reported ${input.reported}, even allowing for rounding; no common eta squared is larger than the partial one. This holds for ANOVA F tests, not for a Welch or Brown-Forsythe F.` };
 }
 
 /** P(Z > x) for a standard normal Z. */

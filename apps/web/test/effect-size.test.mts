@@ -1,6 +1,6 @@
 // Effect size and power math behind the Effect Size MCP server, against published reference values.
 import assert from "node:assert/strict";
-import { checkEffectSize, noncentralTCdf, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+import { checkEffectSize, checkEtaSquared, noncentralTCdf, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 
 const near = (got: number, want: number, tol: number, what: string) => assert.ok(Math.abs(got - want) <= tol, `${what}: ${got} vs ${want}`);
 const cases: [string, () => void][] = [
@@ -72,6 +72,31 @@ const cases: [string, () => void][] = [
     assert.throws(() => checkEffectSize({ design: "independent", t: "2.10", n1: 30, reported_d: "0.54" }), /n2/);
     assert.throws(() => powerTTest({ design: "independent", d: 0, n1: 30, n2: 30 }), /non-zero/);
     assert.throws(() => checkEffectSize({ design: "one_sample", t: "abc", n1: 30, reported_d: "0.5" }), /not a number/);
+  }],
+  // Partial η² = F·df1 / (F·df1 + df2) (Lakens 2013, eq. 13): F(1, 58) = 4.41 printed means 4.405–4.415,
+  // so η²p is 4.405/62.405 = 0.070587 to 4.415/62.415 = 0.070736.
+  ["partial eta squared from F, with rounding", () => {
+    const at = (reported: string, f = "4.41", df1 = 1, df2 = 58) => checkEtaSquared({ f, df1, df2, reported });
+    assert.deepEqual(at(".07").recomputed_partial_eta_squared, { low: 0.071, high: 0.071 });
+    assert.equal(at(".07").status, "consistent");
+    assert.equal(at(".071").status, "consistent");
+    assert.equal(at(".073").status, "inconsistent", "larger than F allows");
+    assert.equal(at(".12").status, "inconsistent");
+    assert.equal(at(".068").status, "unclear", "smaller: may be eta squared or generalized eta squared");
+    assert.equal(at(".03").status, "unclear");
+    // F(2, 116) = 2.91: 5.82/121.82 = 0.0478.
+    assert.equal(at(".05", "2.91", 2, 116).status, "consistent");
+    assert.equal(at(".00", "0.00", 1, 20).status, "consistent");
+    assert.throws(() => at("1.2"), RangeError);
+    assert.throws(() => at(".07", "4.41", 0), RangeError);
+    assert.throws(() => at(".07", "1e308", 10), RangeError);
+    // Greenhouse-Geisser scales both df: F(1.67, 48.43) = 4.41 gives 7.3647/55.7947 = 0.132.
+    assert.equal(at(".13", "4.41", 1.67, 48.43).status, "consistent");
+    // Welch's F has a whole df1 and fractional df2 and is not an ANOVA F, so a larger η² is not called an error:
+    // F(2, 88.82) = 1.50 gives 3/91.82 = 0.033, below a printed .04.
+    assert.equal(at(".04", "1.50", 2, 88.82).status, "unclear");
+    assert.equal(at(".04", "1.50", 2, 89).status, "inconsistent");
+    assert.throws(() => at(""), RangeError);
   }],
 ];
 let failed = 0;
