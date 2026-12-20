@@ -1,7 +1,11 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { RuntimeError } from "../errors.ts";
 import type { ChatMessage, ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
-import { isPlainObject } from "../util.ts";
+import { isPlainObject, sleep } from "../util.ts";
+
+/** As in OpenAICompatibleRouter: a stream that drops mid-answer is sent once more, without SDK retries. */
+const MAX_STREAM_RESTARTS = 1;
+class StreamDropped extends Error {}
 
 type MessageParam = Anthropic.Beta.BetaMessageParam;
 type ContentBlockParam = Anthropic.Beta.BetaContentBlockParam;
@@ -151,6 +155,21 @@ export class AnthropicRouter implements LlmRouter {
   }
 
   async *complete(request: ModelRequest, signal: AbortSignal): AsyncGenerator<ModelChunk> {
+    for (let restart = 0; ; restart++) {
+      try {
+        yield* this.attempt(request, signal, restart > 0);
+        return;
+      } catch (err) {
+        if (!(err instanceof StreamDropped)) throw err;
+        if (restart === MAX_STREAM_RESTARTS) throw new RuntimeError("model_error", `${err.message} Try again.`, this.origin);
+        const delayMs = 500;
+        yield { type: "retry", attempt: restart + 1, of: MAX_STREAM_RESTARTS, delayMs, reason: `${err.message} Sending the request again.` };
+        await sleep(delayMs, signal);
+      }
+    }
+  }
+
+  private async *attempt(request: ModelRequest, signal: AbortSignal, resend: boolean): AsyncGenerator<ModelChunk> {
     if (!this.apiKey) {
       throw new RuntimeError("missing_key", `No API key is set for ${new URL(this.origin).host}. Add one in AI model settings.`);
     }
@@ -178,14 +197,21 @@ export class AnthropicRouter implements LlmRouter {
 
     const host = new URL(this.origin).host;
     let message: Anthropic.Beta.BetaMessage;
+    let received = false;
     try {
-      const stream = client.beta.messages.stream(params, { signal });
+      const stream = client.beta.messages.stream(params, resend ? { signal, maxRetries: 0 } : { signal });
       for await (const event of stream) {
+        received = true;
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") yield { type: "text", delta: event.delta.text };
       }
       message = await stream.finalMessage();
     } catch (err) {
       if (signal.aborted) throw signal.reason ?? err;
+      // The connection broke after the answer began. The SDK raises APIConnectionError for a body
+      // read failure; an error event the API sent is a plain APIError and is not resent.
+      if (received && err instanceof Sdk.APIConnectionError) {
+        throw new StreamDropped(`The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used.`);
+      }
       if (err instanceof Sdk.AuthenticationError || err instanceof Sdk.PermissionDeniedError) {
         throw new RuntimeError("missing_key", `The AI provider at ${host} did not accept the key (HTTP ${err.status}). ${providerDetail(err)}`, this.origin);
       }
