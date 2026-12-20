@@ -45,7 +45,7 @@ Paper & Pipeline Verifier checks the claims of a research paper against the pape
 - **Composition both ways.** For design questions the lead calls Methods Critic, a second agent website we built on another origin; its network loads into your browser only after you agree. Other sites can list our network as a tool: the specification's conformance checker loads it in the specification's own reference runtime, and our statistics checks ship as a coded-tool bundle built to run in the caller's browser. The Agent Inspector simulates such a caller.
 - **Every step on screen.** A live node graph and a streaming activity log show each agent, tool call, consent answer and limit.
 - **Inspect any site.** The Agent Inspector shows the JSON files we publish with their validation, and checks any agent network on the web with our runtime's rules. Its §6 checks tab goes through the specification's interoperability items and runs the checks it can in the page.
-- **No key needed to try it.** On the sample paper, the Zero-Key Demo replays the model's part from a script (which tools to call, and the wording of each finding and verdict) while the tools, consent prompts, limits and partner call run for real, and the page says so. Paste any paper without a key and a labelled rule-based check recomputes the test results, percentages and means it finds in standard reporting formats, and looks up the DOI if the paper prints one. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter), a live model checks a pasted paper and the analysis code you attach (Python, R, Stata and other languages), which the page reads in your browser without uploading it. The key stays in your browser and goes only to the provider you pick, which also receives what the agents read.
+- **No key needed to try it.** On the sample paper, the Zero-Key Demo replays the model's part from a script (which tools to call, and the wording of each finding and verdict) while the tools, consent prompts, limits and partner call run for real, and the page says so. Paste a paper's text or open its PDF (read in your browser with pdf.js, never uploaded) without a key, and a labelled rule-based check recomputes the test results, percentages and means it finds in standard reporting formats, and looks up the DOI if the paper prints one. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter), a live model checks a pasted paper and the analysis code you attach (Python, R, Stata and other languages), which the page reads in your browser without uploading it. The key stays in your browser and goes only to the provider you pick, which also receives what the agents read.
 - **One screen.** Paper, agent graph and conversation sit side by side in a 16:9 layout, with consent dialogs that name each destination, expandable report cards, and light and dark themes.
 
 ## How we built it
@@ -76,7 +76,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 
 ## What's next for Paper & Pipeline Verifier
 
-- PDF input, and analysis code fetched from a paper's repository, so code checks need no files attached by hand.
+- Analysis code fetched from a paper's repository, so code checks need no files attached by hand.
 - More checks: degrees of freedom against sample sizes, and effect sizes for F and chi-square tests.
 ```
 
@@ -85,7 +85,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 Devpost의 Built with 칸에 하나씩 넣는다.
 
 ```text
-typescript, react, vite, tailwindcss, react-flow, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openai, anthropic, gemini, openrouter
+typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openai, anthropic, gemini, openrouter
 ```
 
 ## Try it out
