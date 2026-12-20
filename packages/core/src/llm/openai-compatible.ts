@@ -188,6 +188,15 @@ function errorText(error: unknown): string {
  */
 const MAX_RETRIES = 2;
 const MAX_RETRY_WAIT_MS = 60_000;
+/**
+ * Unlike the SDKs, a stream that drops before its finish reason is sent once more as a whole:
+ * the partial answer is never used, and a long run should not fail on one network blip (a laptop
+ * changing Wi-Fi gives `net::ERR_NETWORK_CHANGED` mid-answer). The engine drops the text it got.
+ * The resent request makes no retries of its own, so a turn sends at most 4 requests.
+ */
+const MAX_STREAM_RESTARTS = 1;
+
+class StreamDropped extends Error {}
 
 function shouldRetry(res: Response): boolean {
   const hint = res.headers.get("x-should-retry");
@@ -235,6 +244,21 @@ export class OpenAICompatibleRouter implements LlmRouter {
   }
 
   async *complete(request: ModelRequest, signal: AbortSignal): AsyncGenerator<ModelChunk> {
+    for (let restart = 0; ; restart++) {
+      try {
+        yield* this.attempt(request, signal, restart === 0 ? MAX_RETRIES : 0);
+        return;
+      } catch (err) {
+        if (!(err instanceof StreamDropped)) throw err;
+        if (restart === MAX_STREAM_RESTARTS) throw new RuntimeError("model_error", `${err.message} Try again.`, this.origin);
+        const delayMs = Math.round(retryWait(null, 0)!);
+        yield { type: "retry", attempt: restart + 1, of: MAX_STREAM_RESTARTS, delayMs, reason: `${err.message} Sending the request again.` };
+        await sleep(delayMs, signal);
+      }
+    }
+  }
+
+  private async *attempt(request: ModelRequest, signal: AbortSignal, maxRetries: number): AsyncGenerator<ModelChunk> {
     if (this.keyRequired && !this.apiKey) {
       throw new RuntimeError("missing_key", `No API key is set for ${new URL(this.profile.baseUrl).host}. Add one in AI model settings.`);
     }
@@ -271,7 +295,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
       } catch (err) {
         if (signal.aborted) throw signal.reason ?? err;
         reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
-        if (retry === MAX_RETRIES) throw new RuntimeError("model_error", reason, this.origin);
+        if (retry >= maxRetries) throw new RuntimeError("model_error", reason, this.origin);
         wait = retryWait(null, retry)!;
         yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
         await sleep(wait, signal);
@@ -281,7 +305,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
       const text = await res.text().catch(() => "");
       if (signal.aborted) throw signal.reason;
       reason = providerMessage(res.status, host, text);
-      wait = retry < MAX_RETRIES && shouldRetry(res) ? retryWait(res, retry) : null;
+      wait = retry < maxRetries && shouldRetry(res) ? retryWait(res, retry) : null;
       if (wait === null) throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", reason, this.origin);
       yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
       await sleep(wait, signal);
@@ -320,7 +344,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
           if (signal.aborted) throw signal.reason ?? err;
           // The turn was complete once its finish reason arrived: tool arguments come before it.
           if (finished(finishReason)) break;
-          throw new RuntimeError("model_error", `The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used. Try again.`, this.origin);
+          throw new StreamDropped(`The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used.`);
         }
         if (next.done) break;
         const data = next.value;

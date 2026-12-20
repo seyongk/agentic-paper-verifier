@@ -223,6 +223,11 @@ export class AgentRuntime {
             calls.push(chunk.call);
           } else if (chunk.type === "retry") {
             st.emit({ type: "model.retrying", ref, attempt: chunk.attempt, of: chunk.of, delayMs: chunk.delayMs, reason: chunk.reason });
+            // A turn resent after its connection dropped mid-answer starts over: drop the streamed text.
+            if (text) {
+              text = "";
+              st.emit({ type: "model.started", ref, step, model: this.host.router.profile.model, routerOrigin: this.host.router.origin });
+            }
           } else {
             finishReason = chunk.finishReason;
             providerContent = chunk.providerContent;
