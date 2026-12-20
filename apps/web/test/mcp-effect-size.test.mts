@@ -79,7 +79,7 @@ const cases: [string, () => Promise<void>][] = [
     const { res, asked } = await run(true);
     assert.equal(res.status, "completed");
     assert.deepEqual(asked.map((a) => `${a.kind} ${a.origin}`), [`mcp_discovery ${MCP_ORIGIN}`, `mcp_call ${MCP_ORIGIN}`]);
-    assert.ok(["check_effect_size", "check_eta_squared", "power_t_test"].every((t) => offered[0]!.includes(t)), offered[0]!.join(","));
+    assert.ok(["check_effect_size", "check_eta_squared", "check_cramers_v", "power_t_test"].every((t) => offered[0]!.includes(t)), offered[0]!.join(","));
     assert.match(res.answer, /t = 2\.10 gives d = 0\.541–0\.544 .*consistent with the reported d = 0\.54/);
     assert.ok(mcpRequests >= 3, `${mcpRequests} MCP requests`);
   }],

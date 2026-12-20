@@ -1,12 +1,12 @@
 /**
  * Effect Size MCP server: a stateless MCP endpoint at /mcp on its own origin, so agentic sites
- * can call its effect size checks (t tests and F tests) from the visitor's browser. The math is @apv/core's
+ * can call its effect size checks (t, F and chi-square tests) from the visitor's browser. The math is @apv/core's
  * (packages/core/src/verifier/effect.ts); this file only exposes it over MCP.
  */
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
-import { checkEffectSize, checkEtaSquared, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
+import { checkCramersV, checkEffectSize, checkEtaSquared, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 
 const design = z.enum(["independent", "paired", "one_sample"]).describe('"independent" for two groups, "paired" for repeated measures, "one_sample" against a fixed value.');
 
@@ -51,6 +51,27 @@ function createServer() {
     async (args) => {
       try {
         return text(checkEtaSquared({ f: args.f, df1: args.df1, df2: args.df2, reported: args.reported }));
+      } catch (err) {
+        return failure(err);
+      }
+    },
+  );
+  server.registerTool(
+    "check_cramers_v",
+    {
+      description:
+        "Whether a reported Cramér's V (phi for a 2×2 table) agrees with its Pearson chi-square test of independence: V = √(χ² / (N·(k − 1))), k the smaller of rows and columns, allowing for rounding of both printed numbers. Status inconsistent is an error; consistent_as_cohens_w (√(χ²/N)) and unclear (a smaller value, which may be bias-corrected; a larger 2×2 value, which may use the uncorrected χ²) are not. Not for goodness-of-fit tests, a likelihood-ratio G² or the contingency coefficient C. Copy χ² and V exactly as printed.",
+      inputSchema: z.object({
+        chi2: z.string().describe('The chi-square statistic as printed, e.g. "6.10".'),
+        n: z.number().int().min(2).describe("The N of the chi-square test, the table total, as in χ²(df, N = …); not the study's sample size when cases are missing."),
+        rows: z.number().int().min(2).describe("Number of rows in the contingency table."),
+        cols: z.number().int().min(2).describe("Number of columns in the contingency table."),
+        reported: z.string().describe('The reported Cramér\'s V or phi as printed, e.g. ".26".'),
+      }),
+    },
+    async (args) => {
+      try {
+        return text(checkCramersV({ chi2: args.chi2, n: args.n, rows: args.rows, cols: args.cols, reported: args.reported }));
       } catch (err) {
         return failure(err);
       }
