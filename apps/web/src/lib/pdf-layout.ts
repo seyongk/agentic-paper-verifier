@@ -1,4 +1,19 @@
-/** Turning pdf.js text items into the plain text the paper parser reads (no pdf.js import, so Node tests can load it). */
+/**
+ * Turning a PDF into the plain text the paper parser reads. pdf.js is passed in, not imported, so
+ * Node tests can run this with pdf.js's Node build; the page loads it lazily (pdf-text.ts).
+ */
+import type * as PdfJs from "pdfjs-dist";
+
+export const MAX_PDF_BYTES = 25 * 1024 * 1024;
+export const MAX_PDF_PAGES = 200;
+
+export interface PdfText {
+  text: string;
+  title?: string;
+  pages: number;
+  /** Pages past the page limit, not read. */
+  skippedPages: number;
+}
 
 /** The part of a pdf.js text item read here. */
 export interface PdfTextItem {
@@ -41,4 +56,38 @@ export function usableTitle(raw: string): string | undefined {
   if (t.length < 4 || t.length > 300) return undefined;
   if (/\.(docx?|pdf|tex|dvi|rtf|odt)$/i.test(t) || /^(microsoft word|untitled)\b/i.test(t)) return undefined;
   return t;
+}
+
+/** Read a PDF's text layer, at most `maxPages` pages. Aborting `signal` stops the read and destroys the document. */
+export async function extractPdfText(data: Uint8Array, pdfjs: Pick<typeof PdfJs, "getDocument" | "VerbosityLevel">, signal?: AbortSignal, maxPages = MAX_PDF_PAGES): Promise<PdfText> {
+  signal?.throwIfAborted();
+  const task = pdfjs.getDocument({ data, disableFontFace: true, enableXfa: false, verbosity: pdfjs.VerbosityLevel.ERRORS });
+  const stop = () => void task.destroy();
+  signal?.addEventListener("abort", stop, { once: true });
+  try {
+    const doc = await task.promise;
+    const pages = Math.min(doc.numPages, maxPages);
+    const parts: string[] = [];
+    for (let n = 1; n <= pages; n++) {
+      signal?.throwIfAborted();
+      const page = await doc.getPage(n);
+      const content = await page.getTextContent();
+      // Marked-content entries carry no text; only text items have `str`.
+      parts.push(pageText(content.items.flatMap((i) => ("str" in i ? [i] : []))));
+      page.cleanup();
+    }
+    signal?.throwIfAborted();
+    const meta = await doc.getMetadata().catch(() => null);
+    const raw = (meta?.info as { Title?: unknown } | undefined)?.Title;
+    const title = typeof raw === "string" ? usableTitle(raw) : undefined;
+    const text = parts.join("\n\n").replace(/\n{3,}/g, "\n\n").trim();
+    return { text, pages: doc.numPages, skippedPages: doc.numPages - pages, ...(title ? { title } : {}) };
+  } catch (err) {
+    // A destroyed task rejects with its own error; report the abort instead.
+    signal?.throwIfAborted();
+    throw err;
+  } finally {
+    signal?.removeEventListener("abort", stop);
+    await task.destroy();
+  }
 }

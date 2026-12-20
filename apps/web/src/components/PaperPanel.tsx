@@ -48,6 +48,7 @@ export function PaperPanel({ session, className }: { session: Session; className
   const pdfPicker = useRef<HTMLInputElement>(null);
   const [pdfNote, setPdfNote] = useState<{ text: string; warn: boolean } | null>(null);
   const [readingPdf, setReadingPdf] = useState(false);
+  const pdfAbort = useRef<AbortController | null>(null);
   const reads = useReadings(session);
   const body = useRef<HTMLDivElement>(null);
   const activeKey = [...reads].find(([, r]) => r.active)?.[0];
@@ -88,10 +89,12 @@ export function PaperPanel({ session, className }: { session: Session; className
 
   const openPdf = async (file: File | undefined) => {
     if (!file) return;
+    const ac = new AbortController();
+    pdfAbort.current = ac;
     setReadingPdf(true);
     setPdfNote({ text: `Reading ${file.name}…`, warn: false });
     try {
-      const pdf = await readPdfText(file);
+      const pdf = await readPdfText(file, ac.signal);
       if (!pdf.text) {
         setPdfNote({ text: `${file.name} has no text layer (a scanned image?), so nothing could be read. Paste the paper's text instead.`, warn: true });
         return;
@@ -101,9 +104,14 @@ export function PaperPanel({ session, className }: { session: Session; className
       const skipped = pdf.skippedPages ? ` Only the first ${MAX_PDF_PAGES} of its ${pdf.pages} pages were read.` : "";
       setPdfNote({ text: `Read ${pdf.pages} page${pdf.pages === 1 ? "" : "s"} of ${file.name} in your browser; nothing was uploaded.${skipped} Check the text and title below: headings should sit on lines of their own.`, warn: Boolean(skipped) });
     } catch (err) {
+      if (ac.signal.aborted) {
+        setPdfNote({ text: `Stopped reading ${file.name}.`, warn: false });
+        return;
+      }
       const name = err instanceof Error ? err.name : "";
       setPdfNote({ text: name === "PasswordException" ? `${file.name} is password-protected, so it could not be read.` : `${file.name} could not be read as a PDF${err instanceof Error && err.message ? ` (${err.message})` : ""}.`, warn: true });
     } finally {
+      pdfAbort.current = null;
       setReadingPdf(false);
     }
   };
@@ -149,7 +157,13 @@ export function PaperPanel({ session, className }: { session: Session; className
                   e.target.value = "";
                 }}
               />
-              <span className="text-[11.5px] text-faint">or paste the text below</span>
+              {readingPdf ? (
+                <Button size="sm" variant="ghost" onClick={() => pdfAbort.current?.abort()}>
+                  Cancel
+                </Button>
+              ) : (
+                <span className="text-[11.5px] text-faint">or paste the text below</span>
+              )}
             </div>
             {pdfNote && (
               <p role="status" className={cx("text-[11.5px] leading-[17px]", pdfNote.warn ? "text-warn" : "text-muted")}>
