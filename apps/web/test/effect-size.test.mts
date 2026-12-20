@@ -96,6 +96,9 @@ const cases: [string, () => void][] = [
     // F(2, 88.82) = 1.50 gives 3/91.82 = 0.033, below a printed .04.
     assert.equal(at(".04", "1.50", 2, 88.82).status, "unclear");
     assert.equal(at(".04", "1.50", 2, 89).status, "inconsistent");
+    // F(1, 46) = 141.49: η²p = .754647–.754660, below a printed .76's .755, but .7547 → .755 → .76 (double rounding).
+    assert.equal(at(".76", "141.49", 1, 46).status, "unclear");
+    assert.equal(at(".77", "141.49", 1, 46).status, "inconsistent");
     assert.throws(() => at(""), RangeError);
   }],
   // V = √(χ² / (N·(k − 1))): χ²(2, N = 90) = 6.10 in a 3×2 table (k = 2) means 6.095–6.105, so V = 0.26023–0.26045.
@@ -110,6 +113,8 @@ const cases: [string, () => void][] = [
     assert.equal(at(".18", "12.40", 200, 3, 3).status, "consistent");
     assert.equal(at(".25", "12.40", 200, 3, 3).status, "consistent_as_cohens_w");
     assert.equal(at(".22", "12.40", 200, 3, 3).status, "inconsistent");
+    // χ² = 12.20, N = 200, 3×3: V = √(12.195/400) to √(12.205/400) = .17461–.17468, below .18's .175, but .1747 → .175 → .18.
+    assert.equal(at(".18", "12.20", 200, 3, 3).status, "unclear");
     // 2×2: a larger phi may come from the uncorrected χ² when Yates' corrected one is printed, by at most
     // N/(2(N − 1)): .26 + 90/178 = .766 allows .30; √(1.005/1000) + 1000/1998 = .532 does not allow .90.
     assert.equal(at(".30", "6.10", 90, 2, 2).status, "unclear");

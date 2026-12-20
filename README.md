@@ -26,8 +26,8 @@ A Verification Lead plans the check and delegates to three agents:
 
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
 Effect Size Checker. That agent's tools come from an MCP server on another origin
-(`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), which checks a reported Cohen's d against its t test and
-computes a t test's power.
+(`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), which checks a reported Cohen's d against its t test, an eta squared against its F test and a
+Cramér's V against its chi-square test, and computes a t test's power.
 
 The Lead can also ask Methods Critic, a partner network on another site
 (<https://apv-methods-critic.pages.dev/>), about the study design. The page asks the visitor
@@ -39,7 +39,7 @@ The site offers three ways to run:
 | Paper | Key | What runs |
 | - | - | - |
 | The sample paper (fictional, with planted errors) | none | A scripted replay of the model's part (tool choices and wording); the tools, consent prompts and limits are real |
-| A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, and the DOI looked up |
+| A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, an eta squared after an F test checked on the Effect Size MCP server if allowed, and the DOI looked up |
 | The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
 
 On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Mozilla's pdf.js

@@ -43,7 +43,20 @@ export interface ReportedMean {
   index: number;
 }
 
-export type ReportedNumber = ReportedTest | ReportedPercentage | ReportedMean;
+/** An eta squared (partial or not) printed right after its F test: "F(1, 58) = 4.41, p = .04, η²p = .07". */
+export interface ReportedEtaSquared {
+  kind: "eta_squared";
+  f: string;
+  df1: number;
+  df2: number;
+  /** The eta squared as printed, e.g. ".07". */
+  value: string;
+  /** The F test's text and the eta squared after it, spaces collapsed. */
+  text: string;
+  index: number;
+}
+
+export type ReportedNumber = ReportedTest | ReportedPercentage | ReportedMean | ReportedEtaSquared;
 
 const S = String.raw`\s{0,4}`;
 const NUM = String.raw`\d{0,6}\.?\d{1,6}`;
@@ -147,7 +160,14 @@ export function findMeans(text: string): ReportedMean[] {
   return out.sort((a, b) => a.index - b.index);
 }
 
-/** Every pattern above, in text order; an overlapping later match is dropped. */
+// Right after an F test's p and a comma: ", η²p = .07", ", ηp² = .07", ", partial η2 = .07", ", partial eta squared = .07", ", η² = .07".
+// A semicolon may start another effect's statistics, so it does not count.
+// Only these spellings: generalized (η²G) and omega squared are other measures, and words in between need reading.
+/** Wording for an F that is not an ANOVA F on its sums of squares, so an eta squared need not follow from it (checkEtaSquared). */
+export const ROBUST_F_EVIDENCE = /(?<![A-Za-z])(?:welch|brown[\s\-‐‑–]{1,3}forsythe|satterthwaite|kenward[\s\-‐‑–]{1,3}roger|mixed[\s\-‐‑–]{1,3}(?:effects?[\s\-‐‑–]{1,3})?models?|linear[\s\-‐‑–]{1,3}mixed|robust[\s\-‐‑–]{1,3}anova)(?![A-Za-z])/i;
+const ETA_AFTER = new RegExp(String.raw`^${S},${S}(?:partial${S})?(?:η|eta)${S}(?:p${S})?(?:2|²|\^2|-?squared)${S}(?:p${S})?=${S}(0?\.\d{1,4})(?!\d|\.\d)`, "i");
+
+/** Every pattern above, in text order; an overlapping later match is dropped. A partial eta squared follows its F test. */
 export function findReportedNumbers(text: string): ReportedNumber[] {
   const all = [...findReportedTests(text), ...findPercentages(text), ...findMeans(text)].sort((a, b) => a.index - b.index);
   const out: ReportedNumber[] = [];
@@ -155,6 +175,11 @@ export function findReportedNumbers(text: string): ReportedNumber[] {
     const prev = out[out.length - 1];
     if (prev && x.index < prev.index + prev.text.length) continue;
     out.push(x);
+    if (x.kind !== "test" || x.test !== "F") continue;
+    const end = x.index + text.slice(x.index).search(/[pP]\s{0,4}[<>=]/);
+    const rest = text.slice(end).replace(/^[pP]\s{0,4}[<>=]\s{0,4}\d?\.\d{1,8}(?:[eE]-?\d{1,3})?/, "");
+    const m = ETA_AFTER.exec(rest.slice(0, 60));
+    if (m) out.push({ kind: "eta_squared", f: x.value, df1: x.df1!, df2: x.df2!, value: m[1]!, text: collapse(`${x.text}${m[0]}`), index: x.index });
   }
   return out;
 }
