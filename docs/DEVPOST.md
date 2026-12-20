@@ -133,3 +133,4 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `6-report-dark.png` | `Dark theme: the claim-by-claim report, with the Methods passage a verdict cites highlighted in the paper.` |
 | `7-section6-checks.png` | `The Agent Inspector's §6 checks tab lists the specification's interoperability items and runs six checks in the page against stand-in sites it serves itself; all six pass, including that the visitor's key never reaches a partner site.` |
 | `8-effect-size-mcp.png` | `Without a key, the fifth sample question sends an effect size check to our MCP server on another origin after three consent prompts; the answer quotes the server's results (d = 0.541–0.544 for t(58) = 2.10, 53.9% power).` |
+| `9-pdf-input.png` | `Open PDF reads a paper's text layer in the browser with pdf.js and fills the paste box to check before use; nothing is uploaded. Here the fictional sample paper, saved as a PDF.` |
