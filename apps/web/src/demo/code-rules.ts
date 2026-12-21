@@ -44,6 +44,11 @@ const ABOUT_TESTS = /\btests?\b|\bp[- ]?values?\b|\bsignifican|α|\balpha\b|\bhy
 const ONE_SIDED_TEXT = /\b(?:one[- ]?(?:tailed|sided)|directional (?:test|hypothes[ie]s))\b/i;
 /** Calls of significance tests in SciPy, pingouin, statsmodels, R and MATLAB; not power or sample-size functions. */
 const TEST_CALL = /\b(?:ttest\w*|t\.test|wilcox(?:on)?\w*|mannwhitneyu|ranksums|cor\.test|pearsonr|spearmanr|kendalltau|binomtest|binom\.test|prop\.test|ztest|signrank|ranksum|permutation_test)\s*\(/i;
+/** Tests in Julia's HypothesisTests.jl: OneSampleTTest, UnequalVarianceTTest, MannWhitneyUTest, SignedRankTest, … */
+const JULIA_TEST = /\b\w*(?:TTest|UTest|RankTest|BinomialTest|ZTest|SignTest)\s*\(/;
+/** Julia's one-sided p value, `pvalue(t; tail=:right)`; only inside `pvalue(…)`, since confint and plots take `tail` too. */
+const JULIA_TAIL = /\btail\s*=\s*:(?:right|left)\b/g;
+const PVALUE_CALL = /\bpvalue\s*\(/;
 const POWER_CALL = /\b(?:pwr\.[\w.]+|power\.[\w.]+|\w*_power|sampsizepwr|power_\w+)\s*\(/i;
 /** One-sided tests as SciPy, pingouin, statsmodels, R and MATLAB write them. */
 const ONE_SIDED_CODE = /\balternative\s*=\s*["'](?:greater|less|larger|smaller|g|l)["']|\bTail\s*=\s*["'](?:right|left)["']|["']tail["']\s*,\s*["']?(?:right|left|1|-1)\b|\btails?\s*=\s*(?:1\b|["']one[-_ ]?(?:sided|tailed)["'])/i;
@@ -146,14 +151,62 @@ function codeLines(paper: PaperDocument): Line[] {
         if (/^\s*[%#]\}\s*$/.test(text)) block--;
         return;
       }
-      const triple = (text.match(/"""|'''/g) ?? []).length;
-      const inDoc = docstring;
-      if (triple % 2 === 1) docstring = !docstring;
-      if (inDoc || triple || COMMENT.test(text)) return;
-      out.push({ path: file.path, line: i + 1, ...stripComment(text, matlab, slashComments), text: text.trim().slice(0, 160) });
+      if (COMMENT.test(text) && !docstring) return;
+      const { read, open } = !matlab && (docstring || /"""|'''/.test(text)) ? blankTripleQuoted(text, docstring) : { read: text, open: false };
+      docstring = open;
+      if (!read.trim()) return;
+      out.push({ path: file.path, line: i + 1, ...stripComment(read, matlab, slashComments), text: text.trim().slice(0, 160) });
     });
   }
   return out;
+}
+
+/**
+ * The line with its triple-quoted strings (Python, Julia) blanked, and whether one is still open at
+ * its end. Code before a docstring opens or after one closes stays: `res = ttest_ind(a, b)  """note"""`
+ * is a call. Ordinary strings and a trailing # comment are passed over, so `"'''"` or `# """` opens nothing.
+ */
+function blankTripleQuoted(text: string, inString: boolean): { read: string; open: boolean } {
+  let read = "";
+  let quote = inString ? "any" : "";
+  for (let i = 0; i < text.length; i++) {
+    const c = text[i]!;
+    const t = text.slice(i, i + 3);
+    const triple = t === '"""' || t === "'''";
+    if (quote.length !== 1 && quote) {
+      if (triple && (quote === "any" || quote === t)) {
+        quote = "";
+        read += "   ";
+        i += 2;
+      } else read += " ";
+    } else if (quote) {
+      read += c;
+      if (c === "\\" && i + 1 < text.length) read += text[++i];
+      else if (c === quote) quote = "";
+    } else if (triple) {
+      quote = t;
+      read += "   ";
+      i += 2;
+    } else if (c === '"' || c === "'") {
+      quote = c;
+      read += c;
+    } else if (c === "#") {
+      read += text.slice(i);
+      break;
+    } else read += c;
+  }
+  return { read, open: quote.length === 3 };
+}
+
+/** Where each call `re` finds starts and where its parentheses close (the line's end if they do not). */
+function callSpans(bare: string, re: RegExp): [number, number][] {
+  const close = new Map<number, number>();
+  const open: number[] = [];
+  for (let i = 0; i < bare.length; i++) {
+    if (bare[i] === "(") open.push(i);
+    else if (bare[i] === ")" && open.length) close.set(open.pop()!, i);
+  }
+  return [...bare.matchAll(new RegExp(re.source, `${re.flags.replace("g", "")}g`))].map((m) => [m.index, close.get(m.index + m[0].length - 1) ?? bare.length]);
 }
 
 const codeCite = (l: Line) => `${l.path} line ${l.line}: ${l.text}`;
@@ -180,8 +233,22 @@ export function codeFindings(paper: PaperDocument, mention: Mention): CodeFindin
 
   // The one-sided option is matched on the line as written (its value is quoted), but it must start
   // outside a string, so "alternative='greater'" in a label is not an argument.
-  const optionInCode = (l: Line) => [...l.code.matchAll(new RegExp(ONE_SIDED_CODE.source, "gi"))].some((m) => l.bare[m.index] !== " ");
-  const oneSided = lines.filter((l) => TEST_CALL.test(l.bare) && !POWER_CALL.test(l.bare) && optionInCode(l));
+  // An option inside a power or sample-size call's parentheses is that call's, so one line can hold
+  // a power call and a test; a test name that starts a power call (ttest_power) is not a test.
+  const optionInCode = (l: Line) => {
+    const power = callSpans(l.bare, POWER_CALL);
+    return [...l.code.matchAll(new RegExp(ONE_SIDED_CODE.source, "gi"))].some((m) => l.bare[m.index] !== " " && !power.some(([a, b]) => m.index > a && m.index < b));
+  };
+  const testCall = (l: Line) => {
+    const power = callSpans(l.bare, POWER_CALL).map(([a]) => a);
+    return [...l.bare.matchAll(new RegExp(TEST_CALL.source, "gi"))].some((m) => !power.includes(m.index));
+  };
+  const juliaOneSided = (l: Line) => {
+    if (!JULIA_TEST.test(l.bare)) return false;
+    const pvalue = callSpans(l.bare, PVALUE_CALL);
+    return [...l.bare.matchAll(JULIA_TAIL)].some((m) => pvalue.some(([a, b]) => m.index > a && m.index < b));
+  };
+  const oneSided = lines.filter((l) => (testCall(l) && optionInCode(l)) || juliaOneSided(l));
   const twoSided = oneSided.length ? sentence(paper, TWO_SIDED_TEXT, (s) => ABOUT_TESTS.test(s), NOT_OWN_ANALYSIS) : null;
   if (twoSided) {
     const h = oneSided[0]!;

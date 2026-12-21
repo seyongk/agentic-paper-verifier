@@ -653,6 +653,36 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["a call after floor division", 'n = len(a) // 2; t, p = ttest_ind(a[:n], b, alternative="greater")'],
     ["a call after a quoted option", 'print("alternative=\'less\'"); t, p = ttest_ind(a, b, alternative="greater")'],
   ] as const) expect((await codeK(content))["K1"] === "contradicted", `${label} is read (${(await codeK(content))["K1"]})`);
+  // Code-rule limits from the 2026-12-21 review: a line with a triple-quoted string was skipped
+  // whole, a power call on the line hid the test beside it, and Julia's tail=:right was not read.
+  for (const [label, content] of [
+    ["a call before a one-line docstring", 'res = stats.ttest_ind(a, b, alternative="greater")  """Primary test."""'],
+    ["a call after a docstring closes", 'def f(a, b):\n    """Primary\n    test."""; return stats.ttest_ind(a, b, alternative="greater")'],
+    ["a test beside a power call", 'n = tt_ind_solve_power(effect_size=.5, power=.8); t, p = ttest_ind(a, b, alternative="greater")'],
+    ["a test after ttest_power", 'pw = ttest_power(0.5, nobs=30, alpha=0.05); t, p = ttest_ind(a, b, alternative="less")'],
+  ] as const) expect((await codeK(content))["K1"] === "contradicted", `${label} is read (${(await codeK(content))["K1"]})`);
+  for (const [label, content] of [
+    ["a power call's option beside a two-sided test", 'n = tt_ind_solve_power(effect_size=.5, power=.8, alternative="larger"); t, p = ttest_ind(a, b)'],
+    ["a one-sided call inside a one-line docstring", '"""Example: stats.ttest_ind(a, b, alternative="less")."""'],
+    ["a one-sided call in a docstring's last line", 'def f():\n    """Run it as\n    stats.ttest_ind(a, b, alternative="less")."""\n    return 1'],
+    ["a one-sided call in a multi-line string after code", 'x = 1; s = """\nttest_ind(a, b, alternative="less")\n"""'],
+    ["a docstring after a line quoting both triple quotes", 'QUOTES = ("\'\'\'", \'"""\')\ndef f():\n    """Run\n    ttest_ind(a, b, alternative="less")."""\n    return 1'],
+    ["a call in a string after a quoted triple", 's = "\'\'\'"; t = \'x\'; u = "ttest_ind(a, b, alternative=\'less\')"'],
+    ["a docstring after a commented triple quote", 'x = 1  # """\ndef f():\n    """Run\n    ttest_ind(a, b, alternative="less")."""\n    return 1'],
+  ] as const) expect((await codeK(content))["K1"] === undefined, `${label}: no K1 (${(await codeK(content))["K1"]})`);
+  {
+    const jl = async (content: string) => {
+      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nIt worked."), code: [{ path: "analysis.jl", language: "julia", content }] };
+      return (await run(p)).verdicts["K1"];
+    };
+    expect((await jl("p = pvalue(UnequalVarianceTTest(a, b), tail=:right)")) === "contradicted", "Julia tail=:right is read");
+    expect((await jl("p = pvalue(MannWhitneyUTest(a, b); tail = :left)")) === "contradicted", "Julia tail = :left after a semicolon is read");
+    expect((await jl("p = pvalue(UnequalVarianceTTest(a, b))  # tail=:right")) === undefined, "a Julia comment is not code");
+    expect((await jl("p = pvalue(UnequalVarianceTTest(a, b), tail=:both)")) === undefined, "Julia tail=:both is two-sided");
+    expect((await jl("ci = confint(OneSampleTTest(x), tail=:left)")) === undefined, "a one-sided Julia confidence interval is not a one-sided test");
+    expect((await jl("p = pvalue(OneSampleTTest(x)); plot(h; tail=:right)")) === undefined, "a tail keyword outside pvalue is not the test's");
+    expect((await jl("t = OneSampleTTest(x); p = pvalue(t; tail=:right)")) === "contradicted", "Julia pvalue of a test made earlier on the line is read");
+  }
   expect((await codeK('res = stats.ttest_ind(a, b, alternative="greater")'))["K1"] === "contradicted", "a one-sided test call against two-tailed tests is contradicted");
   expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
 }
