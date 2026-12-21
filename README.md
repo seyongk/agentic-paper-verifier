@@ -27,7 +27,8 @@ A Verification Lead plans the check and delegates to three agents:
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
 Effect Size Checker. That agent's tools come from an MCP server on another origin
 (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), which checks a reported Cohen's d against its t test, an eta squared against its F test and a
-Cramér's V against its chi-square test, and computes a t test's power.
+Cramér's V against its chi-square test, and computes a t test's power. The same server offers the
+statistics checks (p values, GRIM, percentages, ratios) to other sites and MCP clients at `/statistics/mcp`.
 
 The Lead can also ask Methods Critic, a partner network on another site
 (<https://apv-methods-critic.pages.dev/>), about the study design. The page asks the visitor

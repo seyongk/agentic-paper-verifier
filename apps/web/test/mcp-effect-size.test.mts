@@ -307,6 +307,26 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(body, /consistent with the reported \.13/, body);
     assert.doesNotMatch(body, /isError/, body);
   }],
+  ["/statistics/mcp serves the statistics checks to any origin, and /mcp does not offer them", async () => {
+    const post = (path: string, method: string, params: unknown) => worker.fetch(new Request(new URL(path, MCP_ORIGIN), { method: "POST", headers: { Host: new URL(MCP_URL).host, Origin: "https://another-site.example", "Content-Type": "application/json", Accept: "application/json, text/event-stream" }, body: JSON.stringify({ jsonrpc: "2.0", id: 3, method, params }) }), {}, ctx);
+    const names = async (path: string) => [...(await (await post(path, "tools/list", {})).text()).matchAll(/"name":"([a-z_]+)"/g)].map((m) => m[1]).sort();
+    assert.deepEqual(await names("/statistics/mcp"), ["check_p_value", "check_percentage", "check_ratio_ci", "grim_check"]);
+    assert.ok(!(await names("/mcp")).includes("check_p_value"));
+    const call = async (name: string, args: unknown) => {
+      const res = await post("/statistics/mcp", "tools/call", { name, arguments: args });
+      assert.equal(res.headers.get("access-control-allow-origin"), "*");
+      return (await res.text()).replaceAll('\\"', '"');
+    };
+    const p = await call("check_p_value", { test: "t", value: "1.301", df1: 149, reported_p: "0.044", comparator: "=" });
+    assert.match(p, /"consistent":false/, p);
+    assert.match(p, /"recomputedP":0\.195/, p);
+    assert.match(await call("grim_check", { mean: "20.45", n: 30 }), /impossible for n = 30/);
+    assert.match(await call("check_percentage", { count: 41, total: 60, reported_percent: "73.2" }), /"consistent":false/);
+    assert.match(await call("check_ratio_ci", { ratio: "1.90", ci_lower: "1.14", ci_upper: "3.16", reported_p: ".014" }), /"status":"consistent"/);
+    // Out-of-range or malformed numbers fail closed.
+    for (const args of [{ test: "t", value: "abc", df1: 10, reported_p: ".05", comparator: "=" }, { test: "t", value: "2", reported_p: ".05", comparator: "=" }, { test: "chi2", value: "2", df1: 1e12, reported_p: ".05", comparator: "=" }, { test: "t", value: "1".repeat(100), df1: 10, reported_p: ".05", comparator: "=" }])
+      assert.match(await call("check_p_value", args), /"isError":true|"error":/, JSON.stringify(args).slice(0, 80));
+  }],
   ["a browser opening the server's address gets a page, an MCP client still gets JSON-RPC", async () => {
     for (const path of ["/", "/mcp"]) {
       const res = await worker.fetch(new Request(new URL(path, MCP_ORIGIN), { headers: { Accept: "text/html,application/xhtml+xml" } }), {}, ctx);
@@ -314,7 +334,7 @@ const cases: [string, () => Promise<void>][] = [
       assert.match(res.headers.get("Content-Type")!, /^text\/html/);
       assert.match(res.headers.get("Content-Security-Policy")!, /default-src 'none'/);
       const html = await res.text();
-      for (const tool of ["check_effect_size", "check_eta_squared", "check_cramers_v", "power_t_test"]) assert.ok(html.includes(tool), tool);
+      for (const tool of ["check_effect_size", "check_eta_squared", "check_cramers_v", "power_t_test", "check_p_value", "check_ratio_ci"]) assert.ok(html.includes(tool), tool);
     }
     const rpc = await worker.fetch(new Request(MCP_URL, { headers: { Host: new URL(MCP_URL).host, Accept: "text/event-stream" } }), {}, ctx);
     assert.doesNotMatch(rpc.headers.get("Content-Type") ?? "", /text\/html/);

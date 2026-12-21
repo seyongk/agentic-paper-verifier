@@ -120,6 +120,41 @@ test("a long text cannot make the patterns slow", () => {
   }
 });
 
+test("a ratio of 1 in a very narrow interval fits p = 1.00", () => {
+  const r = check("1.0", "0.9999", "1.0001", "=", "1.00");
+  assert.equal(r.status, "consistent", r.explanation);
+  assert.ok(r.pRange![1] > 0.999, String(r.pRange));
+  // Unrounded limits 1.000025 and 1.0001 round to these and give p = .001.
+  assert.equal(check("1.0", "1.0", "1.0001", "=", ".001").status, "consistent");
+});
+
+test("the p range covers every p that rounding allows", () => {
+  let s = 7;
+  const rnd = () => (s = (s * 48271) % 2147483647) / 2147483647;
+  for (let i = 0; i < 3000; i++) {
+    const d = 1 + Math.floor(rnd() * 3);
+    const b = (rnd() - 0.5) * 2;
+    const se = 0.02 + rnd() * 0.5;
+    const [e, l, u] = [b, b - 1.959964 * se, b + 1.959964 * se].map((x) => Math.exp(x).toFixed(d)) as [string, string, string];
+    if (Number(e) === 0 || l === u) continue;
+    const r = check(e, l, u);
+    if (!r.pRange) continue;
+    const p = pValue("z", b / se);
+    assert.ok(p >= r.pRange[0] * (1 - 1e-4) - 1e-12 && p <= r.pRange[1] * (1 + 1e-4) + 1e-12, `${e} (${l}, ${u}): ${p} not in ${r.pRange}`);
+  }
+});
+
+test("impossible printed numbers are refused, and a plus sign keeps the precision", () => {
+  const p = (test: any, value: string, reportedP: string, df1?: number, df2?: number) => checkReportedP({ test, value, reportedP, comparator: "=", ...(df1 ? { df1 } : {}), ...(df2 ? { df2 } : {}) });
+  assert.throws(() => p("r", "1.20", ".001", 30), /between -1 and 1/);
+  assert.throws(() => p("F", "-2.30", ".05", 1, 30), /F cannot be negative/);
+  assert.throws(() => p("chi2", "-2.30", ".05", 1), /cannot be negative/);
+  assert.throws(() => p("z", "2.10", "1.4"), /between 0 and 1/);
+  assert.throws(() => check("1.90", "1.14", "3.16", "=", "1.4"), /from 0 to 1/);
+  assert.equal(p("z", "+2.10", ".10").consistent, false);
+  assert.equal(p("t", "-2.10", ".04", 58).consistent, true);
+});
+
 test("plain words and a question for ratios", () => {
   const v = (checks: string, r: { explanation: string }): any => ({ claim_id: "C1", claim: "x", status: "contradicted", checks, rationale: r.explanation, evidence: [`Results: “${checks}”`] });
   const paper: any = { title: "A title", doi: null, sections: [] };

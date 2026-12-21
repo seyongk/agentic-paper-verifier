@@ -136,7 +136,7 @@ function requireDf(df: number | undefined, test: string): void {
 
 /** Decimal places a number was printed to; "2.0e-3" counts as 4 (0.0020). */
 export function decimalsOf(text: string): number {
-  const m = /^\s*[-\u2212]?\d*(?:\.(\d+))?(?:[eE]([-+]?\d+))?/.exec(text);
+  const m = /^\s*[-+\u2212]?\d*(?:\.(\d+))?(?:[eE]([-+]?\d+))?/.exec(text);
   return Math.max(0, (m?.[1]?.length ?? 0) - Number(m?.[2] ?? 0));
 }
 
@@ -173,6 +173,9 @@ export function checkReportedP(input: PCheckInput): PCheckResult {
   const value = Number(input.value);
   const reported = Number(input.reportedP);
   if (!Number.isFinite(value) || !Number.isFinite(reported)) throw new RangeError("value and reportedP must be numbers.");
+  if (reported < 0 || reported > 1) throw new RangeError("a p value lies between 0 and 1.");
+  if (input.test === "r" && Math.abs(value) > 1) throw new RangeError("a correlation lies between -1 and 1.");
+  if ((input.test === "F" || input.test === "chi2") && value < 0) throw new RangeError(`${input.test} cannot be negative.`);
   const half = 0.5 * 10 ** -decimalsOf(input.value);
   const absV = Math.abs(value);
   const pAt = (v: number) => pValue(input.test, input.test === "r" || input.test === "t" || input.test === "z" ? v : Math.max(0, v), input.df1, input.df2);
@@ -398,7 +401,7 @@ export function checkRatioCi(input: RatioCiInput): RatioCiResult {
   const slack = 0.1 * width;
   const hasP = input.reportedP !== undefined && input.comparator !== undefined;
   const reported = Number(input.reportedP);
-  if (hasP && !Number.isFinite(reported)) throw new RangeError("the reported p must be a number.");
+  if (hasP && !(reported >= 0 && reported <= 1)) throw new RangeError("the reported p must be a number from 0 to 1.");
   if (ln(e[1]) < midLo - slack || ln(e[0]) > midHi + slack) {
     return { status: "asymmetric", recomputedP: null, pRange: null, explanation: `The ratio ${input.estimate} lies inside its ${ci} but off its center: on the log scale, where such an interval is built, the center is ${Math.exp((ln(Math.max(lower, 1e-9)) + ln(upper)) / 2).toFixed(2)}.` };
   }
@@ -406,18 +409,23 @@ export function checkRatioCi(input: RatioCiInput): RatioCiResult {
   // ln(x) - h and ln(x) + h inside the rounded limits.
   let zLo = Infinity;
   let zHi = 0;
-  const scan = (hRange: (x: number) => [number, number]) => {
-    for (let i = 0; i <= 200; i++) {
-      const x = ln(e[0]) + ((ln(e[1]) - ln(e[0])) * i) / 200;
+  const scan = (from: number, to: number, hRange: (x: number) => [number, number]) => {
+    if (from > to) return;
+    // |x| / h(x) is monotonic between x = 0, the points where the bounds on h cross and those where the lower
+    // bound reaches 0 (rounded limits that overlap), so its extremes are there or at the ends.
+    const turns = [0, (ln(l[1]) + ln(u[0])) / 2, (ln(l[0]) + ln(u[1])) / 2, ln(u[0]), ln(l[1])].filter((x) => x > from && x < to);
+    for (const x of [from, ...turns, to]) {
       const [hLo, hHi] = hRange(x);
-      if (hHi < hLo || hHi <= 0) continue;
+      if (hHi < hLo - 1e-12 || hHi <= 0) continue; // equal at the ends, but for floating-point error
       zLo = Math.min(zLo, (Math.abs(x) * crit) / hHi);
       zHi = Math.max(zHi, hLo > 0 ? (Math.abs(x) * crit) / hLo : Infinity);
     }
   };
-  scan((x) => [Math.max(x - ln(l[1]), ln(u[0]) - x), Math.min(x - ln(l[0]), ln(u[1]) - x)]);
+  // Only ratios inside the range of the interval's midpoint can center it; with coarse rounding of the
+  // ratio and a narrow interval that range is far smaller than the ratio's own.
+  scan(Math.max(ln(e[0]), midLo), Math.min(ln(e[1]), midHi), (x) => [Math.max(x - ln(l[1]), ln(u[0]) - x), Math.min(x - ln(l[0]), ln(u[1]) - x)]);
   // An interval a little off center has no exact solution; then only its width is used.
-  if (zLo > zHi) scan(() => [(ln(u[0]) - ln(l[1])) / 2, (ln(u[1]) - ln(l[0])) / 2]);
+  if (zLo > zHi) scan(ln(e[0]), ln(e[1]), () => [(ln(u[0]) - ln(l[1])) / 2, (ln(u[1]) - ln(l[0])) / 2]);
   const pRange: [number, number] = [zHi === Infinity ? 0 : pValue("z", zHi), pValue("z", zLo)];
   // The printed numbers taken as exact need not form a centered interval; the p shown is one that the rounding allows.
   const p = Math.min(Math.max(pValue("z", (Math.abs(ln(est)) * 2 * crit) / width), pRange[0]), pRange[1]);
