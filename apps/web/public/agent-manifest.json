@@ -12,7 +12,7 @@
         "Are the reported p values consistent with the test statistics?",
         "Does the analysis code match what the Methods section says?",
         "Ask the methods critic whether the study design supports the causal claim.",
-        "Is the effect size d = 0.54 consistent with t(58) = 2.10, and what power did the study have?"
+        "Is the effect size d = 0.54 consistent with t(58) = 2.10, and what effect could the study reliably detect?"
       ]
     }
   ],

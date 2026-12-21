@@ -9,6 +9,14 @@ const cases: [string, () => void][] = [
     near(powerTTest({ design: "independent", d: 0.5, n1: 64, n2: 64 }).power, 0.8015, 1e-4, "n64 d.5");
     near(powerTTest({ design: "independent", d: 0.8, n1: 26, n2: 26 }).power, 0.8075, 1e-4, "n26 d.8");
     assert.equal(powerTTest({ design: "independent", d: 0.5, n1: 20, n2: 20 }).n_for_80_percent, 64);
+    // Sensitivity, as R pwr.t.test(n = 64, power = 0.8)$d = 0.4991 and pwr.t.test(n = 30, power = 0.8)$d = 0.7356.
+    assert.ok(Math.abs(powerTTest({ design: "independent", d: 0.5, n1: 64, n2: 64 }).detectable_d_80! - 0.4991) < 0.0006);
+    assert.ok(Math.abs(powerTTest({ design: "independent", d: 0.54, n1: 30, n2: 30 }).detectable_d_80! - 0.7356) < 0.0006);
+    // No d up to 10 reaches 80% for two pairs; a tiny sensitivity is shown rounded up, never down to a d with less power.
+    const two = powerTTest({ design: "paired", d: 1, n1: 2 });
+    assert.equal(two.detectable_d_80, null);
+    assert.match(two.explanation, /does not reach 80% power for any d up to 10/);
+    assert.match(powerTTest({ design: "one_sample", d: 0.1, n1: 40000 }).explanation, /d = 0\.0141 or larger/);
   }],
   // Simulated with 400,000 draws of (Z + delta) / sqrt(chi2_df / df): 0.8083, 0.0821, 0.0699, 0.8993.
   ["noncentral t CDF agrees with simulation", () => {
