@@ -15,12 +15,11 @@ export function ModelBar({ session }: { session: Session }) {
   const [model, setModel] = useState(settings.model);
   const [baseUrl, setBaseUrl] = useState(settings.baseUrl);
   const [key, setKey] = useState("");
-  // After this mode's own run (not a simulated caller's) the key-free explanation shrinks to one
-  // line, so the report stays in view; a new mode shows its explanation in full first.
+  // The key-free explanation is one line until "More" opens it, so the first screen and the report stay in view.
   const [moreFor, setMoreFor] = useState<string | null>(null);
-  const ran = mode !== "live" && session.chat.some((c) => c.role === "assistant" && c.mode === mode && !c.caller);
-  const brief = ran && moreFor !== mode;
-  const toggle = ran && (
+  const keyFree = mode !== "live";
+  const brief = keyFree && moreFor !== mode;
+  const toggle = keyFree && (
     <button type="button" aria-expanded={!brief} aria-label={brief ? "More about this key-free mode" : "Less about this key-free mode"} className="shrink-0 self-end underline underline-offset-2" onClick={() => setMoreFor(brief ? mode : null)}>
       {brief ? "More" : "Less"}
     </button>
@@ -59,7 +58,7 @@ export function ModelBar({ session }: { session: Session }) {
           aria-label="Model provider"
           value={provider}
           onChange={(e) => choose(e.target.value as ProviderId)}
-          className="h-8 rounded-lg border border-line bg-surface px-2 text-[13px]"
+          className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[13px]"
         >
           {PROVIDERS.map((p) => (
             <option key={p.id} value={p.id}>
