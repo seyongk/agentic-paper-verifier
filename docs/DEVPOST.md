@@ -10,7 +10,7 @@ Devpost에서 "Create project"로 제출물을 만드는 사람이 각 칸에 �
 - 트랙: 규정에 트랙이나 부문이 없다(상은 1·2·3등과 직원상).
 - 코드 링크: 사용자가 2026-12-21 공개·MIT를 정했고 Try it out에 리포 주소를 넣었다. 제출 전에 리포가 실제로 공개로 바뀌었는지 확인한다(비공개면 그 링크는 심사위원에게 404다).
 - 영상 링크: `docs/DEMO.md`대로 녹화해 YouTube에 공개로 올린 뒤 넣는다.
-- 실제 모델 확인: 2026-12-21 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 공개 사이트에서 예제 논문을 끝까지 돌린 결과를 성과와 What it does에 적었다(`docs/GOAL.md` 진행 상태의 "실제 모델 완주"). Otari 키는 잔액 $0.00이라 쓰지 못했다. 실제 공개 논문을 실제 모델로 돌린 결과는 아직 없다.
+- 실제 모델 확인: 2026-12-21 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 공개 사이트에서 예제 논문을 끝까지 돌린 결과를 성과와 What it does에 적었다(`docs/GOAL.md` 진행 상태의 "실제 모델 완주"). Otari 키는 잔액 $0.00이라 쓰지 못했다. 실제 공개 논문은 한 편을 한 절 질문으로 돌렸다.
 
 ## Project name
 
@@ -20,10 +20,10 @@ Paper & Pipeline Verifier
 
 ## Elevator pitch
 
-200자 제한 안이다(공백 포함 194자).
+200자 제한 안이다(공백 포함 193자).
 
 ```text
-Browser agents check a paper against its own numbers and code. On 40 papers they were not built on, our keyless rules found 11 p values, in 4 papers, that do not match their own test statistics.
+Browser agents check a paper against its own numbers and code. In one, they found a script running t tests where the Methods say Wilcoxon. Separate rules recompute printed p values with no key.
 ```
 
 ## About the project
@@ -33,11 +33,11 @@ Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣�
 ```markdown
 ## In short
 
-A paper published in 2025 prints t(149) = 1.301 with p = .044, a significant result. That statistic gives p = .195, which is not.
+A published paper says its groups were compared with pairwise Wilcoxon tests. The R script its authors share calls `pairwise.t.test`, on lines 64 and 76. On the public site, our agents found that and named the lines; we checked them.
 
-- **What we found:** fixed rules, with no model, read 40 open-access papers we had not used to build them. 11 of the papers printed test results the rules could recompute, and 4 of those 11 contain p values that do not match their own statistics, 11 in total. Every one is listed with its DOI and a link that opens its paper in the checker, so you can rerun it: agentic-paper-verifier.pages.dev/real-papers.
-- **It works on medical papers too:** a second rule checks odds, hazard and risk ratios against their confidence intervals, which statcheck does not. On 60 medical papers drawn after we built it, it read 468 ratios in 44 papers and found 3 that lie outside their own interval.
-- **What agents add:** a statistics checker stops at the numbers. With your own model key, our agents also read the analysis code and ask whether it did what the Methods section says.
+- **What agents add:** a statistics checker stops at the numbers. With your own model key, our agents also read the analysis code and ask whether it did what the Methods section says. [This case, with its DOI and script](https://agentic-paper-verifier.pages.dev/real-papers#code).
+- **What works with no key:** fixed rules recompute printed statistics. One 2025 paper prints t(149) = 1.301 with p = .044; that statistic gives p = .195. In 40 papers we had not used to build the rules, 11 of 75 recomputed results do not match their own p value. [Every one is listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that reruns it.
+- **Why agentic websites:** a reviewer's manuscript is confidential. Here the agents, a partner site's included, run in the reviewer's own browser with the model the reviewer chose, and a partner is contacted only after the reviewer agrees. The chosen model provider does receive the text.
 - **Try it with no key:** press "Real paper" to check three paragraphs of one of those papers (CC BY 4.0). Press "Sample" to see the full agent workflow on a fictional paper with planted errors, with the model's part replayed.
 - **Other sites can call it:** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
 
@@ -73,7 +73,7 @@ It is for reviewers, editors and readers who want a paper's arithmetic and code 
 
 - **A test on papers we had not seen.** We drew 40 papers at random (seed 20261221) from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals, and froze the counting rules first (commit 814e7e2). We then read every mismatch in its paper. Of the 11, recomputing moves 3 across .05: a study result, t(149) above; a study result whose F is probably the misprint, so its significance likely stands; and a model-fit test. The other 8 stay on the same side of .05, and 3 of those are regression steps whose p fits a different test, of the change between models.
 - **A comparison with statcheck.** It flags 7 of the 11. The other 4 are written χ², which it does not read.
-- **A second test, on ratios.** We fixed the interval rule on 50 medical papers, then drew 60 others. Of 468 ratios, 448 fit their interval, 17 are left to the reader and 3 lie outside it. We read those 3: in one, the paper's own table prints a different limit; the other two look like intervals of the log ratio, and after this run we taught the rule to say so.
+- **A second test, on ratios, which statcheck does not check.** We fixed the interval rule on 50 medical papers, then drew 60 others. Of 468 ratios, 448 fit their interval, 17 are left to the reader and 3 lie outside it. We read those 3: in one, the paper's own table prints a different limit; the other two look like intervals of the log ratio, and after this run we taught the rule to say so.
 - **Code against Methods on a published paper.** We gave the public site [an open-access paper](https://doi.org/10.1371/journal.pone.0326750) and the R script its authors share (the same file is the journal's S1 File), and asked whether the script does what the statistics section says. A free model answered in 160 seconds. Three of the differences it named, each with line numbers: The text says pairwise Wilcoxon tests; the script runs pairwise t tests. The text says log base 10 for the plots; the script takes the natural log. The text says square roots for the plots; the script uses them only in tests. We checked each line. This shows the two differ, not which is right or that a result would change. [See the table](https://agentic-paper-verifier.pages.dev/real-papers#code).
 - **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter) ran all four agents on the sample paper on the public site and found all five planted problems. It was one run, took 265 seconds, and also supported two claims it should have left open.
 
@@ -146,12 +146,12 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로(2번 1424x950, 7번 1416x944), 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `1-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 1번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/1-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 7번은 논문 칸을 잘라 낸 화면(1416x944)이다. 2번은 실제 논문에서 무료 모델이 돈 화면을 같은 방식으로 잘랐다(1424x950). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로(7번만 1416x944), 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `2-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 2번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/2-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 7번은 논문 칸을 잘라 낸 화면(1416x944)이다. 1번은 논문 문장, 저자 스크립트, 무료 모델의 실제 답을 나란히 놓은 그림이다(원본 `src/1-code-against-methods.html`, 패널 7회차 제안). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
 
 | 파일 | 캡션 |
 | - | - |
-| `1-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
-| `2-live-code-check.png` | `A live free model on a published paper (doi:10.1371/journal.pone.0326750): its Methods say Wilcoxon and log10; the shared script runs t tests and natural log.` |
+| `1-code-against-methods.png` | `A live free model on a published paper (doi:10.1371/journal.pone.0326750): the Methods say pairwise Wilcoxon; the shared script runs pairwise t tests.` |
+| `2-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
 | `3-evidence-code-line.png` | `Fictional sample paper with planted errors: clicking a code citation jumps to line 16, a one-tailed test, while the Methods section says two-tailed.` |
 | `4-found-in-real-papers.png` | `Eleven printed p values that disagree with their own statistics, found by the keyless rules in 40 unseen papers; each row reopens its paper in the checker.` |
 | `5-caller-site.png` | `Reviewer Desk, our demo page on another origin, runs the spec's reference runtime: after consent it loads our network and our tool recomputes p there (scripted model).` |

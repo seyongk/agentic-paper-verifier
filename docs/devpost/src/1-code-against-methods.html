@@ -1,0 +1,27 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",sans-serif;padding:52px 64px;position:relative}
+h1{font-size:56px;letter-spacing:-1px}
+.sub{font-size:25px;color:#475569;margin-top:12px}
+.card{position:absolute;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:26px 30px}
+.k{font-size:22px;font-weight:bold;color:#475569;margin-bottom:18px}
+.q{font-size:33px;line-height:1.45}
+mark{background:#fde68a;border-radius:6px;padding:1px 6px}
+pre{font:22px/1.65 "DejaVu Sans Mono",monospace;margin:0}
+pre i{font-style:normal;color:#94a3b8} pre .h{display:block;background:#fde68a;border-radius:6px;margin:0 -10px;padding:0 10px}
+.foot{position:absolute;left:64px;right:64px;bottom:40px;font-size:21px;color:#475569;line-height:1.45}
+</style></head><body>
+<h1>The paper says Wilcoxon. Its script runs t tests.</h1>
+<div class="sub">A live model found this on the public site, in a published paper: doi:10.1371/journal.pone.0326750 (CC BY 4.0)</div>
+<div class="card" style="left:64px;top:206px;width:790px;height:420px"><div class="k">Methods section, quoted</div>
+<div class="q">“A <mark>Pairwise Wilcox test</mark> within the “rstatix” package was achieved to detect which group had a significant statistical difference from other groups.”</div></div>
+<div class="card" style="left:64px;top:656px;width:790px;height:430px"><div class="k">S3.R, the script its authors share</div>
+<pre><i>62</i>  sq&lt;- sqrt(CovF$Ns)
+<i>63</i>  sq
+<span class="h"><i>64</i>  <b>pairwise.t.test</b>(sq, CovF$City, …)</span><i> ⋮</i>
+<span class="h"><i>76</i>  <b>pairwise.t.test</b>(sqrt(Bgd$Ns), …)</span></pre>
+<div style="font-size:21px;color:#475569;margin-top:20px;line-height:1.4">The script calls no Wilcoxon test.</div></div>
+<div class="card" style="left:884px;top:206px;width:972px;height:880px;padding:26px 24px"><div class="k">The agents’ answer, from the live run (cropped)</div>
+<img src="1-answer.png" style="width:920px;display:block"></div>
+<div class="foot">Free model: NVIDIA Nemotron 3.5 Super through OpenRouter, 160 seconds, 2026-12-21. We checked each line. This shows that text and script differ, not which is right.</div>
+</body></html>
