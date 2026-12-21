@@ -300,6 +300,8 @@ function toolArguments(x: Exclude<ReportedNumber, EtaSquared>): { name: string; 
 }
 
 const CHECK_FAILED = "The check could not run:";
+/** Sections that repeat results from the body rather than report them. */
+const ABSTRACT_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:(?:structured )?abstract|(?:lay |plain language )?summary|highlights|significance statement)\s*$/i;
 /** Marks a result whose reported p fits only the one-tailed p; the synthesis groups them by it. */
 const ONE_TAILED_FIT = "fits the one-tailed p";
 const num = (v: JsonValue | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
@@ -570,6 +572,36 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   } catch {
     /* no arguments: publish what there is */
   }
+  // A result the abstract repeats from the body is one finding, not two: a body claim with the same
+  // numbers, verdict and reasoning as an abstract claim joins it, one per body section, and the
+  // verdict quotes both places. Elsewhere identical numbers can be two results (two experiments,
+  // two contrasts), so they stay apart; so do checks that could not run.
+  {
+    const byId = new Map(claims.map((c) => [c.id, c]));
+    const summaryPart = (c: Claim | undefined) => !!c && ABSTRACT_HEADING.test(c.section.trim());
+    const keyOf = (f: Finding, c: Claim | undefined) => (c?.kind === "quantitative" && !f.rationale.startsWith(CHECK_FAILED) ? `${c.numbers.replace(/\s+/g, " ")}\u0000${f.status}\u0000${f.rationale}` : "");
+    const inAbstract = new Map<string, { at: number; joined: Array<{ id: string; section: string }> }>();
+    const merged: Finding[] = [];
+    for (const f of findings) {
+      const c = byId.get(f.claim_id);
+      const key = keyOf(f, c);
+      const host = key && !summaryPart(c) ? inAbstract.get(key) : undefined;
+      if (host && !host.joined.some((j) => j.section === c!.section)) {
+        host.joined.push({ id: f.claim_id, section: c!.section });
+        const earlier = merged[host.at]!;
+        merged[host.at] = { ...earlier, evidence: [...earlier.evidence, ...f.evidence.filter((e) => !earlier.evidence.includes(e))] };
+        continue;
+      }
+      if (key && summaryPart(c) && !inAbstract.has(key)) inAbstract.set(key, { at: merged.length, joined: [] });
+      merged.push(f);
+    }
+    for (const { at, joined } of inAbstract.values())
+      if (joined.length) {
+        const places = new Intl.ListFormat("en", { type: "conjunction" }).format(joined.map((j) => `“${j.section}” (${j.id})`));
+        merged[at] = { ...merged[at]!, rationale: `${merged[at]!.rationale} The same numbers are printed again in ${places}, with the same check result.` };
+      }
+    findings = merged;
+  }
   // Claims from one sentence would show the same text, so each names the number it checks.
   const shared = new Map<string, number>();
   for (const c of claims) shared.set(c.text, (shared.get(c.text) ?? 0) + 1);
@@ -583,8 +615,10 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
   const kinds = { test: 0, percentage: 0, mean: 0, eta_squared: 0 };
+  // Counted as the report lists them: a body copy joined to its abstract claim is not counted again.
+  const reported = new Set(findings.map((f) => f.claim_id));
   for (const c of claims) {
-    const x = c.kind === "quantitative" && !failed.has(c.id) ? numberOf(c) : undefined;
+    const x = c.kind === "quantitative" && !failed.has(c.id) && reported.has(c.id) ? numberOf(c) : undefined;
     if (x) kinds[x.kind]++;
   }
   const ids = (pred: (f: Finding) => boolean) => findings.filter(pred).map((f) => f.claim_id);
