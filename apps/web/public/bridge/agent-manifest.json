@@ -1,0 +1,4 @@
+{
+  "networks": [{ "name": "paper_verifier" }],
+  "actions": { "version": 1 }
+}

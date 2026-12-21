@@ -43,6 +43,7 @@
   },
   "actions": {
     "version": 1,
+    "bridge": "./bridge/action-bridge.html",
     "agentTools": [
       "get_paper_outline",
       "read_paper_section",

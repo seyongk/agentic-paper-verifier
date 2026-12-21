@@ -42,6 +42,8 @@ export function linksJson(command: "serve" | "build"): Plugin {
 
 /** The coded-tool worker refuses to run tool code without it. */
 const CODED_TOOL_WORKER_CSP = "default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'";
+/** The action bridge other agent sites frame; it shares no actions (public/bridge/). */
+const BRIDGE_CSP = "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'";
 /** Every other response; public/_headers says why connect-src is open. */
 const PAGE_CSP =
   "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; " +
@@ -54,9 +56,15 @@ const PAGE_CSP =
  */
 function csp(): Plugin {
   const WORKER = "/coded-tool-worker.js";
+  // Exact paths only: unknown paths are answered with index.html, which must keep the page policy.
+  // Pages also serves the bridge at its extensionless path; preview does not, so it sends the
+  // bridge policy on the .html path alone.
+  const BRIDGE = ["/bridge/action-bridge.html", "/bridge/action-bridge"];
   const add = (page: boolean) => (server: { middlewares: Connect.Server }) => {
     server.middlewares.use((req, res, next) => {
-      if (req.url?.split("?")[0] === WORKER) res.setHeader("Content-Security-Policy", CODED_TOOL_WORKER_CSP);
+      const path = req.url?.split("?")[0] ?? "";
+      if (path === WORKER) res.setHeader("Content-Security-Policy", CODED_TOOL_WORKER_CSP);
+      else if (path === BRIDGE[0]) res.setHeader("Content-Security-Policy", BRIDGE_CSP);
       else if (page) res.setHeader("Content-Security-Policy", PAGE_CSP);
       next();
     });
@@ -77,7 +85,9 @@ function csp(): Plugin {
         if (!indented) path = line;
         if (/^!?\s*content-security-policy\b/i.test(line)) found.push(`${indented ? path : "(unindented)"} -> ${line}`);
       }
-      const want = [`/* -> Content-Security-Policy: ${PAGE_CSP}`, `${WORKER} -> ! Content-Security-Policy`, `${WORKER} -> Content-Security-Policy: ${CODED_TOOL_WORKER_CSP}`];
+      const want = [`/* -> Content-Security-Policy: ${PAGE_CSP}`, `${WORKER} -> ! Content-Security-Policy`, `${WORKER} -> Content-Security-Policy: ${CODED_TOOL_WORKER_CSP}`,
+        ...BRIDGE.flatMap((p) => [`${p} -> ! Content-Security-Policy`, `${p} -> Content-Security-Policy: ${BRIDGE_CSP}`]),
+      ];
       if (found.join("\n") !== want.join("\n")) {
         this.error(`public/_headers must set exactly these CSP lines, in this order, as vite.config.ts does:\n${want.join("\n")}\nfound:\n${found.join("\n")}`);
       }

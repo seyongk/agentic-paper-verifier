@@ -24,3 +24,12 @@
 /coded-tool-worker.js
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
+# The action bridge other agent sites load in a hidden frame: any site may frame it, and it runs
+# only its own script, which shares no actions. Only its exact paths (Pages serves the .html at
+# the extensionless one): a wildcard would also cover the index.html Pages serves for unknown paths.
+/bridge/action-bridge.html
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'
+/bridge/action-bridge
+  ! Content-Security-Policy
+  Content-Security-Policy: default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'
