@@ -139,7 +139,7 @@ export function ModelBar({ session }: { session: Session }) {
           </span>
         ) : mode === "rules" ? (
           <span>
-            Rule-based check: with no key, the agents follow fixed rules on any paper but the fictional sample. They recompute APA-style test results, percentages and means, check an eta squared after an F test on the Effect Size MCP server if you allow it, and look up a DOI printed at the top. Save a key to have a live model read it.
+            Rule-based check: with no key, the agents follow fixed rules on any paper but the fictional sample. They recompute APA-style test results, ratios with confidence intervals, percentages and means, check an eta squared after an F test on the Effect Size MCP server if you allow it, and look up a DOI printed at the top. Save a key to have a live model read it.
           </span>
         ) : (
           <span>

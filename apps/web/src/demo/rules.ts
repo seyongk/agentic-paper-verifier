@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -45,7 +45,7 @@ const RECORD_ID = "R1";
 const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten|report/i;
 
 const CRITIC_NEEDS_MODEL =
-  "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
+  "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.";
 
 /** The attached code files, quoted and listed ("“a.py” and “b.R”"); "" when the paper has none. */
 const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "conjunction" }).format((paper.code ?? []).map((f) => `“${f.path}”`));
@@ -55,11 +55,11 @@ function codeNeedsModel(paper: PaperDocument): string {
   const why = names
     ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: add an API key under “Use your own model” to have it read ${names}.`
     : "Comparing analysis code with the Methods section needs a live model, and this paper has no code attached (Paste can attach analysis files).";
-  return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.`;
+  return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.`;
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), odds, hazard and risk ratios printed with their confidence interval, percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -129,7 +129,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
       if (/\bcode\b|script|repositor/i.test(input)) return { text: codeNeedsModel(paper) };
       return { text: HELP };
     }
-    return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "every reported test result, percentage with its count and total, and mean with its n" } }] };
+    return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "every reported test result, ratio with its confidence interval, percentage with its count and total, and mean with its n" } }] };
   }
   const claimsText = lastToolText(after, "extract");
   const claims = parseArray<Claim>(claimsText);
@@ -137,7 +137,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
     if (claims.every((c) => c.kind !== "quantitative") && !paper.doi && !codeFindings(paper, mention).length) {
       return {
-        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key under “Use your own model” to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
+        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no ratio printed with its confidence interval (such as “OR = 1.90, 95% CI 1.14–3.16”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key under “Use your own model” to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
     }
     return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: claimsText } }] };
@@ -303,6 +303,11 @@ function toolArguments(x: Exclude<ReportedNumber, EtaSquared>): { name: string; 
       return { name: "check_percentage", arguments: { count: x.count, total: x.total, reported_percent: x.percent } };
     case "mean":
       return { name: "grim_check", arguments: { mean: x.mean, n: x.n } };
+    case "ratio":
+      return {
+        name: "check_ratio_ci",
+        arguments: { ratio: x.estimate, ci_lower: x.lower, ci_upper: x.upper, ci_level: x.level, ...(x.reportedP !== undefined && x.comparator !== undefined ? { reported_p: x.reportedP, comparator: x.comparator } : {}) },
+      };
   }
 }
 
@@ -521,6 +526,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   const sentToServer = new Set(etas.slice(0, MAX_ETAS).map(([claimId]) => claimId));
   const effects = new Map((parseArray<{ id: string; status?: string; explanation?: string; error?: string }>(effectText) ?? []).map((e) => [e.id, e]));
   const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
+  const paperOtherInterval = mention(paper, OTHER_INTERVAL_EVIDENCE);
   const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
   const seenIn = new Map<string, number>();
   for (const c of claims) {
@@ -636,8 +642,38 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         findings.push({ claim_id: c.id, status: "contradicted", rationale: `${fromF} ${mv}`, evidence: [cite(c), `check_p_value: ${fromF}`] });
         continue;
       }
-      const same = field(r.data, "decisionError") === true ? "" : " Whether it is significant at α = .05 does not change.";
+      const open = x.comparator === ">" ? Number(x.reportedP) < 0.05 : x.comparator === "<" && Number(x.reportedP) > 0.05;
+      const same = field(r.data, "decisionError") === true || open ? "" : " Whether it is significant at α = .05 does not change.";
       findings.push({ claim_id: c.id, status: "contradicted", rationale: `${explanation}${same}`, evidence: [cite(c), tool] });
+    } else if (x.kind === "ratio") {
+      const status = field(r.data, "status");
+      const evidence = [cite(c), `check_ratio_ci: ${explanation}`];
+      if (status === "consistent") {
+        findings.push({ claim_id: c.id, status: "supported", rationale: `${explanation} This checks the reported numbers, not the conclusion drawn from them.`, evidence });
+      } else if ((status === "outside" || status === "inconsistent") && Number(x.lower) < Number(x.upper) && (OTHER_INTERVAL_EVIDENCE.test(c.text) || paperOtherInterval)) {
+        const own = OTHER_INTERVAL_EVIDENCE.exec(c.text);
+        const wording = own ? `Its sentence has the words “${own[0]}”` : `The paper has the words “${paperOtherInterval!.words}” (${paperOtherInterval!.cite})`;
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} This check assumes an interval from a normal approximation on the log scale. ${wording}; check whether this interval was built another way.`, evidence: [...evidence, ...(own ? [] : [paperOtherInterval!.cite])] });
+      } else if (status === "outside") {
+        findings.push({ claim_id: c.id, status: "contradicted", rationale: `${explanation} At least one of the three numbers is wrong.`, evidence });
+      } else if (status === "asymmetric") {
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} A misprinted number does this, and so can an interval from another method, such as a bootstrap; check the paper's table.`, evidence });
+      } else {
+        // A correction for multiple comparisons can be in p, in the interval or in both; which needs reading.
+        const own = CORRECTION_EVIDENCE.exec(c.text);
+        const corrected = own || paperCorrection;
+        const wording = own ? `Its sentence has the words “${own[0]}”` : paperCorrection ? `The paper has the words “${paperCorrection.words}” (${paperCorrection.cite})` : "";
+        findings.push({
+          claim_id: c.id,
+          status: status === "inconsistent" && !corrected ? "contradicted" : "inconclusive",
+          rationale: corrected
+            ? `${explanation} A correction for multiple comparisons applied to only one of them would make p and the interval differ. ${wording}; check whether they describe one.`
+            : status === "inconsistent"
+              ? explanation
+              : `${explanation} A p from another kind of test than the interval's can differ from it; check which test this p comes from.`,
+          evidence: [...evidence, ...(corrected && !own && paperCorrection ? [paperCorrection.cite] : [])],
+        });
+      }
     } else if (x.kind === "percentage") {
       const ok = field(r.data, "consistent") === true;
       findings.push({ claim_id: c.id, status: ok ? "supported" : "contradicted", rationale: explanation, evidence: [cite(c), `check_percentage: ${explanation}`] });
@@ -754,7 +790,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
-  const kinds = { test: 0, percentage: 0, mean: 0, eta_squared: 0 };
+  const kinds = { test: 0, ratio: 0, percentage: 0, mean: 0, eta_squared: 0 };
   // Counted as the report lists them: a body copy joined to its abstract claim is not counted again.
   const reported = new Set(findings.map((f) => f.claim_id));
   for (const c of claims) {
@@ -792,9 +828,13 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         : "No recomputed number contradicts what the paper reports.";
   const openLine = open.length ? `${plural(open.length, lead.length ? "other number" : "number")} could not be settled by the rules and ${open.length === 1 ? "is" : "are"} left to the reader (${list(open)}).` : "";
   const found = numberFindings.length
-    ? kinds.eta_squared
-      ? `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")}, ${plural(kinds.mean, "mean")} and ${plural(kinds.eta_squared, "eta squared", "eta squared values")} found by pattern with this site's statistics tools and the Effect Size MCP server on another site${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
-      : `it recomputed ${plural(kinds.test, "test result")}, ${plural(kinds.percentage, "percentage")} and ${plural(kinds.mean, "mean")} found by pattern with this site's statistics tools${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
+    ? `it recomputed ${new Intl.ListFormat("en", { type: "conjunction" }).format([
+        plural(kinds.test, "test result"),
+        ...(kinds.ratio ? [plural(kinds.ratio, "ratio with its confidence interval", "ratios with their confidence intervals")] : []),
+        plural(kinds.percentage, "percentage"),
+        plural(kinds.mean, "mean"),
+        ...(kinds.eta_squared ? [plural(kinds.eta_squared, "eta squared", "eta squared values")] : []),
+      ])} found by pattern with this site's statistics tools${kinds.eta_squared ? " and the Effect Size MCP server on another site" : ""}${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
     : "it found no reported number by pattern";
   const printed = paper.doi ? null : findDoi(paperHeader(paper.sections));
   const recordLine = !paper.doi

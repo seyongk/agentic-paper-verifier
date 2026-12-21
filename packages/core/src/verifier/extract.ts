@@ -56,7 +56,22 @@ export interface ReportedEtaSquared {
   index: number;
 }
 
-export type ReportedNumber = ReportedTest | ReportedPercentage | ReportedMean | ReportedEtaSquared;
+/** An odds, hazard, risk, rate or prevalence ratio with its confidence interval, and its p if printed there: "OR = 1.90, 95% CI 1.14–3.16, p = .014". */
+export interface ReportedRatio {
+  kind: "ratio";
+  estimate: string;
+  lower: string;
+  upper: string;
+  /** Confidence level in percent. */
+  level: number;
+  /** The p printed right before or after the interval, when there is one. */
+  comparator?: "=" | "<" | ">";
+  reportedP?: string;
+  text: string;
+  index: number;
+}
+
+export type ReportedNumber = ReportedTest | ReportedPercentage | ReportedMean | ReportedEtaSquared | ReportedRatio;
 
 const S = String.raw`\s{0,4}`;
 const NUM = String.raw`\d{0,6}\.?\d{1,6}`;
@@ -69,7 +84,9 @@ const VALUE = String.raw`=${S}(${MINUS}?${S}${NUM})${S},`;
 // The p value ("P" in medical and PLOS styles) must end there: not followed by more digits, by "× 10" (a power of ten
 // this does not read), or, after three decimals, by a space and a digit: "P < 0.000 01" groups digits in threes, and
 // reading 0.000 would call it a p = .000 error.
-const P = String.raw`${S}[pP]${S}([<>=])${S}(\d?\.\d{1,8}(?:[eE]-?\d{1,3})?)(?!\.?\d|\s{0,2}[×x*·]\s{0,2}10|(?<=\.\d{3})[ \u00a0\u2009\u202f]\d)`;
+const EXPONENT = String.raw`(?:[eE][-−–]?\d{1,3})?`;
+const P_END = String.raw`(?!\.?\d|[eE][-−–+]?\d|\s{0,2}[×x*·]\s{0,2}10|(?<=\.\d{3})[    ]\d)`;
+const P = String.raw`${S}[pP]${S}([<>=])${S}(\d?\.\d{1,8}${EXPONENT})${P_END}`;
 
 const TEST_PATTERNS: Array<[TestKind, RegExp]> = [
   ["t", new RegExp(`${NOT_LETTER}t${S}${DF1}${S}${VALUE}${P}`, "g")],
@@ -79,18 +96,28 @@ const TEST_PATTERNS: Array<[TestKind, RegExp]> = [
   ["z", new RegExp(`${NOT_LETTER}[zZ]${S}${VALUE}${P}`, "g")],
 ];
 
+// The df after the statistic: "χ² = 6.28, df = 8, p = .616", "F = 3.10, df = 2, 57, p = .05".
+const DF_AFTER = String.raw`[dD]\.?[fF]\.?${S}=${S}(${NUM})${S},`;
+const TRAILING_PATTERNS: Array<[TestKind, RegExp]> = [
+  ["t", new RegExp(`${NOT_LETTER}t${S}${VALUE}${S}${DF_AFTER}${P}`, "g")],
+  ["F", new RegExp(`${NOT_LETTER}F${S}${VALUE}${S}[dD]\\.?[fF]\\.?${S}=${S}(${NUM})${S}[,/]${S}(${NUM})${S},${P}`, "g")],
+  ["chi2", new RegExp(`${NOT_LETTER}(?:[χΧX]${S}(?:2|²|\\^2)|chi${S}(?:2|²|\\^2|-?squared?)|Chi${S}(?:2|²|-?squared?))${S}${VALUE}${S}${DF_AFTER}${P}`, "g")],
+];
+
 const collapse = (s: string) => s.replace(/\s+/g, " ").trim();
 const plainMinus = (s: string) => s.replace(/\s/g, "").replace(/[−–]/, "-");
 
 /** Test results printed in APA style, such as "t(58) = 2.10, p = .02", in text order. */
 export function findReportedTests(text: string): ReportedTest[] {
   const out: ReportedTest[] = [];
-  for (const [test, re] of TEST_PATTERNS) {
+  for (const [test, re, trailing] of [...TEST_PATTERNS.map((x) => [...x, false] as const), ...TRAILING_PATTERNS.map((x) => [...x, true] as const)]) {
     for (const m of text.matchAll(re)) {
-      const g = m.slice(1);
+      // A df printed after the statistic is put before it, so both forms read alike.
+      const g = trailing ? [...m.slice(2, -2), m[1]!, ...m.slice(-2)] : m.slice(1);
       // t, r and chi2 carry one df, F two, z none; the value and p follow.
       const dfs = test === "F" ? 2 : test === "z" ? 0 : 1;
-      const [value, comparator, reportedP] = g.slice(dfs) as [string, "=" | "<" | ">", string];
+      const [value, comparator, printedP] = g.slice(dfs) as [string, "=" | "<" | ">", string];
+      const reportedP = plainMinus(printedP);
       const df1 = dfs >= 1 ? Number(g[0]) : undefined;
       const df2 = dfs === 2 ? Number(g[1]) : undefined;
       const v = plainMinus(value);
@@ -162,6 +189,57 @@ export function findMeans(text: string): ReportedMean[] {
   return out.sort((a, b) => a.index - b.index);
 }
 
+// "OR", "aOR", "adjusted hazard ratio (HR)". A plain "RR" can be a respiratory rate and "PR" a pulse rate, but those do not
+// come with a confidence interval and a p in this form.
+const RATIO_NAME = String.raw`(?:(?:[acmsACMS]|adj\.?${S}|Adj\.?${S})?(?:OR|HR|RR|IRR|PR|SHR)s?|(?:[Oo]dds|[Hh]azards?|[Rr]isk|[Rr]ate|[Pp]revalence)${S}[Rr]atios?|[Rr]elative${S}[Rr]isks?)(?:${S}[(\[]${S}[A-Za-z]{2,4}${S}[)\]])?`;
+// Some journals print a raised decimal point ("1·14").
+const RATIO_NUM = String.raw`\d{1,4}[.·]\d{1,4}`;
+// Separators are one bounded class each: optional spaces around optional punctuation would let a failed match try every split.
+const SEP = String.raw`(?:[\s=:,]{0,6}|\s{1,3}(?:of|was)\s{1,3})`;
+const GAP = String.raw`[\s,;:(\[]{0,8}`;
+const TO_LIMITS = String.raw`[\s:=,(\[]{0,8}`;
+const LEVEL = String.raw`(\d{2}(?:\.\d)?)${S}%${S}(?:CI|C\.I\.|[Cc]onfidence\s{1,3}[Ii]ntervals?)(?:${S}[(\[]CI[)\]])?`;
+const LIMITS = String.raw`(${RATIO_NUM})${S}(?:[-−–—,;~]|to)${S}(${RATIO_NUM})(?![\d.·]*\d|[eE][-−–+]?\d|\s{0,2}[×x*]\s{0,2}10)`;
+const RATIO_P = String.raw`[pP](?:[\s\-‐‑–]{1,2}[Vv]alues?)?[\s:]{0,4}([<>=])${S}(\d?[.·]\d{1,8}${EXPONENT})${P_END}`;
+// "log odds ratio" has its null at 0, not 1.
+const RATIO_START = String.raw`(?<![A-Za-z\-‐‑–])(?<!(?:[Ll]og|ln|[Ll]og[\-‐‑–]transformed|[Ll]ogarithm of(?: the)?)[\s\-‐‑–(]{1,3})(${RATIO_NAME})`;
+const RATIO_PATTERNS: Array<{ re: RegExp; order: "ratio-ci" | "ratio-p-ci" | "ci-ratio" }> = [
+  // "OR = 1.90, 95% CI 1.14–3.16", "HR 0.34 (95% CI: 0.17 to 0.69)"
+  { re: new RegExp(`${RATIO_START}${SEP}(${RATIO_NUM})${GAP}${LEVEL}${TO_LIMITS}${LIMITS}`, "g"), order: "ratio-ci" },
+  // "OR = 1.90, p = .014, 95% CI 1.14–3.16"
+  { re: new RegExp(`${RATIO_START}${SEP}(${RATIO_NUM})${GAP}${RATIO_P}${GAP}${LEVEL}${TO_LIMITS}${LIMITS}`, "g"), order: "ratio-p-ci" },
+  // "HR (95% CI) = 1.11 (0.94, 1.30)"
+  { re: new RegExp(`${RATIO_START}${GAP}${LEVEL}[\\s)\\]:=,]{0,6}(${RATIO_NUM})${S}[(\\[]${S}${LIMITS}`, "g"), order: "ci-ratio" },
+];
+// The p after the interval, unless it is for something else than this ratio against 1: a trend, an interaction, non-inferiority or a log-rank test.
+const P_AFTER = new RegExp(String.raw`^[\s)\],;:(\[]{0,8}${RATIO_P}(?!${S}[,;(\[]?${S}(?:for|log|one|tests?|[Ii]nteraction|[Tt]rend|[Hh]eterogeneity|[Nn]on|[Ss]uperiority|[Ee]quivalence)(?![a-z]))`);
+/** A p in such a sentence can be one-sided against a margin, not against 1. */
+const MARGIN_TEST = /(?<![A-Za-z])(?:non[\s\-‐‑–]{0,3}inferior(?:ity)?|equivalence|superiority[\s\-‐‑–]{1,3}margin)(?![A-Za-z])/i;
+/** HR, RR and PR also abbreviate heart, respiratory and pulse rates. */
+const VITAL_RATE = /(?<![A-Za-z])(?:heart|respirat(?:ory|ion)|breathing|pulse)[\s\-‐‑–]{1,3}rates?(?![A-Za-z])/i;
+
+/** Ratios printed with their confidence interval, and with their p when it is right before or after the interval. */
+export function findRatios(text: string): ReportedRatio[] {
+  const out: ReportedRatio[] = [];
+  const plain = (s: string | undefined) => (s ?? "").replace("·", ".").replace(/[−–]/, "-");
+  for (const { re, order } of RATIO_PATTERNS) {
+    for (const m of text.matchAll(re)) {
+      const g = m.slice(2).map(plain);
+      const pick = { "ratio-ci": [0, 1, 2, 3], "ratio-p-ci": [0, 3, 4, 5], "ci-ratio": [1, 0, 2, 3] }[order];
+      const [estimate, level, lower, upper] = pick.map((i) => g[i]!) as [string, string, string, string];
+      if (!(Number(estimate) > 0) || Number(lower) === Number(upper) || Number(level) < 80) continue;
+      const sentence = sentenceAround(text, m.index, m[0].length, 2000);
+      if (/^(?:HR|RR|PR)/.test(m[1]!) && ((Number(estimate) >= 20 && Number(lower) >= 20) || VITAL_RATE.test(sentence))) continue;
+      const after = order === "ratio-p-ci" || MARGIN_TEST.test(sentence) ? null : P_AFTER.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60));
+      if (order === "ratio-p-ci" && MARGIN_TEST.test(sentence)) continue;
+      const [comparator, reportedP] = order === "ratio-p-ci" ? [g[1]!, g[2]!] : after ? [after[1]!, plain(after[2])] : [];
+      const p = comparator && reportedP && Number(reportedP) <= 1 ? { comparator: comparator as "=" | "<" | ">", reportedP } : {};
+      out.push({ kind: "ratio", estimate, lower, upper, level: Number(level), ...p, text: collapse(m[0] + (after && "reportedP" in p ? after[0] : "")), index: m.index });
+    }
+  }
+  return out.sort((a, b) => a.index - b.index);
+}
+
 // Right after an F test's p and a comma: ", η²p = .07", ", ηp² = .07", ", partial η2 = .07", ", partial eta squared = .07", ", η² = .07".
 // A semicolon may start another effect's statistics, so it does not count.
 // Only these spellings: generalized (η²G) and omega squared are other measures, and words in between need reading.
@@ -176,9 +254,16 @@ export const MULTIVARIATE_EVIDENCE = /(?<![A-Za-z])(?:pillai['’]?s?(?:[\s\-‐
 export const ROBUST_F_EVIDENCE = /(?<![A-Za-z])(?:welch|brown[\s\-‐‑–]{1,3}forsythe|satterthwaite|kenward[\s\-‐‑–]{1,3}roger|mixed[\s\-‐‑–]{1,3}(?:effects?[\s\-‐‑–]{1,3})?models?|linear[\s\-‐‑–]{1,3}mixed|robust[\s\-‐‑–]{1,3}anova)(?![A-Za-z])/i;
 const ETA_AFTER = new RegExp(String.raw`^${S},${S}(?:partial${S})?(?:η|eta)${S}(?:p${S})?(?:2|²|\^2|-?squared)${S}(?:p${S})?=${S}(0?\.\d{1,4})(?!\d|\.\d)`, "i");
 
+/**
+ * Methods whose confidence interval is not log(ratio) ± z·SE: a bootstrap or Bayesian interval can
+ * even leave the ratio out, and a t-based one is wider. Where a paper names one, a mismatch is left
+ * to the reader.
+ */
+export const OTHER_INTERVAL_EVIDENCE = /(?<![A-Za-z])(?:bootstrap(?:ped|ping)?|bayesian|credible[\s\-‐‑–]{1,3}intervals?|posterior|hartung[\s\-‐‑–]{1,3}knapp|knapp[\s\-‐‑–]{1,3}hartung|(?:student['’]?s?[\s\-‐‑–]{1,3})?t[\s\-‐‑–]{1,3}distribution|profile[\s\-‐‑–]{1,3}likelihood|firth|penali[sz]ed|median[\s\-‐‑–]{1,3}unbiased)(?![A-Za-z])/i;
+
 /** Every pattern above, in text order; an overlapping later match is dropped. A partial eta squared follows its F test. */
 export function findReportedNumbers(text: string): ReportedNumber[] {
-  const all = [...findReportedTests(text), ...findPercentages(text), ...findMeans(text)].sort((a, b) => a.index - b.index);
+  const all = [...findReportedTests(text), ...findPercentages(text), ...findMeans(text), ...findRatios(text)].sort((a, b) => a.index - b.index);
   const out: ReportedNumber[] = [];
   for (const x of all) {
     const prev = out[out.length - 1];
@@ -186,7 +271,7 @@ export function findReportedNumbers(text: string): ReportedNumber[] {
     out.push(x);
     if (x.kind !== "test" || x.test !== "F") continue;
     const end = x.index + text.slice(x.index).search(/[pP]\s{0,4}[<>=]/);
-    const rest = text.slice(end).replace(/^[pP]\s{0,4}[<>=]\s{0,4}\d?\.\d{1,8}(?:[eE]-?\d{1,3})?/, "");
+    const rest = text.slice(end).replace(/^[pP]\s{0,4}[<>=]\s{0,4}\d?\.\d{1,8}(?:[eE][-−–]?\d{1,3})?/, "");
     const m = ETA_AFTER.exec(rest.slice(0, 60));
     if (m) out.push({ kind: "eta_squared", f: x.value, df1: x.df1!, df2: x.df2!, value: m[1]!, text: collapse(`${x.text}${m[0]}`), index: x.index });
   }

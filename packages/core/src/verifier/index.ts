@@ -4,8 +4,8 @@ export { parsePlainTextPaper, paperHeader, searchPaper, outline } from "./paper.
 export { parseJats } from "./jats.ts";
 export type { JatsPaper } from "./jats.ts";
 export type { PaperDocument, PaperSection, PaperCodeFile, PassageHit } from "./paper.ts";
-export { checkReportedP, wilksRaoF, grimTest, checkPercentage, decimalsOf, pValue, incompleteBeta, upperIncompleteGamma, logGamma } from "./stats.ts";
-export type { TestKind, PCheckInput, PCheckResult, GrimResult, WilksFit } from "./stats.ts";
-export { CheckPValue, GrimCheck, CheckPercentage } from "./coded-tools.ts";
-export { findReportedTests, findPercentages, findMeans, findReportedNumbers, findDoi, findPaperDoi, sentenceAround, ONE_TAILED, TWO_TAILED, CORRECTION_EVIDENCE, SPHERICITY_EVIDENCE, ROBUST_F_EVIDENCE, WILKS_LAMBDA, MULTIVARIATE_EVIDENCE } from "./extract.ts";
-export type { ReportedTest, ReportedPercentage, ReportedMean, ReportedNumber } from "./extract.ts";
+export { checkRatioCi, checkReportedP, wilksRaoF, grimTest, checkPercentage, decimalsOf, pValue, incompleteBeta, upperIncompleteGamma, logGamma } from "./stats.ts";
+export type { TestKind, PCheckInput, PCheckResult, GrimResult, WilksFit, RatioCiInput, RatioCiResult } from "./stats.ts";
+export { CheckPValue, GrimCheck, CheckPercentage, CheckRatioCi } from "./coded-tools.ts";
+export { findReportedTests, findPercentages, findMeans, findRatios, findReportedNumbers, findDoi, findPaperDoi, sentenceAround, ONE_TAILED, TWO_TAILED, CORRECTION_EVIDENCE, SPHERICITY_EVIDENCE, OTHER_INTERVAL_EVIDENCE, ROBUST_F_EVIDENCE, WILKS_LAMBDA, MULTIVARIATE_EVIDENCE } from "./extract.ts";
+export type { ReportedTest, ReportedPercentage, ReportedMean, ReportedRatio, ReportedNumber } from "./extract.ts";
