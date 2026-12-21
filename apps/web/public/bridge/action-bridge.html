@@ -1,0 +1,18 @@
+<!doctype html>
+<!--
+  Action bridge for other agent sites (nsDeploy action protocol nsdeploy-actions-v1).
+  A caller's runtime loads this page in a hidden frame before it runs paper_verifier, and
+  asks which website actions this site shares with it. It shares none: every action here
+  reads the paper open on this site's own page, which a caller's visitor does not have.
+  The caller then runs the network with its coded tools and instructions only.
+  It must stay frameable by any site (public/_headers: /bridge/action-bridge.html and /bridge/action-bridge).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="robots" content="noindex" />
+    <title>Action bridge</title>
+    <script type="module" src="./action-bridge.js"></script>
+  </head>
+  <body></body>
+</html>
