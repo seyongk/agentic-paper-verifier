@@ -165,7 +165,7 @@ whether a reported result is consistent, but not have its own paper read.
   page on the same model, so its site only serves the network's files; any other contact from the
   run needs the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
   Opening a paper by PMCID or DOI sends that identifier to Europe PMC and NCBI, without cookies
-  or a referrer; the paper text is not sent anywhere.
+  or a referrer; the text it returns is then handled like a pasted paper.
 - **Statistics tools:** they run in a worker that may not fetch anything. The tool code runs
   only when it matches the published integrity hash.
 - **Other sites:** a partner network or MCP server that an agent calls is contacted only after
