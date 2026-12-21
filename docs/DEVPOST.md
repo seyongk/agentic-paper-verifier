@@ -128,7 +128,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6, 8, 10은 2026-12-21 12:40 KST 공개 사이트, 7은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20). 장당 약 0.6 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 OpenAlex 제목 검색이 다른 논문을 찾은 줄과 서식 기호가 그대로 보여 2026-12-21에 목록에서 뺐다(고친 뒤 다시 찍는다). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6, 8, 10은 2026-12-21 12:50 KST 공개 사이트, 7은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20). 장당 약 0.6 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 OpenAlex 제목 검색이 다른 논문을 찾은 줄과 서식 기호가 그대로 보여 2026-12-21에 목록에서 뺐다(고친 뒤 다시 찍는다). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
 
 | 파일 | 캡션 |
 | - | - |
