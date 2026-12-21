@@ -1,0 +1,77 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",system-ui,sans-serif;padding:56px 64px;position:relative}
+h1{font-size:46px;letter-spacing:-.5px}
+.sub{font-size:24px;color:#475569;margin-top:10px}
+.card{position:absolute;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:22px 26px}
+.card h2{font-size:27px}
+.card .o{font-family:"DejaVu Sans Mono",monospace;font-size:17px;color:#64748b;margin-top:6px}
+.card p{font-size:20px;color:#334155;margin-top:10px;line-height:1.35}
+.browser{left:560px;top:230px;width:760px;height:630px;border:3px solid #2563eb;background:#eff6ff}
+.browser>h2{color:#1d4ed8}
+.agents{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
+.ag{background:#fff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px 14px;font-size:20px}
+.ag b{display:block;font-size:21px}
+.ag span{color:#475569;font-size:17px;line-height:1.3;display:block}
+.sand{margin-top:16px;background:#fff7ed;border:2px dashed #f59e0b;border-radius:12px;padding:14px 16px;font-size:19px;line-height:1.35}
+.sand b{color:#b45309}
+.prov{left:64px;top:380px;width:380px}
+.r{left:1440px;width:416px}
+.mc{top:230px}.mcp{top:470px}.oa{top:710px}
+.callers{left:560px;top:960px;width:760px;height:200px}
+.never{left:64px;top:770px;width:380px;border-color:#fca5a5;background:#fef2f2}
+.never h2{color:#b91c1c}
+.never ul{margin-top:10px;padding-left:24px;font-size:20px;line-height:1.5;color:#334155}
+svg{position:absolute;left:0;top:0;pointer-events:none}
+.lab{position:absolute;font-size:17.5px;line-height:1.3;color:#15803d;background:#f8fafc;padding:2px 4px}
+.lab.in{color:#1e40af}
+.consent{display:inline-block;background:#dcfce7;color:#166534;border-radius:999px;padding:2px 10px;font-size:15px;font-weight:bold;margin-left:6px;vertical-align:2px}
+</style></head><body>
+<h1>What crosses between sites, and what never does</h1>
+<div class="sub">Paper &amp; Pipeline Verifier runs its agents in the visitor's browser. These are the origins it contacts, and what passes each boundary.</div>
+
+<div class="card browser"><h2>Visitor's browser</h2><div class="o">agentic-paper-verifier.pages.dev · TypeScript runtime</div>
+<p>The runtime validates each network before any model call and enforces depth, step and remote-call limits.</p>
+<div class="agents">
+<div class="ag"><b>Lead</b><span>delegates and answers</span></div>
+<div class="ag"><b>Claim Extractor</b><span>lists checkable claims</span></div>
+<div class="ag"><b>Evidence &amp; Code Verifier</b><span>recomputes numbers, compares code with Methods</span></div>
+<div class="ag"><b>Synthesis</b><span>writes the claim-by-claim report</span></div>
+<div class="ag"><b>Effect Size Checker</b><span>helper, calls the MCP server</span></div>
+<div class="ag" style="border-color:#a78bfa;background:#f5f3ff"><b>Methods Critic's network</b><span>loaded after consent, run here; gets the question and only the private context a rule allows</span></div>
+</div>
+<div class="sand"><b>Code from another site</b> runs in its own Web Worker, checked first against its Subresource Integrity digest when its site publishes one. Its Content-Security-Policy blocks network access; network, storage and BroadcastChannel APIs are removed before its code loads.</div>
+</div>
+
+<div class="card prov"><h2>Model provider</h2><div class="o">the one the visitor picks</div><p>Gets the visitor's key and the text the agents read. No other site gets the key.</p><p style="color:#64748b;font-size:18px">Without a key, the sample paper's model part is a labelled replay and other papers get a rule-based check; tools, consent and limits still run.</p></div>
+
+<div class="card r mc"><h2>Methods Critic<span class="consent">consent</span></h2><div class="o">apv-methods-critic.pages.dev</div><p>A partner agent website we built. The runtime fetches its network files; its agent then runs in the visitor's browser.</p></div>
+<div class="card r mcp"><h2>Effect Size MCP<span class="consent">consent</span></h2><div class="o">Cloudflare Worker · Streamable HTTP</div><p>Checks d, η² and V against their tests; sensitivity of a t test. Our code keeps no data.</p></div>
+<div class="card r oa"><h2>OpenAlex<span class="consent">consent</span></h2><div class="o">api.openalex.org</div><p>The paper's public record, including whether it was retracted.</p></div>
+
+<div class="card callers"><h2>Other agentic sites</h2><div class="o">any origin</div><p>Can list our network as a tool. In a runtime that supports coded-tool bundles, our statistics checks then run in <i>their</i> visitor's browser, from a bundle published with its integrity digest.</p></div>
+
+<div class="card never"><h2>Never crosses</h2><ul><li>the key, except to the chosen provider</li><li>cookies and the referring page</li><li>the page itself</li><li>private context (<span style="font-family:monospace">sly_data</span>) unless a rule names the field</li></ul></div>
+
+<svg width="1920" height="1280"><defs>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#16a34a"/></marker>
+<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2563eb"/></marker></defs>
+<g stroke-width="3" fill="none">
+<path d="M560 470 L446 470" stroke="#16a34a" marker-end="url(#g)"/>
+<path d="M446 530 L558 530" stroke="#2563eb" marker-end="url(#b)"/>
+<path d="M1438 380 L1322 380" stroke="#2563eb" marker-end="url(#b)"/>
+<path d="M1320 530 L1438 530" stroke="#16a34a" marker-end="url(#g)"/>
+<path d="M1438 590 L1322 590" stroke="#2563eb" marker-end="url(#b)"/>
+<path d="M1320 770 L1438 770" stroke="#16a34a" marker-end="url(#g)"/>
+<path d="M1438 830 L1322 830" stroke="#2563eb" marker-end="url(#b)"/>
+<path d="M940 862 L940 958" stroke="#16a34a" marker-end="url(#g)"/>
+</g></svg>
+<div class="lab" style="left:452px;top:420px;width:104px">key + text</div>
+<div class="lab in" style="left:452px;top:540px;width:104px">replies</div>
+<div class="lab in" style="left:1326px;top:240px;width:112px">its files; no cookies, referrer or redirects</div>
+<div class="lab" style="left:1326px;top:460px;width:112px">numbers to check</div>
+<div class="lab in" style="left:1326px;top:598px;width:110px">verdict</div>
+<div class="lab" style="left:1326px;top:716px;width:112px">DOI or title</div>
+<div class="lab in" style="left:1326px;top:838px;width:110px">record</div>
+<div class="lab" style="left:952px;top:896px;width:360px">network definition + statistics bundle</div>
+</body></html>
