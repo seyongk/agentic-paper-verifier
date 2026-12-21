@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Reviewer Desk · a site that calls the Paper &amp; Pipeline Verifier</title>
+    <link rel="agent-manifest" href="./agent-manifest.json" />
+    <link rel="stylesheet" href="./caller.css" />
+    <script type="module" src="./caller.js"></script>
+  </head>
+  <body>
+    <main>
+      <p class="tag">Demo caller site, by the same team · <span id="origin"></span></p>
+      <h1>Reviewer Desk</h1>
+      <p>
+        This page has no statistics code. Its assistant lists one address as a tool, another site's agent network, and
+        your browser loads and runs that network here once you agree.
+      </p>
+      <pre><code>"tools": ["https://agentic-paper-verifier.pages.dev/paper_verifier"]</code></pre>
+      <form id="ask">
+        <label for="result">A test result as printed in a paper</label>
+        <div class="row">
+          <input id="result" value="t(58) = 2.10, p = .02" autocomplete="off" spellcheck="false" />
+          <button type="submit" id="send">Ask the verifier</button>
+        </div>
+        <p class="examples">
+          Try:
+          <button type="button" class="example">F(2, 116) = 2.91, p &lt; .05</button>
+          <button type="button" class="example">r(58) = −.31, p = .016</button>
+        </p>
+      </form>
+      <section id="answer" hidden aria-live="polite">
+        <h2 id="from">Answer</h2>
+        <p id="text"></p>
+      </section>
+      <section id="steps-box" hidden>
+        <h2>What ran in this browser</h2>
+        <ol id="steps"></ol>
+      </section>
+      <section class="notes">
+        <h2>What is real here</h2>
+        <ul>
+          <li>The runtime is the specification's own reference runtime, <a href="https://github.com/cognizant-ai-labs/agentic-web">cognizant-ai-labs/agentic-web</a>, unmodified (<a href="./runtime/SOURCE.md">source and commit</a>), not the one our verifier site runs on.</li>
+          <li>The consent, the files loaded from the other origin, their integrity check and the p value computed in the sandboxed worker are real.</li>
+          <li>The model is a script (<a href="./scripted-model.js">scripted-model.js</a>), so no key is needed. It picks the tool and copies your numbers; the answer is the tool's own text.</li>
+        </ul>
+        <p>This site's agent files: <a href="./agent-manifest.json"><code>agent-manifest.json</code></a>, <a href="./reviewer_desk.network.json"><code>reviewer_desk.network.json</code></a>.</p>
+      </section>
+    </main>
+    <dialog id="consent" aria-labelledby="consent-title">
+      <h2 id="consent-title">Contact another site?</h2>
+      <p>Reviewer Desk wants to ask <strong id="peer"></strong>. Your browser will load that site's published agent files and run them here.</p>
+      <p>What its agents receive:</p>
+      <pre id="request"></pre>
+      <form method="dialog" class="row"><button value="decline">Decline</button><button value="allow" class="primary">Allow</button></form>
+    </dialog>
+  </body>
+</html>

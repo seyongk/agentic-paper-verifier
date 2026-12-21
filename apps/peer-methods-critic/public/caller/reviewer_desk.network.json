@@ -1,0 +1,16 @@
+{
+  "metadata": { "description": "Helps a peer reviewer with one reported test result by asking the Paper & Pipeline Verifier's network." },
+  "llm_config": { "model_name": "scripted-model" },
+  "max_steps": 12,
+  "tools": [
+    {
+      "name": "reviewer_assistant",
+      "function": {
+        "description": "Answers a peer reviewer's question about one reported test result.",
+        "parameters": { "type": "object", "properties": { "request": { "type": "string", "description": "The question, with the result as printed." } }, "required": ["request"] }
+      },
+      "instructions": "You help a peer reviewer. You have no statistics tool. Send the reported result, exactly as printed, to the Paper & Pipeline Verifier and pass on its answer, naming the site. If it did not answer, say so.",
+      "tools": ["https://agentic-paper-verifier.pages.dev/paper_verifier"]
+    }
+  ]
+}

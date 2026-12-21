@@ -244,6 +244,13 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
             Run simulated call
           </Button>
         </div>
+        <p className="mt-2 text-[12.5px] leading-[19px] text-muted">
+          Or see it from outside:{" "}
+          <a href="https://apv-methods-critic.pages.dev/caller/" target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+            Reviewer Desk
+          </a>
+          , a demo page we host on another origin, calls this network with the specification's own reference runtime.
+        </p>
       </section>
 
       <section>

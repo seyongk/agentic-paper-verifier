@@ -1,0 +1,16 @@
+{
+  "brand": "Reviewer Desk",
+  "networks": [
+    {
+      "name": "reviewer_desk",
+      "front_man": "reviewer_assistant",
+      "hocon": "./reviewer_desk.network.json",
+      "description": "Helps a peer reviewer with one reported test result. It has no statistics tool of its own: it asks the Paper & Pipeline Verifier's network, after you agree.",
+      "sample_queries": ["Is t(58) = 2.10, p = .02 consistent?"]
+    }
+  ],
+  "llm_router": { "base_url": "https://apv-methods-critic.pages.dev/caller/scripted-model/v1", "mock": true },
+  "allowed_peers": ["https://agentic-paper-verifier.pages.dev"],
+  "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Calls only the Paper & Pipeline Verifier, after the visitor agrees." },
+  "deployment": { "mode": "static", "self_contained_runtime": true, "browser_mock": true, "direct_byok": false }
+}
