@@ -1,7 +1,8 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, Square } from "lucide-react";
+import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, ScrollText, Square } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
+import { REAL_PAPER } from "../demo/real-paper.ts";
 import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
@@ -109,6 +110,12 @@ export function ChatPanel({ session, className }: { session: Session; className?
                 </button>
               ))}
             </div>
+            {session.paper?.id === DEMO_PAPER.id && (
+              // The sample paper is made up; one click away, the same agents check published numbers without a key.
+              <button type="button" onClick={() => session.setPaper(REAL_PAPER)} disabled={running} className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-accent hover:underline disabled:opacity-50">
+                <ScrollText className="size-3.5" aria-hidden /> Or check a real published paper, no key needed
+              </button>
+            )}
           </div>
         )}
         {chat.map((m) =>
