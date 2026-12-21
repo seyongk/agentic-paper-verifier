@@ -87,12 +87,12 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 실제 모델 판정 방어: 실제 모델이 도구 근거 없이 "supported"를 낸 판정을 막거나 표시한다(규칙 판정의 "numbers agree/disagree" 분리는 `3894afa`에서 했다)
 - 실제 다른 출처의 호출자: 다른 `pages.dev` 출처에 참조 런타임(nsDeploy)으로 우리 네트워크를 불러 `check_p_value`를 실제로 돌리는 작은 페이지를 만들어 `caller.example` 시뮬레이션을 대신한다. 액션 다리(bridge)도 함께 검토한다
 - 다른 팀과 실제 연결 하나(Replication Desk, CiteGuard Desk 등). 외부 연락이라 사용자가 정한다
-- 결과 중심 보기: 실행 뒤 그래프·로그를 접고 보고서를 넓히는 보기, 한 MCP 질문의 동의 세 번을 한 번으로
+- 결과 중심 보기: 실행 뒤 그래프·로그를 접고 보고서를 넓히는 보기(동의 횟수는 `bdd20b7`에서 줄였다)
 - 규격 리포 `docs/agentic_websites.md` 목록에 두 사이트를 더하는 PR(사용자 승인 2026-12-21, 본문은 올리기 전에 사용자에게 보여 준다. 이 머신의 `gh`가 로그인돼 있지 않다)
 
 2026-12-21 심사위원 패널 2회차(설명문·Real paper·갤러리 변경 뒤, `scripts/judge-eval.sh`): Fable 5.2 25/40, Opus 5.5 25/40, Astra 28/40, 셋 모두 10-20위. 1회차 후보에 더해 새로 나온 것, 시간 대비 효과 순:
 - 실제 논문에서 코드와 Methods 비교: PLOS ONE·R Soc Open Sci 중 코드가 공개된 논문 2-3편을 실제 모델로 돌려 /real-papers 셋째 절로 낸다(셋 모두, 가장 큰 점수 폭)
-- 표의 개수로 χ² 다시 계산: 실제 논문 예시의 12/28 대 14/21은 χ² ≈ 0.82인데 2.47로 적혀 있다(Opus가 찾음, 직접 다시 계산해 확인 필요). statcheck가 못 하는 검사
+- 표의 개수로 χ² 다시 계산: statcheck가 못 하는 검사. 2026-12-21 확인: 실제 논문 예시의 성별 표(실험 12/28, 대조 14/21, N = 75)는 Pearson χ²(1) = 0.82(Yates 0.44)인데 2.47로 인쇄돼 있다(두 값 모두 유의하지 않아 결론은 같다). 규칙을 만들면 공개 사이트의 Real paper 화면에 실제 논문의 새 오류가 실리므로 사용자 승인 뒤에 한다
 - 첫 화면 더 줄이기: 키 입력 줄을 "Use a live model" 뒤로 접는다. 적합성 검사기가 숨은 키 칸을 버튼을 눌러 찾는 규칙이 참조 레이아웃에만 해당하는지 확인한 뒤에 한다(이번 회차는 보이는 채로 줄였다)
 
 2026-12-21 심사 관점 전체 검토 7회차(공개 사이트 13장면, 독립 검토자 추정 점수: 기술 8, 디자인 7, 영향 6, 아이디어 7)에서 나온 것, 시간 대비 효과 순(실행 중 그래프가 사라지는 결함과 대본의 과장 3건은 고쳤다):
@@ -273,6 +273,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
   - PMC12606167 doi:10.1098/rsos.250917 (Parker_MS_R_Script_21.03.25.R)
 - [x] 제출 설명문 줄이기(2026-12-21, `f0b7115`, 패널 2회차 세 심사 모두 지적). About 본문을 2352단어에서 1694단어로 줄이고(28%), 흩어진 단서를 "Limits" 절 하나로 모으고, 차별점을 한 항목(코드 대 Methods, DOI 달린 보지 않은 논문 평가와 statcheck 비교, 다른 사이트가 부르는 검사)으로 묶고, 발견을 앞에 뒀다. Codex(gpt-6.3-astra, 이전·새 본문 대조)가 낸 과장 6건과 빠진 단서 6건을 모두 고쳤다("looks misprinted" 강도, 반올림 2건, 동의 범위, §6 범위, 공급자가 받는 것, OpenRouter만 완주, 다중비교 보정, .05, 리다이렉트). 갤러리 표와 캡션은 그대로다
 - [x] 갤러리 9번, 사이트 사이 경계 그림(2026-12-21, 1회차 패널 제안). 방문자 브라우저 안의 에이전트·샌드박스와 모델 공급자, Methods Critic, Effect Size MCP, OpenAlex, 우리 네트워크를 부르는 다른 사이트 사이에 무엇이 오가고 무엇이 넘지 않는지 그렸다(`docs/devpost/9-boundaries.html`, 1920x1280). Codex(gpt-6.3-astra)가 그림 문장을 ARCHITECTURE와 `load.ts`·`consent.ts`·`sandbox.ts`에 대조한 지적 8건 중 7건 반영(대상 목록이 허용 목록처럼 읽힘, 키 없는 모드 설명, 검증자·Synthesis 역할 문구, 워커가 지우는 API를 이름으로, MCP 인자, "stores nothing"). 기각 1건: 쿠키·referrer는 모델·MCP·OpenAlex 요청도 모두 `credentials: "omit"`, `no-referrer`다(`llm/openai-compatible.ts`, `llm/anthropic.ts`, `mcp/client.ts`, `verifier/actions.ts`). 같은 대조에서 ARCHITECTURE의 규칙 검사 행이 "규칙은 첨부 코드를 읽지 않는다"로 낡아 있던 것을 K1·K2 비교로 고쳤다
+- [x] "Allow this site for this visit"를 출처 단위로 기억한다(`bdd20b7`, 2026-12-21, 패널 2회차 "동의가 너무 많다"). 전에는 (종류, 출처)로 기억해 MCP 서버 연결을 이 방문 동안 허락해도 도구 호출마다 다시 물었다. 규격 §5 "A remembered approval is scoped to the destination origin for the current session"대로 출처 단위로 바꾸고, 되돌릴 수 없는 작업 확인(`action_confirm`)은 계속 매번 묻는다. 기본 `Allow`는 그대로 한 번만이다. 근거: 회귀 시험 `consent-memory.test.mts`(이전 코드에서 1개 실패), 로컬 preview에서 예제 효과 크기 질문 3→1회, 실제 논문 3→2회(MCP 1, OpenAlex 1), 공개 사이트 1회 재확인, 1920x1280 라이트·다크 대화상자, `tsc`, `vite build`(소스맵 0개), 전체 시험 통과, 공개 적합성 검사 0 FAIL / PASS(검사기는 `Allow`만 누른다). Codex(gpt-6.3-astra): P1 없음. 영상 대본의 동의 안내도 고쳤다
 
 ## 열린 결정
 
