@@ -21,7 +21,7 @@ A Verification Lead plans the check and delegates to three agents:
 | Agent | What it does |
 | - | - |
 | Claim Extractor | Reads the paper and lists the claims that can be checked |
-| Evidence & Code Verifier | Recomputes reported test results, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
+| Evidence & Code Verifier | Recomputes reported test results, ratios against their confidence intervals, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
@@ -39,7 +39,7 @@ The site offers three ways to run:
 | Paper | Key | What runs |
 | - | - | - |
 | The sample paper (fictional, with planted errors) | none | A scripted replay of the model's part (tool choices and wording); the tools, consent prompts and limits are real |
-| A pasted paper | none | A rule-based check: reported test results, percentages and means recomputed, an eta squared after an F test checked on the Effect Size MCP server if allowed, and the DOI looked up |
+| A pasted paper | none | A rule-based check: reported test results, ratios with their confidence intervals, percentages and means recomputed, an eta squared after an F test checked on the Effect Size MCP server if allowed, and the DOI looked up |
 | The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
 
 On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Mozilla's pdf.js

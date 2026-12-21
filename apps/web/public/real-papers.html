@@ -24,7 +24,7 @@
       <h2>40 papers we did not use to build the mismatch rules</h2>
       <p>
         Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
-        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read
+        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. Of the other 29 papers, 22 print no t, F or χ² test in their text, 5 print them without degrees of freedom and 2 in a form it did not read. statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read
         the other 4, which are written as χ² with a superscript two. Rows whose recomputed p crosses .05 come first.
         The rules that found these 11 were fixed before the run. The Wilks’ Λ check, which names the likely
         misprinted number below, was added after the run, after we saw that paper.
@@ -38,6 +38,7 @@
               <th scope="col">Printed in the paper</th>
               <th scope="col">Recomputed p</th>
               <th scope="col">Significance at α = .05</th>
+              <th scope="col">statcheck 1.6.1</th>
             </tr>
           </thead>
           <tbody>
@@ -47,6 +48,7 @@
               <td><code>t (149) = 1.301, p= 0.044</code></td>
               <td>0.1953</td>
               <td class="flip">Changes</td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a><a class="open" href="/?paper=10.3389/fpsyg.2025.1612768">Open in the checker</a></td>
@@ -54,6 +56,7 @@
               <td><code>F (4, 436) = 2.304, p = 0.049</code></td>
               <td>0.0577</td>
               <td><span class="flip">Changes from F</span><span class="why">The Wilks’ Λ = 0.957 printed beside it gives p = .048, so the F looks misprinted.</span></td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a><a class="open" href="/?paper=10.1186/s40359-025-03719-4">Open in the checker</a></td>
@@ -61,6 +64,7 @@
               <td><code>χ²(20) = 28.63, p &lt;.05</code></td>
               <td>0.0953</td>
               <td><span class="flip">Changes</span><span class="why">A model-fit test from a factor analysis: the change is in whether the exact-fit test rejects the model, not in a study result.</span></td>
+              <td>Cannot read it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a><a class="open" href="/?paper=10.3389/fpsyg.2025.1612768">Open in the checker</a></td>
@@ -68,6 +72,7 @@
               <td><code>χ2 (1, N = 75) = 2.47, p = 0.125</code></td>
               <td>0.1160</td>
               <td>Unchanged</td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a><a class="open" href="/?paper=10.1186/s40359-025-03531-0">Open in the checker</a></td>
@@ -75,6 +80,7 @@
               <td><code>F(4,235) = 4.215, p = 0.006</code></td>
               <td>0.0026</td>
               <td>Unchanged<span class="why">A hierarchical regression step. The printed p fits the test of its R² change (ΔR² = .031: F(1, 235) = 7.58, p = .006); the printed F matches neither that test nor the whole model (R² = .039: F = 2.38).</span></td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a><a class="open" href="/?paper=10.1186/s40359-025-03531-0">Open in the checker</a></td>
@@ -82,6 +88,7 @@
               <td><code>F(6,233) = 1.719, p = 0.703</code></td>
               <td>0.1173</td>
               <td>Unchanged<span class="why">The next step. The printed F is close to the whole model’s (R² = .042: F = 1.70, p = .12) and the printed p to its R² change’s (ΔR² = .003: F(2, 233) = 0.37, p = .70), allowing for the rounding of R², so they likely come from different tests.</span></td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a><a class="open" href="/?paper=10.1186/s40359-025-03531-0">Open in the checker</a></td>
@@ -89,6 +96,7 @@
               <td><code>F(8,231) = 6.76, p = 0.009</code></td>
               <td>5.8 × 10⁻⁸</td>
               <td>Unchanged<span class="why">The last step. The printed p is close to both its R² change test (F(2, 231) = 4.90, p = .008) and the whole model (R² = .081: F = 2.55, p = .011); the printed F matches neither.</span></td>
+              <td>Flags it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a><a class="open" href="/?paper=10.1186/s40359-025-03719-4">Open in the checker</a></td>
@@ -96,6 +104,7 @@
               <td><code>χ²(51) = 72.45, p &lt;.01</code></td>
               <td>0.0258</td>
               <td>Unchanged</td>
+              <td>Cannot read it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a><a class="open" href="/?paper=10.1186/s40359-025-03719-4">Open in the checker</a></td>
@@ -103,6 +112,7 @@
               <td><code>χ²(116) = 152.87, p &lt;.01</code></td>
               <td>0.0124</td>
               <td>Unchanged</td>
+              <td>Cannot read it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a><a class="open" href="/?paper=10.1186/s40359-025-03719-4">Open in the checker</a></td>
@@ -110,6 +120,7 @@
               <td><code>χ²(252) = 318.42, p &lt;.001</code></td>
               <td>0.0029</td>
               <td>Unchanged</td>
+              <td>Cannot read it</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03823-5" rel="noreferrer noopener">doi:10.1186/s40359-025-03823-5</a><a class="open" href="/?paper=10.1186/s40359-025-03823-5">Open in the checker</a></td>
@@ -117,10 +128,25 @@
               <td><code>t (160) = -0.864, p= 0.377</code></td>
               <td>0.3889</td>
               <td>Unchanged</td>
+              <td>Flags it</td>
             </tr>
           </tbody>
         </table>
       </div>
+
+            <h2>60 medical papers: ratios against their confidence intervals</h2>
+      <p>
+        A second keyless rule reads odds, hazard, risk, rate and prevalence ratios. A ratio printed with its confidence interval should lie near the middle of it on the log
+        scale, and the interval gives the p value (<a href="https://doi.org/10.1136/bmj.d2304" rel="noreferrer noopener">Altman &amp; Bland, 2011</a>). statcheck does not
+        check ratios.
+      </p>
+      <p>
+        We fixed the rule on 50 papers, then ran it on 60 others, all drawn at random from the first 400 PubMed Central hits for 2025 open-access papers in PLOS ONE, BMC Public
+        Health, Frontiers in Public Health and BMJ Open that mention an odds or hazard ratio and a 95% CI. It read 468 ratios in 44 of the 60: 448 fit their interval, 3 lie
+        outside it, and 17 are left to the reader, 14 of them because the ratio is far off the middle. We read the 3 in their papers. For 1, the paper’s own table prints a different upper limit; the other 2, in one paper, look like intervals
+        of the log ratio printed beside the ratio. After seeing this run we made the rule say so, and moved an interval printed from high to low (1 of the 17) from an error to
+        the reader. We list no paper here.
+      </p>
 
       <h2>34 papers we used to build the rules</h2>
       <p>

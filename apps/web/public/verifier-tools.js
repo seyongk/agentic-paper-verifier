@@ -265,17 +265,21 @@ function checkRatioCi(input) {
 		range(input.upper)
 	];
 	const ci = `${level}% CI ${input.lower} to ${input.upper}`;
+	if (e[1] < Math.min(l[0], u[0]) || e[0] > Math.max(l[1], u[1])) {
+		const middle = (lower + upper) / 2;
+		const cause = lower < upper && Math.log(e[0]) <= middle + .02 * (upper - lower) && Math.log(e[1]) >= middle - .02 * (upper - lower) ? ` The interval is centered on the logarithm of the ratio, ${Math.log(est).toFixed(3)}, so it looks like the interval of the log ratio; for the ratio itself that is ${Math.exp(lower).toFixed(2)} to ${Math.exp(upper).toFixed(2)}.` : "";
+		return {
+			status: "outside",
+			recomputedP: null,
+			pRange: null,
+			explanation: `The ratio ${input.estimate} lies outside its own ${ci}.${cause}`
+		};
+	}
 	if (lower > upper) return {
-		status: "outside",
+		status: "reversed",
 		recomputedP: null,
 		pRange: null,
-		explanation: `The ${ci} is printed with its lower limit above its upper limit.`
-	};
-	if (e[1] < l[0] || e[0] > u[1]) return {
-		status: "outside",
-		recomputedP: null,
-		pRange: null,
-		explanation: `The ratio ${input.estimate} lies outside its own ${ci}.`
+		explanation: `The ratio ${input.estimate} lies inside its ${ci}, whose limits are printed from high to low.`
 	};
 	const crit = zOfP(1 - level / 100);
 	const ln = Math.log;

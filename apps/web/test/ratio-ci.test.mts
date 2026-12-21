@@ -26,7 +26,12 @@ test("a mismatch is an error only when it is large and changes significance", ()
 
 test("a ratio outside or off the center of its interval, and limits the wrong way round", () => {
   assert.equal(check("1.25", "1.31", "1.90").status, "outside");
-  assert.equal(check("1.25", "1.90", "1.10").status, "outside");
+  assert.equal(check("1.21", "1.32", "1.30").status, "outside");
+  // The interval of the log ratio printed beside the ratio: ln 1.67 = 0.513 is its middle.
+  assert.match(check("1.670", "0.021", "1.005", "=", ".041").explanation, /interval of the log ratio; for the ratio itself that is 1\.02 to 2\.73\.$/);
+  assert.doesNotMatch(check("1.62", "1.12", "1.33").explanation, /log ratio/);
+  // Some papers print every interval from high to low.
+  assert.equal(check("1.16", "1.31", "1.04").status, "reversed");
   assert.equal(check("1.57", "1.06", "1.65").status, "asymmetric");
   // Rounding alone never makes one: the printed limits of a narrow interval are coarse.
   assert.equal(check("1.01", "1.00", "1.03").status, "consistent");
@@ -77,6 +82,12 @@ test("coarse limits: a lower limit of 0, and rounding ranges are jointly possibl
   assert.equal(check("1.01", "1.01", "1.02", "=", ".30").status, "inconsistent");
 });
 
+test("a rounded fraction is not a count of a sample", () => {
+  assert.deepEqual(findReportedNumbers("More than 2/3(66.2%) of participants had one."), []);
+  assert.equal(findReportedNumbers("It failed in 2/3 (66.7%) of animals.").length, 1);
+  assert.equal(findReportedNumbers("More than 41/60 (68.3%) did.").length, 1);
+});
+
 test("GRIM names both printings of a mean halfway between two", () => {
   assert.deepEqual(grimTest("3.14", 8).nearestPossible, [3.13, 3.12]);
 });
@@ -116,5 +127,7 @@ test("plain words and a question for ratios", () => {
   const out = v("OR = 1.25, 95% CI 1.31–1.90", check("1.25", "1.31", "1.90"));
   assert.equal(plainMeaning(out), "The ratio and its confidence interval cannot all be right as printed.");
   assert.match(authorQuestion(out, paper)!, /lies outside its own confidence interval\. Which of these numbers is the misprint\?$/);
-  assert.match(authorQuestion(v("OR = 1.25, 95% CI 1.90–1.10", check("1.25", "1.90", "1.10")), paper)!, /lower limit is above its upper limit/);
+  const log = v("OR = 1.670, 95% CI: 0.021 to 1.005", check("1.670", "0.021", "1.005"));
+  assert.equal(plainMeaning(log), "The ratio and its confidence interval seem to be printed on different scales.");
+  assert.match(authorQuestion(log, paper)!, /Is the interval that of the log ratio rather than of the ratio\?$/);
 });
