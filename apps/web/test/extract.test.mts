@@ -118,5 +118,10 @@ eq(kinds("identified [F(1, 11) = 21.637, P = 0.001]. No effect (t(30) = 1.2, P <
   const glued = parsePlainTextPaper(pre + "seehttps://example.org/" + "a".repeat(40) + "/10.9999/cited.2 more\nt(29) = 2.10, p = .045.");
   eq(glued.doi ?? null, null, "a DOI that starts after the 2,000-character cut is not read, even glued to a word that crosses it");
 }
+{
+  // "P < 0.000 01" groups decimals in threes; reading 0.000 made a false p = .000 error. It is now not read.
+  const ps = (t: string) => findReportedNumbers(t).filter((n: any) => n.kind === "test").map((n: any) => n.reportedP);
+  eq([ps("Z = 6.12, P < 0.000 01."), ps("Z = 6.12, P < 0.000\u200901."), ps("z = 2.1, p = .036 (two-tailed)."), ps("z = 2.1, p = .04 1 year on.")], [[], [], [".036"], [".04"]], "a p with its decimals grouped by a space is not read as its first group");
+}
 console.log(fail ? `FAILURES: ${fail}` : "ALL PASS");
 process.exit(fail ? 1 : 0);
