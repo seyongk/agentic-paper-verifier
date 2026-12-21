@@ -10,6 +10,8 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
   const [rows, setRows] = useState<BatchRow[]>([]);
   const [total, setTotal] = useState(0);
   const [busy, setBusy] = useState(false);
+  /** While retrying: how many of the retried rows are back, out of how many. */
+  const [retrying, setRetrying] = useState<{ done: number; of: number } | null>(null);
   const abort = useRef<AbortController | null>(null);
   const refs = parseBatchInput(text);
 
@@ -20,13 +22,18 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
   }, [busy, onClose]);
   useEffect(() => () => abort.current?.abort(), []);
 
-  const start = async () => {
+  // Rows that could not be read for a reason that may pass (the network, NCBI), not a bad or repeated reference.
+  const retryable = rows.flatMap((r, at) => (!r.ok && !/^Not a PMCID or DOI|same paper as an earlier line/.test(r.error) ? [{ input: r.input, at }] : []));
+
+  /** Checks `list`; with `at` (each item's row), only those rows are replaced, in place. */
+  const start = async (list = refs.slice(0, MAX_BATCH), at?: number[]) => {
     if (!session.network || busy) return;
-    const list = refs.slice(0, MAX_BATCH);
     const controller = new AbortController();
     abort.current = controller;
-    setRows([]);
-    setTotal(list.length);
+    if (!at) {
+      setRows([]);
+      setTotal(list.length);
+    } else setRetrying({ done: 0, of: list.length });
     setBusy(true);
     try {
       await checkPapers(list, {
@@ -34,10 +41,17 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
         codedTools: session.codedTools,
         pageOrigin: location.origin,
         signal: controller.signal,
-        onRow: (row) => setRows((r) => [...r, row]),
+        onRow: (row, i) => {
+          if (!at) setRows((r) => [...r, row]);
+          else {
+            setRows((r) => r.map((old, k) => (k === at[i] ? row : old)));
+            setRetrying((p) => p && { ...p, done: p.done + 1 });
+          }
+        },
       });
     } finally {
       setBusy(false);
+      setRetrying(null);
       abort.current = null;
     }
   };
@@ -93,10 +107,15 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
             {refs.length > MAX_BATCH && <span className="text-[12px] text-warn">Only the first {MAX_BATCH} are checked.</span>}
             {total > 0 && (
               <span role="status" className="text-[12px] text-muted">
-                {busy ? `Working on ${Math.min(rows.length + 1, total)} of ${total}…` : `${rows.length} of ${total} done`}
+                {retrying ? `Retrying ${Math.min(retrying.done + 1, retrying.of)} of ${retrying.of}…` : busy ? `Working on ${Math.min(rows.length + 1, total)} of ${total}…` : `${rows.length} of ${total} done`}
                 {` · ${read.length} ${read.length === 1 ? "paper" : "papers"} read`}
                 {read.length > 0 && `, ${mismatches} ${mismatches === 1 ? "mismatch" : "mismatches"} in ${read.filter((r) => r.ok && r.mismatches.length).length} of them${flips ? `, ${flips} changing significance` : ""}${undecided ? `, ${undecided} where the rules leave significance to the note` : ""}`}
               </span>
+            )}
+            {retryable.length > 0 && !busy && (
+              <Button size="sm" onClick={() => void start(retryable.map((r) => r.input), retryable.map((r) => r.at))}>
+                Retry the {retryable.length} not read
+              </Button>
             )}
             {rows.length > 0 && !busy && (
               <Button size="sm" className="ml-auto" onClick={download}>
