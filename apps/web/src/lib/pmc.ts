@@ -1,15 +1,18 @@
 import { parseJats, type JatsPaper } from "@apv/core/verifier";
 
 /**
- * Opens an open-access article by PMCID or DOI, from the visitor's browser: a DOI is resolved to
- * its PMCID with the Europe PMC search API, and the full text comes from NCBI E-utilities efetch
- * (`db=pmc`) as JATS XML. Both send `Access-Control-Allow-Origin: *` (checked 2026-12-21); the
- * Europe PMC full-text endpoint would avoid the second host but returned 500 and 503 that day.
- * The visitor asks for the article by pressing the button, and the page names both hosts first.
+ * Opens an open-access article by PMCID or DOI, from the visitor's browser, through NCBI
+ * E-utilities alone: esearch finds PubMed Central records for a DOI, esummary gives each one's
+ * DOI so only an exact match is taken (esearch matches a DOI's parts anywhere in a record), and
+ * efetch (`db=pmc`) gives the full text as JATS XML. All three send
+ * `Access-Control-Allow-Origin: *` (checked 2026-12-21). Europe PMC's search and full-text
+ * endpoints also allow it but answered 500 and 503 that day, so they are not used.
+ * The visitor asks for the article by pressing the button, and the page names the host first.
  */
 
-export const PMC_HOSTS = ["www.ebi.ac.uk", "eutils.ncbi.nlm.nih.gov"] as const;
+const EUTILS = "https://eutils.ncbi.nlm.nih.gov/entrez/eutils";
 const MAX_BYTES = 5_000_000;
+const TOOL = "agentic-paper-verifier";
 
 export type ArticleRef = { pmcid: string } | { doi: string };
 
@@ -58,21 +61,27 @@ async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<R
   }
 }
 
-/** The PMCID Europe PMC lists for a DOI, or null when the article is not in PubMed Central. */
+/** The PMCID of the PubMed Central record whose DOI is this one, or null when there is none. */
 async function pmcidForDoi(doi: string, signal?: AbortSignal, pauseMs?: number): Promise<string | null> {
-  const q = new URLSearchParams({ query: `DOI:"${doi}"`, format: "json", resultType: "lite", pageSize: "5" });
-  const res = await get(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${q}`, signal, pauseMs);
-  if (!res.ok) throw new Error(`Europe PMC answered ${res.status}`);
-  const data = (await res.json()) as { resultList?: { result?: Array<{ doi?: string; pmcid?: string }> } };
-  const hit = data.resultList?.result?.find((r) => r.pmcid && r.doi?.toLowerCase() === doi.toLowerCase());
-  return hit?.pmcid ?? null;
+  const search = await get(`${EUTILS}/esearch.fcgi?${new URLSearchParams({ db: "pmc", term: `${doi}[doi]`, retmode: "json", retmax: "20", tool: TOOL })}`, signal, pauseMs);
+  if (!search.ok) throw new Error(`PubMed Central answered ${search.status}`);
+  const ids = ((await search.json()) as { esearchresult?: { idlist?: string[] } }).esearchresult?.idlist ?? [];
+  if (!ids.length) return null;
+  const summary = await get(`${EUTILS}/esummary.fcgi?${new URLSearchParams({ db: "pmc", id: ids.join(","), retmode: "json", tool: TOOL })}`, signal, pauseMs);
+  if (!summary.ok) throw new Error(`PubMed Central answered ${summary.status}`);
+  const result = ((await summary.json()) as { result?: Record<string, { articleids?: Array<{ idtype: string; value: string }> }> }).result ?? {};
+  for (const id of ids) {
+    const articleIds = result[id]?.articleids ?? [];
+    if (articleIds.some((a) => a.idtype === "doi" && a.value.toLowerCase() === doi.toLowerCase())) return articleIds.find((a) => a.idtype === "pmcid")?.value ?? `PMC${id}`;
+  }
+  return null;
 }
 
 export async function openArticle(ref: ArticleRef, signal?: AbortSignal, pauseMs?: number): Promise<JatsPaper> {
   const pmcid = "pmcid" in ref ? ref.pmcid : await pmcidForDoi(ref.doi, signal, pauseMs);
-  if (!pmcid) throw new Error("This DOI is not in PubMed Central's open-access collection, so its full text cannot be read here. Paste its text or open its PDF instead.");
-  const q = new URLSearchParams({ db: "pmc", id: pmcid.replace(/^PMC/i, ""), rettype: "xml", tool: "agentic-paper-verifier" });
-  const res = await get(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${q}`, signal, pauseMs);
+  if (!pmcid) throw new Error("No PubMed Central record with this DOI was found, so its full text cannot be read here. Paste its text or open its PDF instead.");
+  const q = new URLSearchParams({ db: "pmc", id: pmcid.replace(/^PMC/i, ""), rettype: "xml", tool: TOOL });
+  const res = await get(`${EUTILS}/efetch.fcgi?${q}`, signal, pauseMs);
   if (!res.ok) throw new Error(`PubMed Central answered ${res.status}`);
   const xml = await res.text();
   if (xml.length > MAX_BYTES) throw new Error("The article's XML is larger than 5 MB.");

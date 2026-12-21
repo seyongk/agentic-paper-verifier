@@ -243,14 +243,18 @@ visitor to check; nothing is uploaded.
 
 An open-access paper can also be opened by PMCID or DOI ([`pmc.ts`](../apps/web/src/lib/pmc.ts)).
 This is the visitor's own request, not an agent contact, so it has no consent dialog: the
-Paste view names both hosts before the button is pressed. A DOI is resolved to a PMCID with
-the Europe PMC search API (`www.ebi.ac.uk`), and the full text comes as JATS XML from NCBI
-E-utilities efetch (`eutils.ncbi.nlm.nih.gov`), both with `credentials: "omit"`,
-`redirect: "error"` and no referrer. [`parseJats`](../packages/core/src/verifier/jats.ts)
+Paste view names the host before the button is pressed. Everything comes from NCBI
+E-utilities (`eutils.ncbi.nlm.nih.gov`): a DOI is looked up with esearch, and only a record
+whose esummary DOI is the same is taken; the full text comes as JATS XML from efetch. Each
+request has `credentials: "omit"`, `redirect: "error"` and no referrer, and a network error,
+429 or 5xx is tried once more after 1.5 s. [`parseJats`](../packages/core/src/verifier/jats.ts)
 keeps the title, journal, year, DOI, license, abstract and body sections, and leaves out
 tables, figures, display formulas and references. The paper's `source.kind` is `fetched`,
 and the rule-based check runs on it as on a pasted paper. An article that PubMed Central
 does not offer for download, or a DOI that is not there, gets a message, not a paper.
+A link to `/?paper=<PMCID or DOI>` opens the Paste view with that identifier and presses the
+button once on load; `/real-papers` links each row's paper this way, so a reader can rerun the
+rules on it.
 
 The provider is detected from the key's prefix and can be changed in the provider
 select:
