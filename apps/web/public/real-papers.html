@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
-    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value." />
+    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value, and one paper whose shared code differs from its Methods section." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/real-papers.css" />
   </head>
@@ -20,6 +20,7 @@
         A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. The
         check leaves results that a named multiple-comparison correction or a one-tailed test could explain to the reader, and they are not listed here.
       </p>
+      <p>Further down: <a href="#code">a published paper whose shared code differs from its Methods section</a>, found by the agents with a live model.</p>
 
       <h2>40 papers we did not use to build the mismatch rules</h2>
       <p>
@@ -134,7 +135,53 @@
         </table>
       </div>
 
-            <h2>60 medical papers: ratios against their confidence intervals</h2>
+      <h2 id="code">One paper’s code against its Methods</h2>
+      <p>
+        We gave this site <a href="https://doi.org/10.1371/journal.pone.0326750" rel="noreferrer noopener">doi:10.1371/journal.pone.0326750</a> (CC BY 4.0) and the R script
+        its authors share, <a href="https://osf.io/smu45/files/osfstorage/681b03f48349892c55c0dc89" rel="noreferrer noopener">S3.R on OSF</a>, and asked whether the script does
+        what the section “Statistical analyses and plot generation” says. A live model (NVIDIA Nemotron 3.5 Super, free on OpenRouter) answered in 160 seconds. These are
+        three of the differences it named, with its line numbers. We checked each one in the script. The journal’s S1 File, which the paper describes as the complete R code
+        for its figures and statistics, is the same file byte for byte.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">The Methods section says</th>
+              <th scope="col">The shared script does</th>
+              <th scope="col">Lines</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>A pairwise Wilcoxon test from the rstatix package finds which groups differ</td>
+              <td><code>pairwise.t.test</code> on square roots: t tests from base R. It calls no Wilcoxon test.</td>
+              <td>64, 76</td>
+            </tr>
+            <tr>
+              <td>Logarithm base 10 is applied for the plots</td>
+              <td><code>log(Ns)</code>, which is the natural logarithm in R. It never calls <code>log10</code>.</td>
+              <td>28</td>
+            </tr>
+            <tr>
+              <td>Square root normalisation is applied for the plots</td>
+              <td><code>sqrt</code> only prepares data for the tests. No plot uses it.</td>
+              <td>62, 72, 76, 80</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The Kruskal-Wallis test matches the text (line 59). A difference does not say which side is right, or that a result would change: the published results may still come from
+        another version of the script. This was one run, on a paper we chose because another model’s review of 13 papers suggested a difference there, so it says nothing about how often the
+        agents are right.
+      </p>
+      <p>
+        To repeat it, <a href="/?paper=10.1371/journal.pone.0326750">open the paper in the checker</a>, attach S3.R as its code, add your own model key and ask the same question. The
+        keyless rules do not compare code with text.
+      </p>
+
+      <h2>60 medical papers: ratios against their confidence intervals</h2>
       <p>
         A second keyless rule reads odds, hazard, risk, rate and prevalence ratios. A ratio printed with its confidence interval should lie near the middle of it on the log
         scale, and the interval gives the p value (<a href="https://doi.org/10.1136/bmj.d2304" rel="noreferrer noopener">Altman &amp; Bland, 2011</a>). statcheck does not
