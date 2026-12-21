@@ -1,5 +1,5 @@
-import { memo, useEffect, useMemo, useRef } from "react";
-import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
+import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useNodesState, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
 import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
 import { PARTNER_POS, ROWS, STATIC_POS, joinOrder, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
@@ -210,15 +210,19 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
   const flow = useReactFlow();
   // React Flow hides a node until it has measured it, and a new node object starts unmeasured:
   // rebuilt on every run event, the whole graph blanked for seconds while events streamed in.
-  // Each node keeps the size last measured, which React Flow updates when the node resizes.
-  const nodes = useMemo(
-    () =>
-      graph.nodes.map((n) => {
-        const m = flow.getInternalNode(n.id)?.measured;
-        return m?.width && m.height ? { ...n, measured: { width: m.width, height: m.height } } : n;
-      }),
-    [graph, flow],
-  );
+  // The nodes live in state, which takes React Flow's size changes (onNodesChange), and each
+  // rebuilt node keeps the size last stored there. Both go through setNodes in order, so a
+  // resize that lands between two run events is not overwritten by an older size.
+  const [nodes, setNodes, onNodesChange] = useNodesState<GraphNode>([]);
+  useLayoutEffect(() => {
+    setNodes((prev) => {
+      const sized = new Map(prev.map((n) => [n.id, n.measured]));
+      return graph.nodes.map((n) => {
+        const m = sized.get(n.id);
+        return m?.width && m.height ? { ...n, measured: m } : n;
+      });
+    });
+  }, [graph, setNodes]);
   const box = useRef<HTMLDivElement>(null);
   const nodeCount = graph.nodes.length;
 
@@ -243,6 +247,7 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
       )}
       <ReactFlow
         nodes={nodes}
+        onNodesChange={onNodesChange}
         edges={graph.edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
