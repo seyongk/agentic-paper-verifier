@@ -90,6 +90,15 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 넓은 보고서에서 "Show agents"로 돌아오면 그래프 이동·확대와 펼친 로그 줄이 처음 상태로 돌아간다(사건은 그대로, Codex 경미 지적, 2026-12-21)
 - 규격 리포 `docs/agentic_websites.md` 목록에 두 사이트를 더하는 PR(사용자 승인 2026-12-21, 본문은 올리기 전에 사용자에게 보여 준다. 이 머신의 `gh`가 로그인돼 있지 않다)
 
+2026-12-21 심사위원 패널 3회차(설명문 축약, 갤러리 9번, 동의 1회, 넓은 보고서 뒤): Fable 5.2 25/40, Opus 5.5 25/40(평균 6.25), Astra 29/40, 셋 모두 약 10-20위, Astra는 top 3 확률 7%. 셋이 함께 꼽은 top 3와의 차이는 (1) 코드 대 Methods가 실제 논문에 없다, (2) 키 없는 심사위원이 실제 모델을 못 본다, (3) 다른 팀 사이트와의 연결이 없다. 이번에 고친 것: 로그의 "contradicted"와 보고서의 "numbers disagree" 불일치, 그림 9 아래 화살표(파일은 우리 출처에서 받는다), 모델 적합 χ²(20)의 "Changes" 설명. 남은 것, 시간 대비 효과 순:
+- 실제 논문 코드 대 Methods(13편, 실제 모델, 09:00 KST 뒤) — 셋 모두 가장 큰 점수 폭
+- 키 없는 방문자용 실제 모델: 하루 한도가 있는 Cloudflare Worker가 무료 모델 키를 들고 좁은 작업 하나만 하고, 한도가 끝나면 표시된 재생으로 돌아간다(규격 §4 게시자 부담 기본 라우터). 사용자 키를 서버에 두는 일이라 사용자가 정한다
+- 갤러리를 장면 6개로: 확대·주석을 단 실제 논문 결과를 첫 장으로, 그림 9를 둘째로, 5·6·8 중 하나를 빼고, 4번은 대화상자만 잘라 쓴다
+- 영상 첫 장면을 빈 화면이 아니라 "numbers disagree" 결과로, 숫자는 자막으로, JSON 장면 대신 §6 검사·경계 그림
+- /real-papers 표를 결과의 무게 순으로(유의성이 바뀌는 행 먼저)
+- 키 입력 줄의 기본 공급자를 실제로 끝까지 돌려 본 OpenRouter로(매니페스트 기본 라우터는 적합성 검사용으로 그대로)
+- 다른 팀 사이트와 실제 연결(외부 연락, 사용자 결정)
+
 2026-12-21 심사위원 패널 2회차(설명문·Real paper·갤러리 변경 뒤, `scripts/judge-eval.sh`): Fable 5.2 25/40, Opus 5.5 25/40, Astra 28/40, 셋 모두 10-20위. 1회차 후보에 더해 새로 나온 것, 시간 대비 효과 순:
 - 실제 논문에서 코드와 Methods 비교: PLOS ONE·R Soc Open Sci 중 코드가 공개된 논문 2-3편을 실제 모델로 돌려 /real-papers 셋째 절로 낸다(셋 모두, 가장 큰 점수 폭)
 - 표의 개수로 χ² 다시 계산: statcheck가 못 하는 검사. 2026-12-21 확인: 실제 논문 예시의 성별 표(실험 12/28, 대조 14/21, N = 75)는 Pearson χ²(1) = 0.82(Yates 0.44)인데 2.47로 인쇄돼 있다(두 값 모두 유의하지 않아 결론은 같다). 규칙을 만들면 공개 사이트의 Real paper 화면에 실제 논문의 새 오류가 실리므로 사용자 승인 뒤에 한다
@@ -275,6 +284,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 갤러리 9번, 사이트 사이 경계 그림(2026-12-21, 1회차 패널 제안). 방문자 브라우저 안의 에이전트·샌드박스와 모델 공급자, Methods Critic, Effect Size MCP, OpenAlex, 우리 네트워크를 부르는 다른 사이트 사이에 무엇이 오가고 무엇이 넘지 않는지 그렸다(`docs/devpost/9-boundaries.html`, 1920x1280). Codex(gpt-6.3-astra)가 그림 문장을 ARCHITECTURE와 `load.ts`·`consent.ts`·`sandbox.ts`에 대조한 지적 8건 중 7건 반영(대상 목록이 허용 목록처럼 읽힘, 키 없는 모드 설명, 검증자·Synthesis 역할 문구, 워커가 지우는 API를 이름으로, MCP 인자, "stores nothing"). 기각 1건: 쿠키·referrer는 모델·MCP·OpenAlex 요청도 모두 `credentials: "omit"`, `no-referrer`다(`llm/openai-compatible.ts`, `llm/anthropic.ts`, `mcp/client.ts`, `verifier/actions.ts`). 같은 대조에서 ARCHITECTURE의 규칙 검사 행이 "규칙은 첨부 코드를 읽지 않는다"로 낡아 있던 것을 K1·K2 비교로 고쳤다
 - [x] "Allow this site for this visit"를 출처 단위로 기억한다(`bdd20b7`, 2026-12-21, 패널 2회차 "동의가 너무 많다"). 전에는 (종류, 출처)로 기억해 MCP 서버 연결을 이 방문 동안 허락해도 도구 호출마다 다시 물었다. 규격 §5 "A remembered approval is scoped to the destination origin for the current session"대로 출처 단위로 바꾸고, 되돌릴 수 없는 작업 확인(`action_confirm`)은 계속 매번 묻는다. 기본 `Allow`는 그대로 한 번만이다. 근거: 회귀 시험 `consent-memory.test.mts`(이전 코드에서 1개 실패), 로컬 preview에서 예제 효과 크기 질문 3→1회, 실제 논문 3→2회(MCP 1, OpenAlex 1), 공개 사이트 1회 재확인, 1920x1280 라이트·다크 대화상자, `tsc`, `vite build`(소스맵 0개), 전체 시험 통과, 공개 적합성 검사 0 FAIL / PASS(검사기는 `Allow`만 누른다). Codex(gpt-6.3-astra): P1 없음. 영상 대본의 동의 안내도 고쳤다
 - [x] 넓은 보고서 보기(2026-12-21, 1회차 패널 "결과 중심 보기"). 보고서가 나온 뒤 대화 칸 머리의 "Wide report"가 가운데 열(그래프·로그)을 내리고 대화 칸을 64%로 넓혀, 실제 논문 보고서 전체가 1536x1024 한 화면에 들어간다. "Show agents"나 새 실행이면 돌아온다. React Flow는 숨긴 칸을 크기 0으로 재어 NaN 좌표 오류를 내므로 숨기지 않고 내린다. 근거: 로컬 preview 1920x1280 라이트·다크(콘솔 오류 0), 새 실행 때 그래프 표시 확인, `tsc`, `vite build`(소스맵 0개), 전체 시험 통과, 로컬 적합성 검사(`--local-site`) 0 FAIL. Codex(gpt-6.3-astra) P1 2건 중 1건 반영(새 실행 첫 렌더에서 넓은 보기가 남음, `wide && !running`으로 파생), 1건(돌아올 때 그래프 이동·로그 펼침 초기화)은 GOAL의 중대 기준에 들지 않아 개선 후보로
+- [x] 심사위원 패널 3회차와 바로 고친 세 가지(2026-12-21). (1) 활동 로그가 숫자 판정을 "3 contradicted"로, 보고서는 "numbers disagree"로 불러 어긋났다. 규칙 검증자가 숫자 판정에 `checks`를 달고 로그 요약이 보고서와 같은 이름을 쓴다(코드 K1·K2, GRIM, DOI, p = 0 형식 판정은 그대로). 회귀 시험 2개(이전 코드에서 실패). (2) 그림 9 아래 화살표를 점선으로 하고 "they fetch … from agentic-paper-verifier.pages.dev"로 고쳤다. (3) /real-papers의 χ²(20) = 28.63 행과 설명문에, 이것이 확인적 요인분석의 모델 적합 검정이라 바뀌는 것은 연구 결과가 아니라 정확 적합 검정의 기각 여부라고 적었다(원문 "Confirmatory factor analysis supported …: χ²(20) = 28.63, p <.05, CFI = 0.97" 확인). 갤러리 4번은 새 버튼 문구로 다시 찍었다. Codex(gpt-6.3-astra): P1 없음
 
 ## 열린 결정
 
