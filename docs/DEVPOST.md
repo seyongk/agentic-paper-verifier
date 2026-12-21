@@ -74,11 +74,12 @@ It is for reviewers, editors and readers who want a paper's arithmetic and code 
 - **A test on papers we had not seen.** We drew 40 papers at random (seed 20261221) from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals, and froze the counting rules first (commit 814e7e2). We then read every mismatch in its paper. Of the 11, recomputing moves 3 across .05: a study result, t(149) above; a study result whose F is probably the misprint, so its significance likely stands; and a model-fit test. The other 8 stay on the same side of .05, and 3 of those are regression steps whose p fits a different test, of the change between models.
 - **A comparison with statcheck.** It flags 7 of the 11. The other 4 are written χ², which it does not read.
 - **A second test, on ratios.** We fixed the interval rule on 50 medical papers, then drew 60 others. Of 468 ratios, 448 fit their interval, 17 are left to the reader and 3 lie outside it. We read those 3: in one, the paper's own table prints a different limit; the other two look like intervals of the log ratio, and after this run we taught the rule to say so.
+- **Code against Methods on a published paper.** We gave the public site an open-access paper and the script its authors share, and asked our verifier agent whether the script does what the statistics section says. In 160 seconds a free model listed three differences with line numbers. We checked each against the script, and all three were there. The shared script may not be the final one, so this says the two differ, not which is right.
 - **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter) ran all four agents on the sample paper on the public site and found all five planted problems. It was one run, took 265 seconds, and also supported two claims it should have left open.
 
 ## Limits
 
-- Code against Methods has been shown on our fictional sample paper only, not yet on a published one.
+- We have compared code with Methods on one published paper so far, in one run with one free model and a question about that section only; we chose the paper after another model's review of 13 suggested a difference there.
 - On the sample paper the model's part is a scripted replay, as is Methods Critic's answer; the page labels both. Reviewer Desk is ours and its model is a script: no other team's site calls our network yet.
 - The rules read standard reporting formats only: in 29 of the 40 papers they recomputed nothing, mostly because the text prints no t, F or χ² test. They do not read tables. Results in papers that name a multiple-comparison correction are left to the reader (19 in the 40).
 - The Wilks' Λ check was added after we saw that paper. It changes no count.
@@ -90,7 +91,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 
 ## What's next for Paper & Pipeline Verifier
 
-- Code against Methods on published papers that share their scripts: we have collected 13 with code on OSF.
+- Code against Methods on more published papers: we have collected 13 that share their scripts on OSF.
 - Analysis code fetched from a paper's repository, so no files need attaching by hand.
 - More checks: degrees of freedom against sample sizes, and χ² recomputed from printed counts.
 ```
