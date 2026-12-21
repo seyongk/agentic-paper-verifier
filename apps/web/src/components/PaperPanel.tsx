@@ -121,8 +121,8 @@ export function PaperPanel({ session, className }: { session: Session; className
     }
   };
 
-  const openByRef = async () => {
-    const ref = parseArticleRef(articleRef);
+  const openByRef = async (input = articleRef) => {
+    const ref = parseArticleRef(input);
     if (!ref) {
       setFetchNote({ text: "Enter a PMCID such as PMC12345678, or a DOI such as 10.3389/fpsyg.2025.1612768.", warn: true });
       return;
@@ -140,6 +140,18 @@ export function PaperPanel({ session, className }: { session: Session; className
       setFetching(false);
     }
   };
+
+  // "/?paper=<PMCID or DOI>" (the links on /real-papers) opens that paper the way the Paste view's button does.
+  const linked = useRef(false);
+  useEffect(() => {
+    const ref = new URLSearchParams(window.location.search).get("paper");
+    if (!ref || linked.current) return;
+    linked.current = true;
+    setPasting(true);
+    setArticleRef(ref);
+    void openByRef(ref);
+    // Once, on the first render: a later change of the field is the visitor's own.
+  }, []);
 
   const attach = async (files: FileList | null) => {
     if (!files?.length) return;
@@ -190,7 +202,7 @@ export function PaperPanel({ session, className }: { session: Session; className
               </Button>
             </form>
             <p role="status" className={cx("text-[11.5px] leading-[17px]", fetchNote?.warn ? "text-warn" : "text-muted")}>
-              {fetchNote?.text ?? "Your browser reads the full text from Europe PMC (www.ebi.ac.uk) and NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}
+              {fetchNote?.text ?? "Your browser reads the full text from PubMed Central at NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
               <Button size="sm" onClick={() => pdfPicker.current?.click()} disabled={session.running || readingPdf}>

@@ -106,19 +106,28 @@ test("parseArticleRef accepts PMCIDs and DOIs in their usual written forms", () 
   assert.equal(parseArticleRef("a paper about memory"), null);
 });
 
-test("openArticle resolves a DOI through Europe PMC, then reads PubMed Central, without credentials", async () => {
+// A fake NCBI: esearch finds two records for the DOI's words, esummary shows only the second has that DOI.
+const ncbi = (url: string) => {
+  if (url.includes("/esearch.fcgi")) return new Response(JSON.stringify({ esearchresult: { idlist: ["999", "1234567"] } }));
+  if (url.includes("/esummary.fcgi"))
+    return new Response(JSON.stringify({ result: { uids: ["999", "1234567"], "999": { articleids: [{ idtype: "doi", value: "10.5555/made.up.10" }, { idtype: "pmcid", value: "PMC999" }] }, "1234567": { articleids: [{ idtype: "pmcid", value: "PMC1234567" }, { idtype: "doi", value: "10.5555/made.up.1" }] } } }));
+  return new Response(String(url).includes("id=1234567&") ? JATS : "<pmc-articleset/>");
+};
+
+test("openArticle finds a DOI's exact PubMed Central record at NCBI, then reads it, without credentials", async () => {
   const calls: Array<{ url: string; init?: RequestInit }> = [];
   const real = globalThis.fetch;
   globalThis.fetch = (async (url: string, init?: RequestInit) => {
     calls.push({ url: String(url), ...(init ? { init } : {}) });
-    if (String(url).includes("europepmc")) return new Response(JSON.stringify({ resultList: { result: [{ doi: "10.5555/OTHER", pmcid: "PMC9" }, { doi: "10.5555/made.up.1", pmcid: "PMC1234567" }] } }));
-    return new Response(JATS);
+    return ncbi(String(url));
   }) as typeof fetch;
   try {
     const { paper } = await openArticle({ doi: "10.5555/MADE.UP.1" });
     assert.equal(paper.title, "Practice & memory: a test");
-    assert.match(calls[0]!.url, /^https:\/\/www\.ebi\.ac\.uk\/europepmc\/webservices\/rest\/search\?query=DOI%3A%2210\.5555%2FMADE\.UP\.1%22/);
-    assert.match(calls[1]!.url, /^https:\/\/eutils\.ncbi\.nlm\.nih\.gov\/entrez\/eutils\/efetch\.fcgi\?db=pmc&id=1234567&/);
+    assert.match(calls[0]!.url, /^https:\/\/eutils\.ncbi\.nlm\.nih\.gov\/entrez\/eutils\/esearch\.fcgi\?db=pmc&term=10\.5555%2FMADE\.UP\.1%5Bdoi%5D&/);
+    assert.match(calls[1]!.url, /\/esummary\.fcgi\?db=pmc&id=999%2C1234567&/);
+    assert.match(calls[2]!.url, /\/efetch\.fcgi\?db=pmc&id=1234567&/);
+    assert.equal(calls.length, 3);
     for (const c of calls) assert.equal(c.init?.credentials, "omit");
     // A refused request ("Failed to fetch", or 429) is tried once more; a second failure says which host.
     let n = 0;
@@ -126,16 +135,19 @@ test("openArticle resolves a DOI through Europe PMC, then reads PubMed Central, 
       n++;
       if (n === 1) throw new TypeError("Failed to fetch");
       if (n === 3) return new Response("", { status: 429 });
-      return String(url).includes("europepmc") ? new Response(JSON.stringify({ resultList: { result: [{ doi: "10.5555/made.up.1", pmcid: "PMC1234567" }] } })) : new Response(JATS);
+      return ncbi(String(url));
     }) as typeof fetch;
     assert.equal((await openArticle({ doi: "10.5555/made.up.1" }, undefined, 1)).paper.title, "Practice & memory: a test");
-    assert.equal(n, 4);
+    assert.equal(n, 5);
     globalThis.fetch = (async () => {
       throw new TypeError("Failed to fetch");
     }) as typeof fetch;
     await assert.rejects(openArticle({ pmcid: "PMC1" }, undefined, 1), /^Error: eutils\.ncbi\.nlm\.nih\.gov could not be reached\. Try again in a moment\.$/);
-    globalThis.fetch = (async () => new Response(JSON.stringify({ resultList: { result: [] } }))) as typeof fetch;
-    await assert.rejects(openArticle({ doi: "10.5555/none" }), /not in PubMed Central's open-access collection/);
+    // No record, or records whose DOI only shares words with this one, is not a match.
+    globalThis.fetch = (async () => new Response(JSON.stringify({ esearchresult: { idlist: [] } }))) as typeof fetch;
+    await assert.rejects(openArticle({ doi: "10.5555/none" }), /No PubMed Central record with this DOI was found/);
+    globalThis.fetch = (async (url: string) => ncbi(String(url))) as typeof fetch;
+    await assert.rejects(openArticle({ doi: "10.5555/made.up" }), /No PubMed Central record with this DOI was found/);
     globalThis.fetch = (async () => new Response(JATS.replace(/<body>[\s\S]*<\/body>/, ""))) as typeof fetch;
     await assert.rejects(openArticle({ pmcid: "PMC1234567" }), /does not offer PMC1234567's full text/);
   } finally {

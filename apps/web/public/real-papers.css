@@ -16,3 +16,4 @@ code { font: 0.85rem/1.4 ui-monospace, SFMono-Regular, Menlo, monospace; white-s
 .flip { color: var(--bad); font-weight: 600; }
 .why { display: block; color: var(--muted); font-size: 0.8rem; line-height: 1.4; margin-top: 0.25rem; }
 td a { white-space: nowrap; }
+td a.open { display: block; font-size: 0.8rem; margin-top: 0.15rem; }
