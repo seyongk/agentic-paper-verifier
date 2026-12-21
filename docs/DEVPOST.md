@@ -107,6 +107,7 @@ typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol
 ```text
 https://agentic-paper-verifier.pages.dev/
 https://apv-methods-critic.pages.dev/
+https://github.com/seyongk/agentic-paper-verifier
 ```
 
 ## Tools we built and shared
