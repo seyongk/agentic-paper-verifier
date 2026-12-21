@@ -107,9 +107,11 @@ eq(kinds("identified [F(1, 11) = 21.637, P = 0.001]. No effect (t(30) = 1.2, P <
   const { parsePlainTextPaper } = await import("../../../packages/core/src/verifier/paper.ts");
   const at = (doc: any, needle: string) => doc.sections.find((s: any) => s.text.includes(needle))?.heading ?? null;
   const a = parsePlainTextPaper(["2.5 Million children and screen time", "doi:10.1234/abc.1", "", "Methods", "We tested 40 people.", "", "7. fMRI task-based data analysis", "Images were corrected for multiple comparisons.", "Outliers beyond the", "2.5 SD above the mean were dropped.", "Results", "Table 1 Means by group.", "A\t1.2", "The groups differed, t(38) = 2.1, p = .04.", "References", "1. Smith J. A paper. J Psy. 2020;1:1-9.", "2. Lee K, Park S, Kim H", "Another title. 2021."].join("\n"));
-  eq([a.doi, at(a, "Million"), at(a, "Images were"), at(a, "2.5 SD"), at(a, "groups differed"), at(a, "A\t1.2"), at(a, "Another title")], ["10.1234/abc.1", "Text", "Methods", "Methods", "Results", "Results", "References"], "a numbered line is not a heading; a table caption in the body is not a heading");
+  eq([a.doi, at(a, "Million"), at(a, "Images were"), at(a, "2.5 SD"), at(a, "groups differed"), at(a, "A\t1.2"), at(a, "Another title")], ["10.1234/abc.1", "Front matter", "Methods", "Methods", "Results", "Results", "References"], "a numbered line is not a heading; a table caption in the body is not a heading");
   const b = parsePlainTextPaper(["T", "Results", "Fine.", "2.2 Measures of food preferences", "References", "1. Smith J. A paper. 2020.", "Table 1", "Pairwise comparisons", "x\t1", "Table 2 Means", "y\t2"].join("\n"));
-  eq(b.sections.map((s: any) => s.heading), ["Text", "Results", "References", "Table 1", "Table 2 Means"], "table captions after the references start sections");
+  eq(b.sections.map((s: any) => s.heading), ["Front matter", "Results", "References", "Table 1", "Table 2 Means"], "table captions after the references start sections");
+  // The text before the first heading was shown as a section called "Text" holding only the title and DOI.
+  eq([a.sections[0].id, parsePlainTextPaper("A title\nt(29) = 2.10, p = .045.").sections.map((s: any) => s.heading)], ["front-matter", ["Text"]], "the text before the first heading is the front matter; a paste with no heading stays one Text section");
   const pre = "A title\nAn author\n" + "x ".repeat(983);
   const straddle = parsePlainTextPaper(pre + "doi:10.1234/abcd.5678 more prose\nt(29) = 2.10, p = .045.");
   eq([pre.length + "doi:".length < 2000 && pre.length + "doi:10.1234/abcd.5678".length > 2000, straddle.doi], [true, "10.1234/abcd.5678"], "a DOI cut by the 2,000-character header limit is read whole");

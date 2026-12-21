@@ -48,22 +48,28 @@ function slug(text: string, used: Set<string>): string {
 }
 
 /**
- * Split pasted plain text into sections at common paper headings. A DOI is taken only from
- * the lines before the first heading (or the first 2000 characters when there is none), where
- * a paper prints its own; DOIs further on are usually references.
- */
-/**
  * Where a pasted paper prints its title, authors and DOI: the text before the first heading, or
  * the first 2,000 characters when the paste has no headings, running on to the end of a DOI that starts before the
  * cut, so it is read whole rather than as a shorter DOI. "" when the paste starts with a heading.
  */
 export function paperHeader(sections: PaperSection[]): string {
-  if (sections[0]?.heading !== "Text") return "";
-  if (sections.length > 1) return sections[0].text;
-  const text = sections[0].text;
+  const first = sections[0];
+  if (!first) return "";
+  if (first.heading === FRONT_MATTER || (first.heading === "Text" && sections.length > 1)) return first.text;
+  if (first.heading !== "Text") return "";
+  const text = first.text;
   return text.slice(0, endOfDoiAcross(text, 2000));
 }
 
+/** The text before the first heading, when headings follow: the paper's title, authors and DOI. */
+const FRONT_MATTER = "Front matter";
+
+/**
+ * Split pasted plain text into sections at common paper headings. A DOI is taken only from
+ * the lines before the first heading (or the first 2000 characters when there is none), where
+ * a paper prints its own; DOIs further on are usually references. A paste with no heading is one
+ * section, "Text".
+ */
 export function parsePlainTextPaper(text: string, title?: string): PaperDocument {
   const lines = text.replace(/\r\n?/g, "\n").split("\n");
   const used = new Set<string>();
@@ -87,6 +93,8 @@ export function parsePlainTextPaper(text: string, title?: string): PaperDocument
     }
   }
   flush();
+  const lead = sections[0];
+  if (lead && sections.length > 1 && lead.heading === "Text") sections[0] = { ...lead, id: "front-matter", heading: FRONT_MATTER };
   const firstLine = lines.find((l) => l.trim())?.trim() ?? "Untitled paper";
   const doi = findPaperDoi(paperHeader(sections));
   return {
