@@ -1,5 +1,5 @@
 import { useCallback, useState } from "react";
-import { Braces, Moon, Sun } from "lucide-react";
+import { Braces, FileSearch, Moon, Sun } from "lucide-react";
 import { ActivityLog } from "./components/ActivityLog.tsx";
 import { AgentGraph } from "./components/AgentGraph.tsx";
 import { ChatPanel } from "./components/ChatPanel.tsx";
@@ -54,6 +54,9 @@ export function App() {
           {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
         </Badge>
         <div className="ml-auto flex items-center gap-1">
+          <a href="/real-papers" target="_blank" rel="noopener" className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg md:inline-flex">
+            <FileSearch className="size-4" aria-hidden /> Found in real papers
+          </a>
           <Button variant="ghost" size="sm" onClick={() => setInspecting(true)}>
             <Braces className="size-4" aria-hidden /> Agent Inspector
           </Button>
