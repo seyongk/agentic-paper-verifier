@@ -277,6 +277,8 @@ function readData(d: JsonValue, tool: string | null): string {
         const retracted = d["is_retracted"] === true ? "retracted" : d["is_retracted"] === false ? "not retracted" : "retraction status unknown";
         const fields = [d["venue"], d["year"]].filter((x) => typeof x === "number" || hasText(x));
         const byTitle = d["matched_by"] === "title";
+        // Two records share the title, one retracted: neither is shown, only why nothing is known.
+        if (byTitle && !hasText(d["title"]) && hasText(d["note"])) return flat(d["note"]);
         const head = hasText(d["title"]) ? `${byTitle ? "Found by title only" : "Found"} “${flat(d["title"])}”` : byTitle ? "Found by title only, a record" : "Found a record";
         return [head, ...fields, cited, retracted, byTitle ? "may be another work with this title" : null].filter((x) => x !== null).join(", ");
       }
