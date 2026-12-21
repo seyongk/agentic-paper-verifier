@@ -59,7 +59,7 @@ export function ConsentDialog({ session }: { session: Session }) {
               {copy.title}
             </h2>
             <p className="mt-1 text-[12.5px] leading-[18px] text-muted">
-              {humanize(request.agent)} asks to {shortPurpose(request.purpose)}
+              {humanize(request.agent)} asks to {shortPurpose(request.purpose, request.kind)}
             </p>
           </div>
         </div>
