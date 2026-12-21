@@ -26,7 +26,9 @@
       <p>
         Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
         check recomputed 75 test results in 11 of them and found these 11 in 4 papers. Of the other 29 papers, 22 print no t, F or χ² test in their text, 5 print them without degrees of freedom and 2 in a form it did not read. statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read
-        the other 4, which are written as χ² with a superscript two. Rows whose recomputed p crosses .05 come first.
+        the other 4, which are written as χ² with a superscript two. It flags 19 more results, all t tests in the
+        paper of the first row below, which names a Bonferroni correction. Such a correction makes p larger, which can explain those 19, so the check leaves them to the reader; it
+        cannot explain the two listed here from that paper, whose printed p is smaller than the recomputed one. Rows whose recomputed p crosses .05 come first.
         The rules that found these 11 were fixed before the run. The Wilks’ Λ check, which names the likely
         misprinted number below, was added after the run, after we saw that paper.
       </p>
