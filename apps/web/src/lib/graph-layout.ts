@@ -83,3 +83,12 @@ export function latePosition(placed: Box[], kind: Kind, src: Box | undefined, ca
   const x = Math.max(rightOf(row) + ROW_GAP, (tools.length ? rightOf(tools) + CLEAR : -Infinity) - w / 2);
   return { x, y };
 }
+
+/** The nodes that join during a run, in the order the run first touched them (as caller or
+ *  callee, edges listed in the order they were first seen), so a node keeps its place when a later
+ *  one joins: placing helper agents before sites moved a site that had joined first. */
+export function joinOrder<T extends [string, unknown]>(late: T[], edgeKeys: Iterable<string>): T[] {
+  const first = new Map<string, number>();
+  for (const key of edgeKeys) for (const end of key.split("->")) if (!first.has(end)) first.set(end, first.size);
+  return late.map((l, i) => [l, i] as const).sort(([a, i], [b, j]) => (first.get(a[0]) ?? Infinity) - (first.get(b[0]) ?? Infinity) || i - j).map(([l]) => l);
+}

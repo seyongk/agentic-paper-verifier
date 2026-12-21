@@ -2,7 +2,7 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
 import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
-import { PARTNER_POS, ROWS, STATIC_POS, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
+import { PARTNER_POS, ROWS, STATIC_POS, joinOrder, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
 import { AGENT_INFO, TOOL_GROUPS, deriveTrace, groupOfTool, humanize, netKeyOfUrl, type NodeState, type Status, type Tone } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Panel, TONE, cx } from "./ui.tsx";
@@ -138,7 +138,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   let callers = 0;
   for (const [key, d] of trace.dynamicNodes) late.push([key, { label: d.label, sub: d.kind === "mcp" ? "Its tools run on that server" : "Other site", tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network", host: new URL(d.origin).host }]);
   const box = (n: GraphNode) => ({ ...n.position, kind: n.data.kind });
-  for (const [key, data] of late) {
+  for (const [key, data] of joinOrder(late, trace.edges.keys())) {
     if (seen.has(key)) continue;
     const from = calledBy.get(key);
     const src = from === undefined ? undefined : nodes.find((n) => n.id === from);
