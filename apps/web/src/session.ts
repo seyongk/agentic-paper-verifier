@@ -22,6 +22,7 @@ import {
 import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./demo/paper.ts";
 import { createDemoPolicy } from "./demo/script.ts";
+import { chatHistory } from "./lib/chat-history.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
 import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
@@ -37,6 +38,8 @@ export interface ChatEntry {
   text: string;
   /** Shown above a message, e.g. for a simulated call from another site. */
   note?: string;
+  /** Origin of the simulated caller site whose call this message belongs to. */
+  caller?: string;
   report?: PublishedReport;
   /** Id of the paper the run checked; evidence links work only while that paper is loaded. */
   paperId?: string;
@@ -197,11 +200,9 @@ export function useSession() {
       // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
       const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
       const paperId = paperRef.current?.id;
-      const history = chat
-        .filter((c) => c.role !== "error")
-        .slice(-12)
-        .map((c) => ({ role: c.role as "user" | "assistant", content: c.text }));
-      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}) }]);
+      const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
+      const history = chatHistory(chat, caller.caller);
+      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...caller }]);
       buffer.reset();
       reportRef.current = null;
       setReport(null);
@@ -229,11 +230,11 @@ export function useSession() {
       try {
         const result = await runtime.run({ network: target, input, history, signal: controller.signal });
         if (result.status === "completed") {
-          const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs };
+          const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs, ...caller };
           if (reportRef.current) Object.assign(entry, { report: reportRef.current }, paperId ? { paperId } : {});
           setChat((c) => [...c, entry]);
         } else {
-          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error) }]);
+          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...caller }]);
         }
       } finally {
         setRunning(false);

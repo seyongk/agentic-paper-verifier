@@ -37,6 +37,11 @@ function Prose({ text, className }: { text: string; className?: string }) {
 
 const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
 
+/** Over the answer of a simulated caller site's run, which that site would show on its own page. */
+function ReturnedTo({ caller, failed = false }: { caller: string; failed?: boolean }) {
+  return <p className="mb-1 text-[11px] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
+}
+
 export function ChatPanel({ session, className }: { session: Session; className?: string }) {
   const { chat, running, events, eventsVersion, network } = session;
   const [draft, setDraft] = useState("");
@@ -102,12 +107,16 @@ export function ChatPanel({ session, className }: { session: Session; className?
               <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 wrap-break-word text-accent-fg">{m.text}</div>
             </div>
           ) : m.role === "error" ? (
-            <div key={m.id} role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 wrap-break-word text-bad">
-              {m.text}
+            <div key={m.id}>
+              {m.caller && <ReturnedTo caller={m.caller} failed />}
+              <div role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 wrap-break-word text-bad">
+                {m.text}
+              </div>
             </div>
           ) : (
             <div key={m.id} data-message={m.id} className="space-y-2">
-              <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
+              {m.caller && <ReturnedTo caller={m.caller} />}
+              <div className={cx("rounded-xl rounded-bl-sm border bg-surface-2 px-3 py-2", m.caller ? "border-dashed border-peer/60" : "border-line")}>
                 <Prose text={m.text} />
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
