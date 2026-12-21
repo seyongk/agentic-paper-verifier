@@ -584,14 +584,15 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   const rr = await run(r2);
   expect(rr.verdicts["K1"] === "contradicted" && rr.verdicts["K2"] === "contradicted", `R: alternative = "less" and |z| < 3 (${JSON.stringify(rr.verdicts)})`);
   const noCodeTool = await run({ ...pastedSample, sections: [{ id: "x", heading: "Methods", text: "Two-tailed tests were used." }], code: [main] });
-  expect(noCodeTool.verdicts["K1"] === "contradicted" && !Object.keys(noCodeTool.verdicts).some((k) => k.startsWith("C")), `a paper with only a code finding still gets a report (${JSON.stringify(noCodeTool.verdicts)})`);
+  // It reports no t test, so the one-sided call is left to the reader (it could be a check script).
+  expect(noCodeTool.verdicts["K1"] === "inconclusive" && !Object.keys(noCodeTool.verdicts).some((k) => k.startsWith("C")), `a paper with only a code finding still gets a report (${JSON.stringify(noCodeTool.verdicts)})`);
 }
 
 // 24. Code that only looks like the compared things gives no verdict, or leaves it to the reader
 // (review cases, 2026-12-21): counts, plots, significance cutoffs, power calls, comments.
 {
   const codeK = async (content: string, methods = "All tests were two-tailed. Responses more than 2.5 standard deviations from the group mean were excluded.") => {
-    const p = { ...parsePlainTextPaper(`A study\n\nMethods\n${methods}\n\nResults\nIt worked.`), code: [{ path: "a.py", language: "python", content }] };
+    const p = { ...parsePlainTextPaper(`A study\n\nMethods\n${methods}\n\nResults\nThe groups differed, t(38) = 2.10, p = .042; a Mann-Whitney test agreed.`), code: [{ path: "a.py", language: "python", content }] };
     return (await run(p)).verdicts;
   };
   const none = (v: Record<string, string>) => v["K1"] === undefined && v["K2"] === undefined;
@@ -624,7 +625,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect((await codeK("keep = pars[abs(zeta) < 2]"))["K2"] === undefined, "zeta is not a z-score");
   {
     const m = async (content: string) => {
-      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nIt worked."), code: [{ path: "analysis.m", language: "matlab", content }] };
+      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nThe groups differed, t(38) = 2.10, p = .042; a Mann-Whitney test agreed."), code: [{ path: "analysis.m", language: "matlab", content }] };
       return (await run(p)).verdicts["K1"];
     };
     expect((await m("[h,p] = ttest(x, y); % 'Tail','right' for H2")) === undefined, "a MATLAB % comment is not code");
@@ -644,7 +645,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   }
   expect((await codeK("sig = res[np.abs(res.z) > 1.96]\nsig2 <- res[abs(res$z) > 2.58, ]"))["K2"] === undefined, "selecting significant results at a critical value is not an outlier cutoff");
   {
-    const p = { ...parsePlainTextPaper("A study\n\nIntroduction\nSmith (2010) reported two-tailed tests of the effect.\n\nMethods\nWe ran the script.\n\nResults\nIt worked."), code: [{ path: "a.py", language: "python", content: 'res = stats.ttest_ind(a, b, alternative="greater")' }] };
+    const p = { ...parsePlainTextPaper("A study\n\nIntroduction\nSmith (2010) reported two-tailed tests of the effect.\n\nMethods\nWe ran the script.\n\nResults\nThe groups differed, t(38) = 2.10, p = .042; a Mann-Whitney test agreed."), code: [{ path: "a.py", language: "python", content: 'res = stats.ttest_ind(a, b, alternative="greater")' }] };
     expect((await run(p)).verdicts["K1"] === undefined, "two-tailed tests described in the introduction are not this paper's");
   }
   for (const [label, content] of [
@@ -672,7 +673,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   ] as const) expect((await codeK(content))["K1"] === undefined, `${label}: no K1 (${(await codeK(content))["K1"]})`);
   {
     const jl = async (content: string) => {
-      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nIt worked."), code: [{ path: "analysis.jl", language: "julia", content }] };
+      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nThe groups differed, t(38) = 2.10, p = .042; a Mann-Whitney test agreed."), code: [{ path: "analysis.jl", language: "julia", content }] };
       return (await run(p)).verdicts["K1"];
     };
     expect((await jl("p = pvalue(UnequalVarianceTTest(a, b), tail=:right)")) === "contradicted", "Julia tail=:right is read");
@@ -684,6 +685,37 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     expect((await jl("t = OneSampleTTest(x); p = pvalue(t; tail=:right)")) === "contradicted", "Julia pvalue of a test made earlier on the line is read");
   }
   expect((await codeK('res = stats.ttest_ind(a, b, alternative="greater")'))["K1"] === "contradicted", "a one-sided test call against two-tailed tests is contradicted");
+  // A one-sided test whose result the paper cannot report (2026-12-21 review): a power simulation,
+  // or a test of a kind the paper reports nothing of. Left to the reader, not contradicted.
+  for (const [label, content] of [
+    ["a power simulation", 'n_sims = 1000\nfor i in range(n_sims):\n    a = rng.normal(0.5, 1, 30); b = rng.normal(0, 1, 30)\n    hits += stats.ttest_ind(a, b, alternative="greater").pvalue < .05'],
+    ["an R simulation", 'sims <- replicate(1000, {\n  x <- rnorm(30, .5); y <- rnorm(30)\n  t.test(x, y, alternative = "greater")$p.value\n})'],
+    ["a binomial check against chance", 'p_chance = stats.binomtest(k_correct, n_trials, 0.5, alternative="greater").pvalue'],
+  ] as const) expect((await codeK(content))["K1"] === "inconclusive", `${label} is left to the reader (${(await codeK(content))["K1"]})`);
+  expect((await codeK('p_chance = stats.binomtest(k, n, 0.5, alternative="greater").pvalue', "All tests were two-tailed. Accuracy was above chance in a binomial test."))["K1"] === "contradicted", "a one-sided binomial test the paper reports is contradicted");
+  expect((await codeK('r, p = stats.pearsonr(x, y, alternative="greater")'))["K1"] === "inconclusive", "a one-sided correlation in a paper that reports only t tests is left to the reader");
+  for (const [label, content, methods] of [
+    ["a variable named like a t test", 'stats.binomtest(posttest_k, n, 0.5, alternative="greater")', undefined],
+    ["a correlation assigned to a t-test-like name", 'ttest_like = stats.pearsonr(x, y, alternative="greater")', undefined],
+    ["draws far above the test", "a = rng.normal(0.5, 1, 30)\n" + "x = 1\n".repeat(20) + 't, p = stats.ttest_ind(a, b, alternative="greater")', undefined],
+    ["a simulation helper called later", 'def one_p(a, b):\n    return stats.ttest_ind(a, b, alternative="greater").pvalue\nps = [one_p(rng.normal(.5, 1, 30), rng.normal(0, 1, 30)) for _ in range(1000)]', undefined],
+    ["scipy rvs draws", 'a = stats.norm.rvs(0.5, 1, size=30)\nt, p = stats.ttest_ind(a, b, alternative="greater")', undefined],
+    ["a correlation the paper only mentions in prose", 'r, p = stats.pearsonr(x, y, alternative="greater")', "All tests were two-tailed. Errors were correlated across blocks."],
+  ] as const) expect((await codeK(content, methods))["K1"] === "inconclusive", `${label} is left to the reader (${(await codeK(content, methods))["K1"]})`);
+  {
+    const intro = async (content: string, introText: string) => (await run({ ...parsePlainTextPaper(`A study\n\nIntroduction\n${introText}\n\nMethods\nAll tests were two-tailed.\n\nResults\nThe groups differed, F(1, 38) = 4.41, p = .042.`), code: [{ path: "a.py", language: "python", content }] })).verdicts["K1"];
+    expect((await intro('t, p = stats.ttest_ind(a, b, alternative="greater")', "Smith found t(20) = 2.5, p = .02.")) === "inconclusive", "a t test cited in the introduction is not this paper's result");
+    expect((await intro('r, p = stats.pearsonr(x, y, alternative="greater")', "Anxiety is correlated with sleep (Lee, 2019).")) === "inconclusive", "a correlation cited in the introduction is not this paper's result");
+  }
+  for (const [label, content, methods] of [
+    ["a seeded analysis script", 'np.random.seed(1)\nrng = np.random.default_rng(1)\nt, p = stats.ttest_ind(a, b, alternative="greater")', undefined],
+    ["a t value printed without df", 't, p = stats.ttest_ind(a, b, alternative="greater")', "All tests were two-tailed. The groups differed, t = 2.10, p = .042."],
+    ["a t value with the effect size before p", 't, p = stats.ttest_ind(a, b, alternative="greater")', "All tests were two-tailed. The groups differed, t(29) = 2.10, d = 0.4, p = .042."],
+  ] as const) expect((await codeK(content, methods))["K1"] === "contradicted", `${label} is still contradicted (${(await codeK(content, methods))["K1"]})`);
+  {
+    const both = await codeK('r, p = stats.pearsonr(x, y, alternative="greater")\nt, p = stats.ttest_ind(a, b, alternative="greater")');
+    expect(both["K1"] === "contradicted", `a reported kind among unreported ones is contradicted (${both["K1"]})`);
+  }
   expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
 }
 
