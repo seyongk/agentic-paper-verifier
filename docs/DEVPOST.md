@@ -146,16 +146,15 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로, 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 다시 찍을 때까지 목록에서 뺀다. 필수 칸 "Screenshot of your website"에는 `1-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 1번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/1-real-paper.html`), 4번은 사이트 사이 경계 그림이며(원본 `src/4-boundaries.html`, 문장은 코드와 대조했다), 5번은 동의 대화상자만 잘라 크게 찍었다. 7번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/7-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 9번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다.
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로(6번만 1416x944), 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 다시 찍을 때까지 목록에서 뺀다. 필수 칸 "Screenshot of your website"에는 `1-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 1번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/1-real-paper.html`), 8번은 사이트 사이 경계 그림이며(원본 `src/8-boundaries.html`, 문장은 코드와 대조했다), 5번은 동의 대화상자만 잘라 크게 찍었다. 7번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/7-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 4번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 6번은 논문 칸을 잘라 낸 화면(1416x944)이다. 효과 크기 MCP 화면은 6번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
 
 | 파일 | 캡션 |
 | - | - |
 | `1-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
 | `2-evidence-code-line.png` | `Fictional sample paper with planted errors: clicking a code citation jumps to line 16, a one-tailed test, while the Methods section says two-tailed.` |
 | `3-found-in-real-papers.png` | `Eleven printed p values that disagree with their own statistics, found by the keyless rules in 40 unseen papers; each row reopens its paper in the checker.` |
-| `4-boundaries.png` | `What crosses between sites: the partner, MCP server and OpenAlex wait for consent, peer code runs sandboxed, and the key reaches only the chosen provider.` |
+| `4-caller-site.png` | `Reviewer Desk, our demo page on another origin, runs the spec's reference runtime: after consent it loads our network and our tool recomputes p there (scripted model).` |
 | `5-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
 | `6-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network loads only after consent, and in this demo its answer is replayed.` |
 | `7-held-out.png` | `Held out from the rules: 40 papers drawn from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of the 11.` |
-| `8-effect-size-mcp.png` | `Effect sizes go to our MCP server on another origin after consent: d = 0.541–0.544 fits t(58) = 2.10; 30 per group detect d ≥ 0.736.` |
-| `9-caller-site.png` | `Reviewer Desk, our demo page on another origin, runs the spec's reference runtime: after consent it loads our network and our tool recomputes p there (scripted model).` |
+| `8-boundaries.png` | `What crosses between sites: the partner, MCP server and OpenAlex wait for consent, peer code runs sandboxed, and the key reaches only the chosen provider.` |
