@@ -116,7 +116,7 @@ export function ModelBar({ session }: { session: Session }) {
           </span>
         ) : (
           <span>
-            Zero-Key Demo: a scripted replay of the model's part on the demo paper. The tools, consent prompts, limits and the partner site run for real. Paste a paper to check it by fixed rules, or save a key to use a live model.
+            Zero-Key Demo: a scripted replay of the model's part on the demo paper. The tools, consent prompts and limits run for real, and the partner's network is really loaded from its own site; the partner's answer is scripted too. Paste a paper to check it by fixed rules, or save a key to use a live model.
           </span>
         )}
       </p>
