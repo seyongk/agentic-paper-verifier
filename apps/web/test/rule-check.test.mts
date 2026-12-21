@@ -6,7 +6,7 @@ import { createVerifierActions, VERIFIER_ACTIONS, parsePlainTextPaper, type Pape
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
 import { RULE_MODEL } from "../../../apps/web/src/lib/providers.ts";
-import { logRows } from "../../../apps/web/src/lib/trace.ts";
+import { logRows, readingLabel } from "../../../apps/web/src/lib/trace.ts";
 
 const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
 const files: Record<string, string> = {
@@ -132,6 +132,8 @@ openalex = { title: "Effects of practice on recall", publication_year: 2021, pri
   const oneT = report.verdicts.find((x: any) => /t\(40\) = 1\.80/.test(x.evidence.join("")));
   expect(oneT?.status === "supported" && /one-tailed/.test(oneT.rationale), "clean: t(40)=1.80, p=.04, one-tailed (label right after it) -> supported");
   expect(verdicts["R1"] === "supported", "clean: OpenAlex record found, not retracted");
+  // "supported" must be about what the lookup shows, not the paper's findings.
+  expect(/^The paper's public record \(doi:10\.1234\/clean\.5678\) does not mark it retracted$/.test(report.verdicts.find((x: any) => x.claim_id === "R1")?.claim ?? ""), "clean: R1's claim is that the record does not mark the paper retracted");
   expect(openalexUrls.at(-1)?.includes("10.1234%2Fclean.5678") || openalexUrls.at(-1)?.includes("10.1234/clean.5678") || false, `clean: looked up the header DOI (${openalexUrls.at(-1)})`);
   expect(/Every recomputed number matches/.test(report.summary), "clean: summary says everything matches");
 }
@@ -777,6 +779,11 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   const { res, verdicts } = await run(DEMO_PAPER);
   expect(res.status === "completed" && verdicts["C1"] === "contradicted" && Object.keys(verdicts).length === 8, "sample paper still uses the scripted demo (8 verdicts)");
 }
+
+// The rule-based check credits the rules, not the agent, for what was read (no model reads anything).
+expect(readingLabel("Claim Extractor", false, true) === "read by Claim Extractor's rules", "rules: read by the agent's rules");
+expect(readingLabel("Claim Extractor", true, true) === "Claim Extractor's rules are reading", "rules: reading now");
+expect(readingLabel("Claim Extractor", false, false) === "read by Claim Extractor", "model: read by the agent");
 
 console.log(failures ? `FAILURES: ${failures}` : "ALL PASS");
 process.exit(failures ? 1 : 0);

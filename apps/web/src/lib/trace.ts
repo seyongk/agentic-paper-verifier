@@ -426,3 +426,10 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
       return null;
   }
 }
+
+/** The note over a paper section or code file an agent read. In the rule-based check no model reads
+ *  anything: the agent's fixed rules do, and the note says so rather than credit the agent. */
+export function readingLabel(by: string, active: boolean, rules: boolean): string {
+  const who = rules ? `${by}'s rules` : by;
+  return active ? `${who} ${rules ? "are" : "is"} reading` : `read by ${who}`;
+}

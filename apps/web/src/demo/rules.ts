@@ -830,7 +830,8 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           summary: summary.join(" "),
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
-            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"})` : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
+            // What the lookup can support: the record exists and does not mark the paper retracted, not the paper's findings.
+            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"}) does not mark it retracted` : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
             ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,

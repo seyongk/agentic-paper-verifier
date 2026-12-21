@@ -6,7 +6,7 @@ import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
-import { humanize } from "../lib/trace.ts";
+import { humanize, readingLabel } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
 
@@ -309,7 +309,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                 >
                   <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
                     {s.heading}
-                    {r && <span className="text-[10.5px] font-normal tracking-normal normal-case text-accent">{r.active ? `${r.by} is reading` : `read by ${r.by}`}</span>}
+                    {r && <span className="text-[10.5px] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </h2>
                   {s.text.split(/\n{2,}/).map((p, i) => (
                     <p key={i} className="mt-1 text-[12.5px] leading-[19px]">
@@ -325,7 +325,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                 <section key={f.path} data-read={`c:${f.path}`} className={cx("mt-4 overflow-hidden rounded-lg border", r?.active ? "apv-pulse border-accent" : r ? "border-accent/50" : "border-line")}>
                   <header className="flex items-center gap-2 border-b border-line bg-surface-2 px-2.5 py-1 font-mono text-[11px] text-muted">
                     {f.path}
-                    {r && <span className="font-sans text-[10.5px] text-accent">{r.active ? `${r.by} is reading` : `read by ${r.by}`}</span>}
+                    {r && <span className="font-sans text-[10.5px] text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">
                     {f.content.split("\n").map((line, i) => (
