@@ -2,48 +2,17 @@ import { memo, useEffect, useMemo, useRef } from "react";
 import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
 import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
+import { PARTNER_POS, ROWS, STATIC_POS, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
 import { AGENT_INFO, TOOL_GROUPS, deriveTrace, groupOfTool, humanize, netKeyOfUrl, type NodeState, type Status, type Tone } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Panel, TONE, cx } from "./ui.tsx";
 
-type Kind = "agent" | "tool" | "network" | "mcp" | "slot";
 type Data = { label: string; sub: string; tone: Tone; kind: Kind; icon: keyof typeof ICONS; state: NodeState; host?: string };
 type GraphNode = Node<Data, "apv">;
 
 const ICONS = { agent: Workflow, paper: BookOpenText, stats: BarChart3, code: Code2, openalex: Globe2, report: FileCheck2, network: Network, mcp: Plug };
 const IDLE: NodeState = { status: "idle", calls: 0, active: 0, preview: "" };
 
-// The pane is wider than tall at desktop and laptop sizes, so the graph is laid out as narrow as it
-// can be: the zoom that fits its width sets how large the node text is.
-// Paper text, which the lead, the extractor and the verifier all read, is leftmost and starts left
-// of the extractor, so the lead's edge to it drops past the extractor instead of behind it.
-// Rows are far enough apart that a node showing a streamed preview still ends above the lanes its
-// edges turn on (see LANE), a lane one step up included.
-const STATIC_POS: Record<string, { x: number; y: number }> = {
-  "agent:verification_lead": { x: 314, y: 0 },
-  "agent:claim_extractor": { x: 84, y: 160 },
-  "agent:evidence_verifier": { x: 314, y: 160 },
-  "agent:synthesis_agent": { x: 544, y: 160 },
-  "tool:paper": { x: 0, y: 320 },
-  "tool:stats": { x: 152, y: 320 },
-  "tool:code": { x: 304, y: 320 },
-  "tool:openalex": { x: 456, y: 320 },
-  "tool:report": { x: 610, y: 320 },
-};
-/** Beside the lead that calls it, which keeps the agents' row three nodes wide. */
-const PARTNER_POS = { x: 544, y: 0 };
-// Sites that join during a run. One called during the run (a peer, an MCP server) goes one row
-// below the node that first called it, after the nodes already there, so that edge runs down
-// between two rows instead of across the lead. One with no recorded caller (a site calling this
-// one) goes left of the lead, then in a row above it: the first one adds no row, which would
-// shrink the graph to fit the pane's height.
-const CALLER_ROW = -150;
-const CALLER_POS = [{ x: 84, y: 0 }, ...[314, 84, 544].map((x) => ({ x, y: CALLER_ROW }))];
-const ROWS = [...new Set([CALLER_ROW, PARTNER_POS.y, ...Object.values(STATIC_POS).map((p) => p.y)])].sort((a, b) => a - b);
-const ROW_GAP = 20;
-/** Wide enough for each tool's label and detail, and the bound partner's host, on one line in
- *  DejaVu Sans, the widest fallback font. */
-const widthOf = (kind: Kind) => (kind === "tool" ? 142 : 208);
 /** How far above a row the edges into it turn, and how much higher each further lane in that gap is. */
 const LANE = 30;
 const LANE_STEP = 10;
@@ -168,20 +137,12 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   }
   let callers = 0;
   for (const [key, d] of trace.dynamicNodes) late.push([key, { label: d.label, sub: d.kind === "mcp" ? "Its tools run on that server" : "Other site", tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network", host: new URL(d.origin).host }]);
+  const box = (n: GraphNode) => ({ ...n.position, kind: n.data.kind });
   for (const [key, data] of late) {
     if (seen.has(key)) continue;
     const from = calledBy.get(key);
-    const src = from === undefined ? undefined : nodes.find((n) => n.id === from)?.position;
-    let pos: { x: number; y: number };
-    if (!src) {
-      pos = CALLER_POS[callers] ?? { x: 774 + (callers - CALLER_POS.length) * 230, y: CALLER_ROW };
-      callers++;
-    } else {
-      const y = ROWS.find((r) => r > src.y) ?? src.y + 150;
-      const row = nodes.filter((n) => n.position.y === y);
-      pos = { x: row.length ? Math.max(...row.map((n) => n.position.x + widthOf(n.data.kind))) + ROW_GAP : src.x, y };
-    }
-    addNode(key, pos, data);
+    const src = from === undefined ? undefined : nodes.find((n) => n.id === from);
+    addNode(key, latePosition(nodes.map(box), data.kind, src && box(src), src ? callers : callers++), data);
   }
 
   const byId = new Map(nodes.map((n) => [n.id, n]));

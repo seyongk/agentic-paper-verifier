@@ -1,0 +1,63 @@
+// Nodes that join the agent graph during a run must not widen it: the pane is wider than tall, so
+// width sets the zoom and the text size. A joining node's edge must not cross a tool node.
+import assert from "node:assert/strict";
+import test from "node:test";
+import { STATIC_POS, PARTNER_POS, latePosition, widthOf, type Box, type Kind } from "../src/lib/graph-layout.ts";
+
+const staticBoxes = (): Box[] => [...Object.entries(STATIC_POS).map(([k, p]) => ({ ...p, kind: (k.startsWith("tool:") ? "tool" : "agent") as Kind })), { ...PARTNER_POS, kind: "network" }];
+const right = (b: Box) => b.x + widthOf(b.kind);
+const width = (bs: Box[]) => Math.max(...bs.map(right)) - Math.min(...bs.map((b) => b.x));
+const verifier = () => ({ ...STATIC_POS["agent:evidence_verifier"]!, kind: "agent" as Kind });
+const join = (placed: Box[], kind: Kind, src: Box | undefined, callers = 0) => {
+  const b = { ...latePosition(placed, kind, src, callers), kind };
+  placed.push(b);
+  return b;
+};
+/** The edge into a node drops at its centre: it must pass every node in the rows it crosses with room. */
+const clearOfTools = (placed: Box[], b: Box, src: Box) => {
+  const c = b.x + widthOf(b.kind) / 2;
+  return placed.filter((n) => n.y > src.y && n.y < b.y).every((n) => c <= n.x - 8 || c >= right(n) + 8);
+};
+const overlaps = (a: Box, b: Box) => a.y === b.y && a.x < right(b) && b.x < right(a);
+
+test("the effect size helper and its MCP server keep the graph about as wide as at rest", () => {
+  const placed = staticBoxes();
+  const rest = width(placed);
+  const src = verifier();
+  const helper = join(placed, "agent", src);
+  const mcp = join(placed, "mcp", helper);
+  // Before, the helper went right of the tools and the MCP server below it: 980 wide against 752
+  // (752 at rest then; wider tool gaps make it 774 now).
+  assert.ok(width(placed) <= rest + 30, `width ${width(placed)} against ${rest} at rest`);
+  const toolRow = Math.max(...Object.values(STATIC_POS).map((p) => p.y));
+  // A higher graph is fitted to the pane's height first: at 1920x1080 a row 160 down cost 16% zoom, 80 down 3%.
+  assert.ok(helper.y > toolRow && helper.y - toolRow <= 80, `row at ${helper.y}, tools at ${toolRow}`);
+  assert.ok(clearOfTools(placed, helper, src), `helper edge at ${helper.x + 104} crosses a tool node`);
+  assert.equal(mcp.y, helper.y, "the MCP server sits beside the helper that calls it");
+  assert.ok(mcp.x >= right(helper) + 20);
+});
+
+test("tool nodes leave a gap an edge can drop through", () => {
+  const tools = Object.entries(STATIC_POS).filter(([k]) => k.startsWith("tool:")).map(([, p]) => p.x).sort((a, b) => a - b);
+  for (let i = 1; i < tools.length; i++) assert.ok(tools[i]! - tools[i - 1]! - widthOf("tool") >= 12);
+});
+
+test("more joiners from the agents' row neither overlap nor cross a tool node", () => {
+  const placed = staticBoxes();
+  const src = verifier();
+  const synthesis = { ...STATIC_POS["agent:synthesis_agent"]!, kind: "agent" as Kind };
+  const extractor = { ...STATIC_POS["agent:claim_extractor"]!, kind: "agent" as Kind };
+  const helper = join(placed, "agent", src);
+  join(placed, "mcp", helper);
+  const joined = [join(placed, "network", synthesis), join(placed, "network", extractor), join(placed, "agent", src)];
+  for (const [b, s] of joined.map((b, i) => [b, [synthesis, extractor, src][i]!] as const)) assert.ok(clearOfTools(placed, b, s), `edge into ${b.x} crosses a tool node`);
+  for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(!overlaps(placed[i]!, placed[j]!), `nodes ${i} and ${j} overlap`);
+});
+
+test("a site called by the lead still goes one row down, and a caller left of the lead", () => {
+  const placed = staticBoxes();
+  const lead = { ...STATIC_POS["agent:verification_lead"]!, kind: "agent" as Kind };
+  const peer = join(placed, "network", lead);
+  assert.equal(peer.y, STATIC_POS["agent:evidence_verifier"]!.y);
+  assert.deepEqual(latePosition(placed, "network", undefined, 0), { x: 84, y: 0 });
+});
