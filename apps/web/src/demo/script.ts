@@ -284,10 +284,10 @@ function synthesis(req: ModelRequest): ScriptedTurn {
   };
 }
 
-/** The fifth sample query: an effect size and power question, answered through the Effect Size MCP server. */
+/** The fifth sample query: an effect size and sensitivity question, answered through the Effect Size MCP server. */
 const WANTS_EFFECT = /effect size|cohen|\bpower\b/i;
-const EFFECT_CLAIM = "Check the effect size and power behind C1 (Results): t(58) = 2.10, p = .02, d = 0.54, independent groups of 30 each (Methods: 60 participants randomised 1:1).";
-const EFFECT_REQUEST = "Independent groups, n1 = 30, n2 = 30 (Methods). Reported t = 2.10 and d = 0.54 (Results). Check d against t, and give the power to detect d = 0.54 at alpha = .05, two-tailed.";
+const EFFECT_CLAIM = "Check the effect size and sensitivity behind C1 (Results): t(58) = 2.10, p = .02, d = 0.54, independent groups of 30 each (Methods: 60 participants randomised 1:1).";
+const EFFECT_REQUEST = "Independent groups, n1 = 30, n2 = 30 (Methods). Reported t = 2.10 and d = 0.54 (Results). Check d against t, and give the smallest effect these group sizes detect with 80% power at alpha = .05, two-tailed.";
 
 /** The Effect Size Checker: both MCP tools at once, then their explanations as they came back. */
 function effectChecker(req: ModelRequest): ScriptedTurn {

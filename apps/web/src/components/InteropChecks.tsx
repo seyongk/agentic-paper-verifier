@@ -70,7 +70,7 @@ export function InteropChecks({
       actions: onAsk
         ? [
             { label: "Verify the claims", onClick: () => onAsk("Verify the key claims of this paper.") },
-            { label: "Check an effect size (MCP)", onClick: () => onAsk("Is the effect size d = 0.54 consistent with t(58) = 2.10, and what power did the study have?") },
+            { label: "Check an effect size (MCP)", onClick: () => onAsk("Is the effect size d = 0.54 consistent with t(58) = 2.10, and what effect could the study reliably detect?") },
           ]
         : [],
     },

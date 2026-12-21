@@ -304,6 +304,8 @@ export interface PowerResult {
   power: number;
   /** Per group for independent groups, else pairs or participants, that would give 80% power at this d. */
   n_for_80_percent: number | null;
+  /** Sensitivity: the smallest |d| these sample sizes detect with 80% power. Unlike power at an observed d, it does not depend on the result. */
+  detectable_d_80: number | null;
   explanation: string;
 }
 
@@ -335,12 +337,27 @@ export function powerTTest(input: PowerInput): PowerResult {
     }
     needed = lo;
   }
+  // Sensitivity: power rises with |d|, so bisect d in (0, 10] for 80% at the given sizes.
+  let dLo = 0;
+  let dHi = 10;
+  for (let i = 0; i < 50; i++) {
+    const mid = (dLo + dHi) / 2;
+    if (powerOf(input.design, mid, input.n1, input.n2, alpha, tails) >= 0.8) dHi = mid;
+    else dLo = mid;
+  }
+  const reaches = powerOf(input.design, 10, input.n1, input.n2, alpha, tails) >= 0.8;
+  const detectable = reaches ? round(dHi, 4) : null;
+  // Shown with three significant digits, rounded up, so the d it names does reach 80% power.
+  const step = reaches ? 10 ** (Math.floor(Math.log10(dHi)) - 2) : 1;
+  const shown = reaches ? (Math.ceil(dHi / step - 1e-9) * step).toPrecision(3) : "";
+  const sensitivity = reaches ? `detects effects of d = ${shown} or larger with 80% power (its sensitivity)` : "does not reach 80% power for any d up to 10";
   const sample = input.design === "independent" ? `n1 = ${input.n1}, n2 = ${input.n2}` : `n = ${input.n1}`;
   const unit = input.design === "independent" ? " per group" : input.design === "paired" ? " pairs" : "";
   const need = needed === null ? "" : ` About ${needed}${unit} would give 80% power.`;
   return {
     power: round(power, 4),
     n_for_80_percent: needed,
-    explanation: `A ${tails}-tailed ${input.design.replace("_", "-")} t test at alpha = ${alpha} with ${sample} has ${(power * 100).toFixed(1)}% power to detect d = ${Math.abs(input.d)}.${need}`,
+    detectable_d_80: detectable,
+    explanation: `A ${tails}-tailed ${input.design.replace("_", "-")} t test at alpha = ${alpha} with ${sample} ${sensitivity}. Its power for d = ${Math.abs(input.d)} is ${(power * 100).toFixed(1)}%.${need} Power at a study's own observed effect follows from its p value, so it says little more; the sensitivity describes the design.`,
   };
 }

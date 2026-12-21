@@ -121,7 +121,7 @@ const cases: [string, () => Promise<void>][] = [
     assert.equal(res.status, "completed");
     assert.deepEqual(asked.map((a) => a.kind), ["mcp_discovery", "mcp_call", "mcp_call"]);
     assert.match(res.answer, /check_effect_size: t = 2\.10 gives d = 0\.541–0\.544 .*consistent with the reported d = 0\.54/);
-    assert.match(res.answer, /power_t_test: A 2-tailed independent t test .* has 53\.9% power to detect d = 0\.54\. About 55 per group/);
+    assert.match(res.answer, /power_t_test: A 2-tailed independent t test .* detects effects of d = 0\.736 or larger with 80% power \(its sensitivity\)\. Its power for d = 0\.54 is 53\.9%\. About 55 per group/);
   }],
   ["Zero-Key Demo: declining the MCP server says nothing was checked", async () => {
     const query = (definition.metadata.sample_queries as string[]).find((q) => /effect size/i.test(q))!;

@@ -81,7 +81,7 @@ function createServer() {
     "power_t_test",
     {
       description:
-        "Power of a t test to detect an effect of size d with these sample sizes (noncentral t, as G*Power and R pwr.t.test), and the sample size that would give 80% power.",
+        "Sensitivity and power of a t test (noncentral t, as G*Power and R pwr.t.test): the smallest d these sample sizes detect with 80% power, the power for a given d, and the sample size that would give 80% power at that d. Prefer the sensitivity or an effect chosen in advance: power at a study's own observed d follows from its p value.",
       inputSchema: z.object({
         design,
         d: z.number().describe("Cohen's d to detect."),
@@ -134,7 +134,7 @@ const ABOUT = `<!DOCTYPE html>
 <li><code>check_effect_size</code>: whether a reported Cohen's d agrees with its t test and sample sizes, allowing for rounding.</li>
 <li><code>check_eta_squared</code>: whether a reported partial eta squared agrees with its ANOVA F test.</li>
 <li><code>check_cramers_v</code>: whether a reported Cramér's V agrees with its Pearson chi-square test.</li>
-<li><code>power_t_test</code>: the power of a t test for a given d and sample sizes.</li>
+<li><code>power_t_test</code>: the smallest d a t test's sample sizes detect with 80% power, and its power for a given d.</li>
 </ul>
 <h2>Try it</h2>
 <pre>curl -s https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp \\
