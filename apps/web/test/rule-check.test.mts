@@ -694,6 +694,18 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   ] as const) expect((await codeK(content))["K1"] === "inconclusive", `${label} is left to the reader (${(await codeK(content))["K1"]})`);
   expect((await codeK('p_chance = stats.binomtest(k, n, 0.5, alternative="greater").pvalue', "All tests were two-tailed. Accuracy was above chance in a binomial test."))["K1"] === "contradicted", "a one-sided binomial test the paper reports is contradicted");
   expect((await codeK('r, p = stats.pearsonr(x, y, alternative="greater")'))["K1"] === "inconclusive", "a one-sided correlation in a paper that reports only t tests is left to the reader");
+  {
+    // An SD pattern with overlapping receiver alternatives took 2.4 s on a 120-character line.
+    const { codeFindings } = await import("../src/demo/code-rules.ts");
+    const p = { ...parsePlainTextPaper("A\n\nMethods\nAll tests were two-tailed.\n\nResults\nok"), code: [{ path: "a.py", language: "python", content: "x = 3 * " + "np.".repeat(40) + "x!\n" + "d = d[abs(" + "a_".repeat(5000) + "z) < 3]" }] };
+    const t0 = performance.now();
+    codeFindings(p as PaperDocument, () => null);
+    const ms = performance.now() - t0;
+    expect(ms < 100, `long receiver chains and _z names stay fast (${ms.toFixed(0)} ms)`);
+  }
+  expect((await codeK('p = my_ztest(c, n, alternative="larger")', "All tests were two-tailed. The groups differed, z = 2.10, p = .036."))["K1"] === undefined, "a user's own *_ztest helper is not read as a test");
+  expect((await codeK("x = x[abs(x_z) < 3]"))["K2"] === undefined, "a one-letter _z coordinate is not a z-score");
+  expect((await codeK('z, p = proportions_ztest(count, nobs, alternative="larger")', "All tests were two-tailed. The proportions differed, z = 2.10, p = .036."))["K1"] === "contradicted", "a prefixed z test name is read");
   for (const [label, content, methods] of [
     ["a variable named like a t test", 'stats.binomtest(posttest_k, n, 0.5, alternative="greater")', undefined],
     ["a correlation assigned to a t-test-like name", 'ttest_like = stats.pearsonr(x, y, alternative="greater")', undefined],
@@ -726,6 +738,9 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["an R k * sd of accuracy", "d <- d[abs(d$acc - mean(d$acc)) < 3 * sd(d$acc), ]"],
     ["zscore of accuracy values", 'd = d[np.abs(stats.zscore(d["acc"].values)) < 3]'],
     ["a compound accuracy name", "d = d[abs(d.z_mean_acc) < 3]"],
+    ["a z suffix on accuracy", "d = d[abs(d.acc_z) < 3]"],
+    ["a quoted z column of accuracy", 'd = d[abs(d["z_acc"]) < 3]'],
+    ["a method SD of accuracy", "d = d[d.acc < d.acc.mean() + 3 * d.acc.std()]"],
   ] as const) expect((await codeK(content, rtSentence))["K2"] === "inconclusive", `${label} is left to the reader (${(await codeK(content, rtSentence))["K2"]})`);
   for (const [label, content] of [
     ["an RT z-score", "d = d[abs(d.z_rt) < 3]"],
@@ -734,6 +749,9 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["sd of rt", "d = d[d.rt < d.rt.mean() + 3 * sd]"],
     ["a log RT z-score", "d = d[abs(d.z_rt_log) < 3]"],
     ["zscore of RT with an option", 'd = d[np.abs(stats.zscore(d.rt, nan_policy="omit")) < 3]'],
+    ["a z suffix on RT", "d = d[abs(d.rt_z) < 3]"],
+    ["a quoted z column of RT", 'd = d[abs(d["z_rt"]) < 3]'],
+    ["a method SD of RT", "d = d[d.rt < d.rt.mean() + 3 * d.rt.std()]"],
   ] as const) expect((await codeK(content, rtSentence))["K2"] === "contradicted", `${label} is still contradicted (${(await codeK(content, rtSentence))["K2"]})`);
   expect((await codeK("d = d[abs(d.z_rt) < 3]", "All tests were two-tailed. Trials more than 2.5 standard deviations from the mean were excluded."))["K2"] === "contradicted", "an RT cutoff against a sentence about trials is still contradicted");
 }

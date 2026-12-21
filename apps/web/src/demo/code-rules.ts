@@ -43,7 +43,7 @@ const TWO_SIDED_TEXT = /[^.;!?\n]{0,200}\btwo[- ]?(?:tailed|sided)\b[^.;!?\n]{0,
 const ABOUT_TESTS = /\btests?\b|\bp[- ]?values?\b|\bsignifican|α|\balpha\b|\bhypothes/i;
 const ONE_SIDED_TEXT = /\b(?:one[- ]?(?:tailed|sided)|directional (?:test|hypothes[ie]s))\b/i;
 /** Calls of significance tests in SciPy, pingouin, statsmodels, R and MATLAB; not power or sample-size functions. */
-const TEST_CALL = /\b(?:ttest\w*|t\.test|wilcox(?:on)?\w*|mannwhitneyu|ranksums|cor\.test|pearsonr|spearmanr|kendalltau|binomtest|binom\.test|prop\.test|ztest|signrank|ranksum|permutation_test)\s*\(/i;
+const TEST_CALL = /\b(?:ttest\w*|t\.test|wilcox(?:on)?\w*|mannwhitneyu|ranksums|cor\.test|pearsonr|spearmanr|kendalltau|binomtest|binom\.test|prop\.test|(?:proportions_)?ztest|signrank|ranksum|permutation_test)\s*\(/i;
 /** Tests in Julia's HypothesisTests.jl: OneSampleTTest, UnequalVarianceTTest, MannWhitneyUTest, SignedRankTest, … */
 const JULIA_TEST = /\b\w*(?:TTest|UTest|RankTest|BinomialTest|ZTest|SignTest)\s*\(/;
 /** Julia's one-sided p value, `pvalue(t; tail=:right)`; only inside `pvalue(…)`, since confint and plots take `tail` too. */
@@ -85,11 +85,11 @@ const CUTOFF_BEFORE = /(?:(?:more|greater|larger) than|beyond|exceed(?:s|ed|ing)
 const NEGATED = /\b(?:not|no|never|without)\b[^.;]{0,40}\b(?:exclu|remov|trimm|discard)/i;
 const NUM = "([1-5](?:\\.\\d{1,2})?)";
 const END = "(?![\\w.])";
-/** A z-score: z, z_rt, d.z, d$zscore, zscore(x), scale(x); not zeta or zone. */
-const Z_EXPR = "(?:(?:\\w+[.$])*z(?:_\\w*|s?cores?)?\\b|[\\w.]*(?:zscore|scale)\\([^()\\n]{0,80}\\))";
+/** A z-score: z, z_rt, d.z, d$zscore, acc_z, d["z_acc"], zscore(x), scale(x); not zeta or zone. */
+const Z_EXPR = "(?:(?:\\w+[.$])*(?:z(?:_\\w*|s?cores?)?|[a-z]\\w+_z)\\b|\\w+\\[[\"']z(?:_\\w*)?[\"']\\]|[\\w.]*(?:zscore|scale)\\([^()\\n]{0,80}\\))";
 /** k applied to an SD or a z-score: k * sd, sd(x) * k, abs(z) > k, abs(zscore(x)) > k, abs(scale(x)) < k. */
 const SD_CODE = [
-  new RegExp(`(?<![\\w.])${NUM}\\s*\\*\\s*(?:np\\.)?(?:sd|std|stdev)\\b(?!\\.)`, "i"),
+  new RegExp(`(?<![\\w.])${NUM}\\s*\\*\\s*(?:\\w+(?:\\[["']\\w+["']\\])?[.$])*(?:sd|std|stdev)\\b(?!\\.)`, "i"),
   new RegExp(`\\b(?:sd|std|stdev)\\b(?:\\([^()\\n]{0,60}\\))?\\s*\\*\\s*${NUM}${END}`, "i"),
   new RegExp(`\\babs\\(\\s*${Z_EXPR}\\s*\\)\\s*[<>]=?\\s*${NUM}${END}`, "i"),
 ];
@@ -107,7 +107,7 @@ const Z_AGAINST_NAME = new RegExp(`\\babs\\(\\s*${Z_EXPR}\\s*\\)\\s*[<>]=?\\s*([
  * dropped; none left means the line names no measure.
  */
 function measureWords(match: string, line: string): string[] {
-  let subject = /\bz_(\w+)/i.exec(match)?.[1] ?? "";
+  let subject = /\bz_(\w+)/i.exec(match)?.[1] ?? /\b(\w+?)_z\b/i.exec(match)?.[1] ?? "";
   if (!subject) {
     const call = /\b(?:zscore|scale|sd|std|stdev|nanstd)\s*\(/i.exec(line);
     if (call) {
@@ -120,7 +120,7 @@ function measureWords(match: string, line: string): string[] {
         subject += c;
       }
       if (!subject.trim()) subject = /([\w.$[\]'"]+)\.(?:std|sd)\(\s*\)/i.exec(line)?.[1] ?? "";
-    }
+    } else subject = /([\w.$[\]'"]+)[.$](?:std|sd|stdev)\b/i.exec(match)?.[1] ?? "";
   }
   return subject
     .toLowerCase()
