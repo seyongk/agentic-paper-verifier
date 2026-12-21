@@ -265,6 +265,8 @@ These marks are part of the contract; renaming or hiding them fails Stage 1.
 | Send button | `data-agent-check="send"` | Text "Send" |
 
 - The final answer is shown as plain text, so a token in it stays in one text node.
+- After a run with a report, "Wide report" in the Conversation header unmounts the graph and
+  log column so the report gets its room; "Show agents" or a new run brings them back.
 - Consent is a native `<dialog>` with buttons "Allow", "Allow this site for this visit" and "No".
   Escape means No.
 - The key is stored in `localStorage` only (`apv:key:<provider>`), never in a cookie or

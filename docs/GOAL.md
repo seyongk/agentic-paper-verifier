@@ -87,7 +87,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 실제 모델 판정 방어: 실제 모델이 도구 근거 없이 "supported"를 낸 판정을 막거나 표시한다(규칙 판정의 "numbers agree/disagree" 분리는 `3894afa`에서 했다)
 - 실제 다른 출처의 호출자: 다른 `pages.dev` 출처에 참조 런타임(nsDeploy)으로 우리 네트워크를 불러 `check_p_value`를 실제로 돌리는 작은 페이지를 만들어 `caller.example` 시뮬레이션을 대신한다. 액션 다리(bridge)도 함께 검토한다
 - 다른 팀과 실제 연결 하나(Replication Desk, CiteGuard Desk 등). 외부 연락이라 사용자가 정한다
-- 결과 중심 보기: 실행 뒤 그래프·로그를 접고 보고서를 넓히는 보기(동의 횟수는 `bdd20b7`에서 줄였다)
+- 넓은 보고서에서 "Show agents"로 돌아오면 그래프 이동·확대와 펼친 로그 줄이 처음 상태로 돌아간다(사건은 그대로, Codex 경미 지적, 2026-12-21)
 - 규격 리포 `docs/agentic_websites.md` 목록에 두 사이트를 더하는 PR(사용자 승인 2026-12-21, 본문은 올리기 전에 사용자에게 보여 준다. 이 머신의 `gh`가 로그인돼 있지 않다)
 
 2026-12-21 심사위원 패널 2회차(설명문·Real paper·갤러리 변경 뒤, `scripts/judge-eval.sh`): Fable 5.2 25/40, Opus 5.5 25/40, Astra 28/40, 셋 모두 10-20위. 1회차 후보에 더해 새로 나온 것, 시간 대비 효과 순:
@@ -274,6 +274,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 제출 설명문 줄이기(2026-12-21, `f0b7115`, 패널 2회차 세 심사 모두 지적). About 본문을 2352단어에서 1694단어로 줄이고(28%), 흩어진 단서를 "Limits" 절 하나로 모으고, 차별점을 한 항목(코드 대 Methods, DOI 달린 보지 않은 논문 평가와 statcheck 비교, 다른 사이트가 부르는 검사)으로 묶고, 발견을 앞에 뒀다. Codex(gpt-6.3-astra, 이전·새 본문 대조)가 낸 과장 6건과 빠진 단서 6건을 모두 고쳤다("looks misprinted" 강도, 반올림 2건, 동의 범위, §6 범위, 공급자가 받는 것, OpenRouter만 완주, 다중비교 보정, .05, 리다이렉트). 갤러리 표와 캡션은 그대로다
 - [x] 갤러리 9번, 사이트 사이 경계 그림(2026-12-21, 1회차 패널 제안). 방문자 브라우저 안의 에이전트·샌드박스와 모델 공급자, Methods Critic, Effect Size MCP, OpenAlex, 우리 네트워크를 부르는 다른 사이트 사이에 무엇이 오가고 무엇이 넘지 않는지 그렸다(`docs/devpost/9-boundaries.html`, 1920x1280). Codex(gpt-6.3-astra)가 그림 문장을 ARCHITECTURE와 `load.ts`·`consent.ts`·`sandbox.ts`에 대조한 지적 8건 중 7건 반영(대상 목록이 허용 목록처럼 읽힘, 키 없는 모드 설명, 검증자·Synthesis 역할 문구, 워커가 지우는 API를 이름으로, MCP 인자, "stores nothing"). 기각 1건: 쿠키·referrer는 모델·MCP·OpenAlex 요청도 모두 `credentials: "omit"`, `no-referrer`다(`llm/openai-compatible.ts`, `llm/anthropic.ts`, `mcp/client.ts`, `verifier/actions.ts`). 같은 대조에서 ARCHITECTURE의 규칙 검사 행이 "규칙은 첨부 코드를 읽지 않는다"로 낡아 있던 것을 K1·K2 비교로 고쳤다
 - [x] "Allow this site for this visit"를 출처 단위로 기억한다(`bdd20b7`, 2026-12-21, 패널 2회차 "동의가 너무 많다"). 전에는 (종류, 출처)로 기억해 MCP 서버 연결을 이 방문 동안 허락해도 도구 호출마다 다시 물었다. 규격 §5 "A remembered approval is scoped to the destination origin for the current session"대로 출처 단위로 바꾸고, 되돌릴 수 없는 작업 확인(`action_confirm`)은 계속 매번 묻는다. 기본 `Allow`는 그대로 한 번만이다. 근거: 회귀 시험 `consent-memory.test.mts`(이전 코드에서 1개 실패), 로컬 preview에서 예제 효과 크기 질문 3→1회, 실제 논문 3→2회(MCP 1, OpenAlex 1), 공개 사이트 1회 재확인, 1920x1280 라이트·다크 대화상자, `tsc`, `vite build`(소스맵 0개), 전체 시험 통과, 공개 적합성 검사 0 FAIL / PASS(검사기는 `Allow`만 누른다). Codex(gpt-6.3-astra): P1 없음. 영상 대본의 동의 안내도 고쳤다
+- [x] 넓은 보고서 보기(2026-12-21, 1회차 패널 "결과 중심 보기"). 보고서가 나온 뒤 대화 칸 머리의 "Wide report"가 가운데 열(그래프·로그)을 내리고 대화 칸을 64%로 넓혀, 실제 논문 보고서 전체가 1536x1024 한 화면에 들어간다. "Show agents"나 새 실행이면 돌아온다. React Flow는 숨긴 칸을 크기 0으로 재어 NaN 좌표 오류를 내므로 숨기지 않고 내린다. 근거: 로컬 preview 1920x1280 라이트·다크(콘솔 오류 0), 새 실행 때 그래프 표시 확인, `tsc`, `vite build`(소스맵 0개), 전체 시험 통과, 로컬 적합성 검사(`--local-site`) 0 FAIL. Codex(gpt-6.3-astra) P1 2건 중 1건 반영(새 실행 첫 렌더에서 넓은 보기가 남음, `wide && !running`으로 파생), 1건(돌아올 때 그래프 이동·로그 펼침 초기화)은 GOAL의 중대 기준에 들지 않아 개선 후보로
 
 ## 열린 결정
 

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, ScrollText, Square } from "lucide-react";
+import { ArrowUp, ChevronDown, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -53,7 +53,7 @@ function ReturnedTo({ caller, failed = false }: { caller: string; failed?: boole
   return <p className="mb-1 text-[11px] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
 }
 
-export function ChatPanel({ session, className }: { session: Session; className?: string }) {
+export function ChatPanel({ session, className, wide, onWide }: { session: Session; className?: string; wide: boolean; onWide: (wide: boolean) => void }) {
   const { chat, running, events, eventsVersion, network } = session;
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
@@ -89,7 +89,19 @@ export function ChatPanel({ session, className }: { session: Session; className?
   };
 
   return (
-    <Panel title="Conversation" icon={<MessagesSquare className="size-4" />} className={className} bodyClassName="flex flex-col">
+    <Panel
+      title="Conversation"
+      icon={<MessagesSquare className="size-4" />}
+      className={className}
+      bodyClassName="flex flex-col"
+      actions={
+        (wide || (!running && chat.some((m) => m.report))) && (
+          <Button variant="ghost" size="sm" onClick={() => onWide(!wide)} aria-pressed={wide}>
+            {wide ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />} {wide ? "Show agents" : "Wide report"}
+          </Button>
+        )
+      }
+    >
       <ModelBar session={session} />
       <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" aria-live="polite">
         {chat.length === 0 && (

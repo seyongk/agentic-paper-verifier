@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Braces, FileSearch, Moon, Sun } from "lucide-react";
 import { ActivityLog } from "./components/ActivityLog.tsx";
 import { AgentGraph } from "./components/AgentGraph.tsx";
@@ -6,7 +6,7 @@ import { ChatPanel } from "./components/ChatPanel.tsx";
 import { ConsentDialog } from "./components/ConsentDialog.tsx";
 import { Inspector } from "./components/Inspector.tsx";
 import { PaperPanel } from "./components/PaperPanel.tsx";
-import { Badge, Button } from "./components/ui.tsx";
+import { Badge, Button, cx } from "./components/ui.tsx";
 import { storage } from "./lib/storage.ts";
 import { useSession } from "./session.ts";
 
@@ -31,6 +31,12 @@ export function App() {
       history.replaceState(history.state, "", url);
     }
   }, []);
+  // After a run the report can take the middle column's room; a new run brings the agents back.
+  const [wideChosen, setWide] = useState(false);
+  const wide = wideChosen && !session.running;
+  useEffect(() => {
+    if (session.running) setWide(false);
+  }, [session.running]);
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     storage.saveTheme(next);
@@ -66,13 +72,23 @@ export function App() {
         </div>
       </header>
 
-      <main className="grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:grid-cols-[minmax(260px,21fr)_minmax(396px,52fr)_minmax(320px,27fr)] 2xl:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)] lg:overflow-hidden">
-        <ChatPanel session={session} className="order-first h-[78vh] lg:order-last lg:h-auto" />
+      <main
+        className={cx(
+          "grid min-h-0 flex-1 gap-3 overflow-y-auto p-3 lg:overflow-hidden",
+          wide
+            ? "lg:grid-cols-[minmax(260px,36fr)_minmax(420px,64fr)]"
+            : "lg:grid-cols-[minmax(260px,21fr)_minmax(396px,52fr)_minmax(320px,27fr)] 2xl:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)]",
+        )}
+      >
+        <ChatPanel session={session} wide={wide} onWide={setWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
         <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
-        <div className="grid min-h-0 gap-3 lg:grid-rows-[57fr_43fr]">
-          <AgentGraph session={session} theme={theme} className="h-[52vh] lg:h-auto" />
-          <ActivityLog session={session} className="h-[40vh] lg:h-auto" />
-        </div>
+        {/* Unmounted, not hidden: React Flow measures a hidden pane as zero and writes NaN sizes. */}
+        {!wide && (
+          <div className="grid min-h-0 gap-3 lg:grid-rows-[57fr_43fr]">
+            <AgentGraph session={session} theme={theme} className="h-[52vh] lg:h-auto" />
+            <ActivityLog session={session} className="h-[40vh] lg:h-auto" />
+          </div>
+        )}
       </main>
 
       <ConsentDialog session={session} />
