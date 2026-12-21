@@ -31,6 +31,13 @@ An open agentic website whose agents recompute a paper's statistics, check its p
 Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣는다.
 
 ```markdown
+## In short
+
+- **The problem:** in eight major psychology journals, half of the papers that use significance tests print at least one p value that does not match its own test statistic (Nuijten et al., 2016).
+- **What it does:** agents running in your browser recompute a paper's statistics, compare its attached analysis code with its Methods section and check its public record. Verdicts link to the code line or passage they cite.
+- **What it found:** run without a model on the 34 open-access papers we used to develop its rules, it found 6 printed p values that do not match their test statistics; we read each one, and all six are real mismatches.
+- **Try it with no key:** open agentic-paper-verifier.pages.dev and press "Verify the key claims of this paper", or paste your own paper for a rule-based check.
+
 ## Inspiration
 
 In eight major psychology journals, half of the papers that use significance tests report at least one p value that does not match its own test statistic, and one in eight has an error that may change the conclusion (Nuijten et al., 2016, *Behavior Research Methods*). Tools like statcheck catch such numbers, but they cannot ask whether the code did what the Methods section says. We wanted agents that recompute the numbers, read the code, show their evidence, and can be used by any other site on the open agentic web.
