@@ -82,7 +82,8 @@ export function ModelBar({ session }: { session: Session }) {
             className="h-8 w-full rounded-lg border border-line bg-surface pr-2 pl-7 font-mono text-[12px] placeholder:font-sans placeholder:text-faint"
           />
         </div>
-        <Button type="submit" variant="primary" size="sm" className="h-8" data-agent-check="key-save" disabled={!key.trim()}>
+        {/* Filled only once a key is typed: before that, the sample question is the page's one primary action. */}
+        <Button type="submit" variant={key.trim() ? "primary" : "secondary"} size="sm" className="h-8" data-agent-check="key-save" disabled={!key.trim()}>
           Save key
         </Button>
       </form>
