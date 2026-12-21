@@ -45,7 +45,9 @@ The site offers three ways to run:
 On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Mozilla's pdf.js
 (up to 25 MB and 200 pages; a scanned PDF without a text layer gives nothing, and text in
 fonts that need external character maps, such as some CJK fonts, may come out empty) and puts the text
-in the box to check before use.
+in the box to check before use. "Open from PubMed Central" takes a PMCID or DOI and reads an
+open-access article's full text as JATS XML: the browser resolves a DOI with the Europe PMC
+search API and fetches the text from NCBI E-utilities, leaving out tables, figures and references.
 
 A pasted paper can carry up to five analysis code files, 100 KB in all (Python, R, Quarto, Stata,
 SPSS, SAS, MATLAB, Julia or Stan). A live model reads them; the rule-based check names them as not read.
@@ -162,6 +164,8 @@ whether a reported result is consistent, but not have its own paper read.
   site does not upload them. The model provider receives what the agents read. A partner network runs in this
   page on the same model, so its site only serves the network's files; any other contact from the
   run needs the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
+  Opening a paper by PMCID or DOI sends that identifier to Europe PMC and NCBI, without cookies
+  or a referrer; the paper text is not sent anywhere.
 - **Statistics tools:** they run in a worker that may not fetch anything. The tool code runs
   only when it matches the published integrity hash.
 - **Other sites:** a partner network or MCP server that an agent calls is contacted only after
