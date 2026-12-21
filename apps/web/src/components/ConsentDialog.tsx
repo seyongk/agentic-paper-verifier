@@ -77,7 +77,7 @@ export function ConsentDialog({ session }: { session: Session }) {
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
         <Button onClick={() => answer(false)}>No</Button>
-        {request.kind !== "action_confirm" && <Button onClick={() => answer(true, "session")}>Allow for this visit</Button>}
+        {request.kind !== "action_confirm" && <Button onClick={() => answer(true, "session")}>Allow this site for this visit</Button>}
         <Button variant="primary" onClick={() => answer(true)} autoFocus>
           Allow
         </Button>

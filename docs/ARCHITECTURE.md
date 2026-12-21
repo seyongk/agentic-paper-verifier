@@ -138,7 +138,8 @@ coded-tool bundles runs them from `verifier-tools.js`.
   tools (`mcp_discovery`, `mcp_call`), or a site action that fetches from a third party
   (`third_party_fetch`, from the action's `contacts`). It also asks before every action
   whose effect is `irreversible` (`action_confirm`). An approval with scope `session` is
-  remembered per kind and origin for the page session, never for `action_confirm`. While
+  remembered for its origin for the page session and covers every contact kind with that
+  origin (spec §5: scoped to the destination origin), never `action_confirm`. While
   the visitor decides, the run's clock is paused.
 - Peer policy. `peer_policy.deny_origins` and, in `closed` mode, `allowed_peers` apply
   before consent; a refused origin fails closed with `origin_denied`.
@@ -264,7 +265,7 @@ These marks are part of the contract; renaming or hiding them fails Stage 1.
 | Send button | `data-agent-check="send"` | Text "Send" |
 
 - The final answer is shown as plain text, so a token in it stays in one text node.
-- Consent is a native `<dialog>` with buttons "Allow", "Allow for this visit" and "No".
+- Consent is a native `<dialog>` with buttons "Allow", "Allow this site for this visit" and "No".
   Escape means No.
 - The key is stored in `localStorage` only (`apv:key:<provider>`), never in a cookie or
   in the page's scripts.

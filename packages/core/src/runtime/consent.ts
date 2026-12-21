@@ -11,26 +11,22 @@ const POLICY_KINDS: ReadonlySet<ConsentKind> = new Set(["peer_network", "mcp_dis
 
 /**
  * Session-wide consent state shared by every run on the page. A remembered approval is
- * scoped to (kind, destination origin) for the page session (spec §5). Irreversible
- * action confirmations are never remembered.
+ * scoped to the destination origin for the page session (spec §5): "Allow for this visit" on
+ * one contact with an origin also covers its other contact kinds (MCP discovery, then calls).
+ * Irreversible action confirmations are never remembered.
  */
 export class ConsentMemory {
-  private readonly approved = new Set<string>();
-  key(kind: ConsentKind, origin: string): string {
-    return `${kind}|${origin}`;
-  }
+  /** Origin → the kind of the contact the visitor approved for the visit. */
+  private readonly approved = new Map<string, ConsentKind>();
   has(kind: ConsentKind, origin: string): boolean {
-    return this.approved.has(this.key(kind, origin));
+    return kind !== "action_confirm" && this.approved.has(origin);
   }
   remember(kind: ConsentKind, origin: string): void {
-    if (kind !== "action_confirm") this.approved.add(this.key(kind, origin));
+    if (kind !== "action_confirm" && !this.approved.has(origin)) this.approved.set(origin, kind);
   }
-  /** Origins approved this session, for the UI. */
+  /** Origins approved this session, with the kind first approved, for the UI. */
   entries(): Array<{ kind: ConsentKind; origin: string }> {
-    return [...this.approved].map((k) => {
-      const [kind, origin] = k.split("|") as [ConsentKind, string];
-      return { kind, origin };
-    });
+    return [...this.approved].map(([origin, kind]) => ({ kind, origin }));
   }
   clear(): void {
     this.approved.clear();
