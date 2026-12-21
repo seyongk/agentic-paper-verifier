@@ -15,6 +15,8 @@
 const EPS = 1e-14;
 const FPMIN = 1e-300;
 const MAX_ITER = 500;
+/** Both expansions need a number of terms that grows with the square root of their largest parameter. */
+const iterations = (a: number) => MAX_ITER + 20 * Math.ceil(Math.sqrt(a));
 
 export function logGamma(x: number): number {
   const c = [76.18009172947146, -86.50532032941677, 24.01409824083091, -1.231739572450155, 0.1208650973866179e-2, -0.5395239384953e-5];
@@ -34,7 +36,8 @@ function betacf(a: number, b: number, x: number): number {
   if (Math.abs(d) < FPMIN) d = FPMIN;
   d = 1 / d;
   let h = d;
-  for (let m = 1; m <= MAX_ITER; m++) {
+  const max = iterations(Math.max(a, b));
+  for (let m = 1; m <= max; m++) {
     const m2 = 2 * m;
     let aa = (m * (b - m) * x) / ((qam + m2) * (a + m2));
     d = 1 + aa * d;
@@ -68,11 +71,12 @@ export function incompleteBeta(x: number, a: number, b: number): number {
 export function upperIncompleteGamma(a: number, x: number): number {
   if (x <= 0) return 1;
   const gln = logGamma(a);
+  const max = iterations(a);
   if (x < a + 1) {
     let ap = a;
     let del = 1 / a;
     let sum = del;
-    for (let n = 0; n < MAX_ITER; n++) {
+    for (let n = 0; n < max; n++) {
       ap += 1;
       del *= x / ap;
       sum += del;
@@ -84,7 +88,7 @@ export function upperIncompleteGamma(a: number, x: number): number {
   let c = 1 / FPMIN;
   let d = 1 / b;
   let h = d;
-  for (let i = 1; i <= MAX_ITER; i++) {
+  for (let i = 1; i <= max; i++) {
     const an = -i * (i - a);
     b += 2;
     d = an * d + b;
@@ -195,7 +199,9 @@ export function checkReportedP(input: PCheckInput): PCheckResult {
   // As statcheck's default (pEqualAlphaSig): a p printed equal to alpha counts as significant.
   const reportedSig = input.comparator === ">" ? false : reported <= alpha;
   const recomputedSig = p <= alpha;
-  const decisionError = !consistent && reportedSig !== recomputedSig;
+  // "p > .01" and "p < .10" leave open whether p is below alpha, so nothing can be said to change.
+  const open = input.comparator === ">" ? reported < alpha : input.comparator === "<" && reported > alpha;
+  const decisionError = !consistent && !open && reportedSig !== recomputedSig;
   const fmt = (x: number) => (x < 0.0001 ? x.toExponential(2) : x.toFixed(4));
   const df = input.test === "F" ? `(${input.df1}, ${input.df2})` : input.df1 !== undefined ? `(${input.df1})` : "";
   const explanation = consistent
@@ -225,7 +231,9 @@ export function grimTest(mean: string, n: number, items = 1): GrimResult {
   const center = Math.round(m * denom);
   const totals = [center - 1, center, center + 1];
   const consistent = totals.some((t) => roundsTo(t / denom, m, d));
-  const nearest = [...new Set(totals.map((t) => round(t / denom)))].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)).slice(0, 2);
+  // A mean halfway between two printed values can be printed as either.
+  const printed = (x: number) => (Math.abs(x * 10 ** d - Math.floor(x * 10 ** d) - 0.5) < 1e-6 ? [Math.floor(x * 10 ** d) / 10 ** d, Math.ceil(x * 10 ** d) / 10 ** d] : [round(x)]);
+  const nearest = [...new Set(totals.flatMap((t) => printed(t / denom)))].sort((a, b) => Math.abs(a - m) - Math.abs(b - m)).slice(0, 2);
   return {
     applicable: true,
     consistent,
@@ -291,4 +299,130 @@ export function wilksRaoF(lambda: string, df1: number, df2: number): WilksFit[] 
     fits.push({ outcomes: p, effectDf: q, s, f, fRange: [fLo, fHi], p: pValue("F", f, df1, df2), pRange: [Math.min(a, b), Math.max(a, b)], etaSquared: 1 - l ** (1 / s) });
   }
   return fits;
+}
+
+export interface RatioCiInput {
+  /** The ratio and its interval as printed, e.g. "1.90", "1.14", "3.16". */
+  estimate: string;
+  lower: string;
+  upper: string;
+  /** Confidence level in percent, default 95. */
+  level?: number;
+  /** The p as printed, when there is one. */
+  reportedP?: string;
+  comparator?: "=" | "<" | ">";
+  alpha?: number;
+}
+
+export interface RatioCiResult {
+  /**
+   * outside: the ratio is not in its own interval, or the limits are printed the wrong way round.
+   * inconsistent: p and the interval are far apart and on different sides of alpha.
+   * differs: far apart on the same side, or on different sides but close.
+   * asymmetric: the interval is not log(ratio) ± z·SE, so a number in it is misprinted or it comes
+   * from another method, and it gives no p.
+   */
+  status: "consistent" | "outside" | "inconsistent" | "differs" | "asymmetric";
+  recomputedP: number | null;
+  pRange: [number, number] | null;
+  explanation: string;
+}
+
+/** The z at which the two-tailed normal p is `p`. */
+function zOfP(p: number): number {
+  let lo = 0;
+  let hi = 40;
+  for (let i = 0; i < 100; i++) {
+    const mid = (lo + hi) / 2;
+    if (pValue("z", mid) > p) lo = mid;
+    else hi = mid;
+  }
+  return (lo + hi) / 2;
+}
+
+/**
+ * How far, in z, a printed p may lie from the one its interval gives before the two disagree. A
+ * paper can print a Wald interval beside a likelihood-ratio, score or exact p, which differ from
+ * the Wald p by less than this unless the sample is tiny.
+ */
+export const RATIO_Z_TOLERANCE = 0.5;
+
+/**
+ * An odds, hazard or risk ratio against its confidence interval and p. Such an interval is
+ * exp(log ratio ± z·SE), so it gives the SE and from it z and p (Altman & Bland, 2011, BMJ
+ * 343:d2304). Every printed number is taken with its rounding.
+ */
+export function checkRatioCi(input: RatioCiInput): RatioCiResult {
+  const alpha = input.alpha ?? 0.05;
+  const level = input.level ?? 95;
+  const [est, lower, upper] = [input.estimate, input.lower, input.upper].map(Number) as [number, number, number];
+  if (![est, lower, upper].every((x) => Number.isFinite(x) && x >= 0) || !(est > 0) || upper === lower) throw new RangeError("the ratio must be positive and its interval have two different limits, neither negative.");
+  if (!(level >= 50 && level < 100)) throw new RangeError("the confidence level must be a percentage from 50 to below 100.");
+  const range = (text: string): [number, number] => {
+    const half = 0.5 * 10 ** -decimalsOf(text);
+    return [Math.max(Number(text) - half, 1e-9), Number(text) + half];
+  };
+  const [e, l, u] = [range(input.estimate), range(input.lower), range(input.upper)];
+  const ci = `${level}% CI ${input.lower} to ${input.upper}`;
+  if (lower > upper) {
+    return { status: "outside", recomputedP: null, pRange: null, explanation: `The ${ci} is printed with its lower limit above its upper limit.` };
+  }
+  if (e[1] < l[0] || e[0] > u[1]) {
+    return { status: "outside", recomputedP: null, pRange: null, explanation: `The ratio ${input.estimate} lies outside its own ${ci}.` };
+  }
+  const crit = zOfP(1 - level / 100);
+  const ln = Math.log;
+  // The interval's midpoint on the log scale is the log ratio when it was built as log(ratio) ± z·SE.
+  const midLo = (ln(l[0]) + ln(u[0])) / 2;
+  const midHi = (ln(l[1]) + ln(u[1])) / 2;
+  // A lower limit printed as 0 gives no width; the upper half does.
+  const width = lower > 0 ? ln(upper) - ln(lower) : 2 * Math.max(ln(u[1]) - ln(est), 1e-9);
+  // Profile-likelihood and exact intervals of small samples lie a little off center.
+  const slack = 0.1 * width;
+  const hasP = input.reportedP !== undefined && input.comparator !== undefined;
+  const reported = Number(input.reportedP);
+  if (hasP && !Number.isFinite(reported)) throw new RangeError("the reported p must be a number.");
+  if (ln(e[1]) < midLo - slack || ln(e[0]) > midHi + slack) {
+    return { status: "asymmetric", recomputedP: null, pRange: null, explanation: `The ratio ${input.estimate} lies inside its ${ci} but off its center: on the log scale, where such an interval is built, the center is ${Math.exp((ln(Math.max(lower, 1e-9)) + ln(upper)) / 2).toFixed(2)}.` };
+  }
+  // The z values the rounding allows: for each ratio x that rounds to the printed one, the half-widths h with
+  // ln(x) - h and ln(x) + h inside the rounded limits.
+  let zLo = Infinity;
+  let zHi = 0;
+  const scan = (hRange: (x: number) => [number, number]) => {
+    for (let i = 0; i <= 200; i++) {
+      const x = ln(e[0]) + ((ln(e[1]) - ln(e[0])) * i) / 200;
+      const [hLo, hHi] = hRange(x);
+      if (hHi < hLo || hHi <= 0) continue;
+      zLo = Math.min(zLo, (Math.abs(x) * crit) / hHi);
+      zHi = Math.max(zHi, hLo > 0 ? (Math.abs(x) * crit) / hLo : Infinity);
+    }
+  };
+  scan((x) => [Math.max(x - ln(l[1]), ln(u[0]) - x), Math.min(x - ln(l[0]), ln(u[1]) - x)]);
+  // An interval a little off center has no exact solution; then only its width is used.
+  if (zLo > zHi) scan(() => [(ln(u[0]) - ln(l[1])) / 2, (ln(u[1]) - ln(l[0])) / 2]);
+  const pRange: [number, number] = [zHi === Infinity ? 0 : pValue("z", zHi), pValue("z", zLo)];
+  // The printed numbers taken as exact need not form a centered interval; the p shown is one that the rounding allows.
+  const p = Math.min(Math.max(pValue("z", (Math.abs(ln(est)) * 2 * crit) / width), pRange[0]), pRange[1]);
+  const fmt = (x: number) => (x < 0.0001 ? x.toExponential(2) : x.toFixed(4));
+  const gives = `The ratio ${input.estimate} with ${ci} gives p = ${fmt(p)}`;
+  if (!hasP) return { status: "consistent", recomputedP: p, pRange, explanation: `The ratio ${input.estimate} lies near the center of its ${ci} on the log scale, as it should.` };
+
+  const tol = 0.5 * 10 ** -decimalsOf(input.reportedP!);
+  const [rpLo, rpHi] = input.comparator === "=" ? [Math.max(reported - tol, 0), Math.min(reported + tol, 1)] : input.comparator === "<" ? [0, reported] : [reported, 1];
+  const rzLo = zOfP(rpHi);
+  const rzHi = rpLo > 0 ? zOfP(rpLo) : Infinity;
+  const gap = Math.max(0, rzLo - zHi, zLo - rzHi);
+  const printed = `p ${input.comparator} ${input.reportedP}`;
+  const spread = `(range ${fmt(pRange[0])}–${fmt(pRange[1])} after rounding)`;
+  if (gap === 0) return { status: "consistent", recomputedP: p, pRange, explanation: `${gives}, consistent with reported ${printed}.` };
+  // As in checkReportedP, a p printed equal to alpha counts as significant.
+  const reportedSig = input.comparator === ">" ? false : reported <= alpha;
+  const flips = reportedSig ? pRange[0] > alpha : pRange[1] <= alpha && !(input.comparator === ">" && reported < alpha);
+  if (!flips && gap <= RATIO_Z_TOLERANCE) {
+    return { status: "consistent", recomputedP: p, pRange, explanation: `${gives} ${spread}, close to reported ${printed}; the small difference fits a p from another test than the interval's.` };
+  }
+  return gap > RATIO_Z_TOLERANCE && flips
+    ? { status: "inconsistent", recomputedP: p, pRange, explanation: `${gives} ${spread}, inconsistent with reported ${printed}; this changes significance at α = ${alpha}.` }
+    : { status: "differs", recomputedP: p, pRange, explanation: `${gives} ${spread}, not the reported ${printed}.` };
 }

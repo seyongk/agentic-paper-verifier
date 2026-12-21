@@ -17,7 +17,7 @@ export const AGENT_INFO: Record<string, { label: string; role: string; tone: Ton
 
 export const TOOL_GROUPS: Record<string, { label: string; detail: string; tools: string[] }> = {
   paper: { label: "Paper text", detail: "outline, read, search", tools: ["get_paper_outline", "read_paper_section", "search_paper"] },
-  stats: { label: "Statistics", detail: "sandboxed checks", tools: ["check_p_value", "grim_check", "check_percentage"] },
+  stats: { label: "Statistics", detail: "sandboxed checks", tools: ["check_p_value", "grim_check", "check_percentage", "check_ratio_ci"] },
   code: { label: "Code", detail: "analysis files", tools: ["read_code_file"] },
   openalex: { label: "OpenAlex", detail: "third-party API", tools: ["lookup_scholarly_record"] },
   report: { label: "Report", detail: "publish to this page", tools: ["publish_report"] },
@@ -274,6 +274,7 @@ function readData(d: JsonValue, tool: string | null): string {
     case "check_p_value":
     case "grim_check":
     case "check_percentage":
+    case "check_ratio_ci":
       if (isObject(d) && hasText(d["explanation"])) return flat(d["explanation"]);
       break;
     case "lookup_scholarly_record":

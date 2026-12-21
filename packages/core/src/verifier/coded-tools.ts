@@ -1,4 +1,4 @@
-import { checkPercentage, checkReportedP, grimTest, type TestKind } from "./stats.ts";
+import { checkPercentage, checkRatioCi, checkReportedP, grimTest, type TestKind } from "./stats.ts";
 
 // The verifier's statistics checks as Neuro SAN coded tools. `scripts/build-coded-tools.mjs`
 // bundles this module, with stats.ts inlined, into apps/web/public/verifier-tools.js; a runtime
@@ -47,6 +47,25 @@ export class CheckPercentage {
   invoke(args: Args) {
     try {
       return checkPercentage(Number(args["count"]), Number(args["total"]), String(args["reported_percent"]));
+    } catch (err) {
+      throw cannotCheck(err);
+    }
+  }
+}
+
+/** Does an odds, hazard or risk ratio's printed p match its confidence interval? */
+export class CheckRatioCi {
+  invoke(args: Args) {
+    try {
+      const r = checkRatioCi({
+        estimate: String(args["ratio"]),
+        lower: String(args["ci_lower"]),
+        upper: String(args["ci_upper"]),
+        ...(typeof args["ci_level"] === "number" ? { level: args["ci_level"] } : {}),
+        ...(args["reported_p"] !== undefined ? { reportedP: String(args["reported_p"]), comparator: (args["comparator"] ?? "=") as "=" | "<" | ">" } : {}),
+      });
+      const round = (x: number) => Number(x.toPrecision(4));
+      return { ...r, recomputedP: r.recomputedP === null ? null : round(r.recomputedP), pRange: r.pRange && r.pRange.map(round) };
     } catch (err) {
       throw cannotCheck(err);
     }

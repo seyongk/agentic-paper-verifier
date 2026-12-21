@@ -783,6 +783,16 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(res.status === "completed" && verdicts["C1"] === "contradicted" && Object.keys(verdicts).length === 8, "sample paper still uses the scripted demo (8 verdicts)");
 }
 
+// 8. Ratios with their intervals run through the network's own coded tool.
+{
+  const text = (extra: string) => `Sleep and falls\nAbstract\nWe followed adults.\nMethods\nWe fitted logistic models.${extra}\nResults\nFalls were more likely in short sleepers (OR = 1.90, 95% CI: 1.14–3.16, p = .014). Age mattered (OR = 1.50, 95% CI 1.20–1.88, p = .30). Sex did not (OR = 1.25, 95% CI 1.31–1.90). Income did (OR = 1.57; 95% CI: 1.06–1.65).`;
+  const plain = await run(parsePlainTextPaper(text("")));
+  expect(JSON.stringify(plain.verdicts) === JSON.stringify({ C1: "supported", C2: "contradicted", C3: "contradicted", C4: "inconclusive" }), `ratios: ${JSON.stringify(plain.verdicts)}`);
+  expect(/4 ratios with their confidence intervals/.test(plain.report.summary) && /1 reported result changes significance when recomputed \(C2\)/.test(plain.report.summary), "ratios: counted in the summary");
+  const boot = await run(parsePlainTextPaper(text(" Intervals were bootstrapped.")));
+  expect(boot.verdicts["C2"] === "inconclusive" && boot.verdicts["C3"] === "inconclusive", "ratios: a paper that names a bootstrap leaves a mismatch to the reader");
+}
+
 // The rule-based check credits the rules, not the agent, for what was read (no model reads anything).
 expect(readingLabel("Claim Extractor", false, true) === "read by Claim Extractor's rules", "rules: read by the agent's rules");
 expect(readingLabel("Claim Extractor", true, true) === "Claim Extractor's rules are reading", "rules: reading now");
