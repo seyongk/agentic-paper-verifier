@@ -236,6 +236,15 @@ function zOfP(p) {
 	}
 	return (lo + hi) / 2;
 }
+var precise = (x) => String(Number(x.toFixed(3)));
+/** Two limits with enough decimals to tell them from each other and from 1. */
+function limits(lo, hi) {
+	for (let d = 2; d < 8; d++) {
+		const [a, b] = [lo.toFixed(d), hi.toFixed(d)];
+		if (a !== b && Number(a) !== 1 && Number(b) !== 1) return `${a} to ${b}`;
+	}
+	return `${lo} to ${hi}`;
+}
 /**
 * An odds, hazard or risk ratio against its confidence interval and p. Such an interval is
 * exp(log ratio ± z·SE), so it gives the SE and from it z and p (Altman & Bland, 2011, BMJ
@@ -267,7 +276,7 @@ function checkRatioCi(input) {
 	const ci = `${level}% CI ${input.lower} to ${input.upper}`;
 	if (e[1] < Math.min(l[0], u[0]) || e[0] > Math.max(l[1], u[1])) {
 		const middle = (lower + upper) / 2;
-		const cause = lower < upper && Math.log(e[0]) <= middle + .02 * (upper - lower) && Math.log(e[1]) >= middle - .02 * (upper - lower) ? ` The interval is centered on the logarithm of the ratio, ${Math.log(est).toFixed(3)}, so it looks like the interval of the log ratio; for the ratio itself that is ${Math.exp(lower).toFixed(2)} to ${Math.exp(upper).toFixed(2)}.` : "";
+		const cause = lower < upper && Math.log(e[0]) <= middle + .02 * (upper - lower) && Math.log(e[1]) >= middle - .02 * (upper - lower) ? ` The middle of the interval, ${precise(middle)}, fits the logarithm of the ratio, ${precise(Math.log(est))}, allowing for rounding, so it looks like the interval of the log ratio; for the ratio itself that is ${limits(Math.exp(lower), Math.exp(upper))}.` : "";
 		return {
 			status: "outside",
 			recomputedP: null,
@@ -279,7 +288,7 @@ function checkRatioCi(input) {
 		status: "reversed",
 		recomputedP: null,
 		pRange: null,
-		explanation: `The ratio ${input.estimate} lies inside its ${ci}, whose limits are printed from high to low.`
+		explanation: est >= upper && est <= lower ? `The ratio ${input.estimate} lies inside its ${ci}, whose limits are printed from high to low.` : `The limits of the ${ci} are printed from high to low, and the ratio ${input.estimate} is outside them only by rounding.`
 	};
 	const crit = zOfP(1 - level / 100);
 	const ln = Math.log;

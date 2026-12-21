@@ -5,7 +5,7 @@ const ok = (name: string, cond: boolean, info = "") => { n++; if (!cond) { fail+
 
 // Agent text: only this site's claim and verdict lists are counted; everything else stays as written.
 eq("fenced verdicts", readAgentText("```json\n[{\"claim_id\":\"C1\",\"status\":\"supported\"},{\"claim_id\":\"C2\",\"status\":\"contradicted\"}]\n```"), "2 verdicts: 1 supported, 1 contradicted");
-eq("number verdicts use the report's labels", readAgentText('[{"claim_id":"C1","status":"contradicted","checks":"t(58) = 2.10, p = .02"},{"claim_id":"C2","status":"supported","checks":"r(58) = -.31"},{"claim_id":"K1","status":"contradicted"}]'), "3 verdicts: 1 numbers disagree, 1 numbers agree, 1 contradicted");
+eq("number verdicts use the report's labels", readAgentText('[{"claim_id":"C1","status":"contradicted","checks":"t(58) = 2.10, p = .02"},{"claim_id":"C2","status":"supported","checks":"r(58) = -.31"},{"claim_id":"K1","status":"contradicted"}]'), "3 verdicts: 1 with numbers that disagree, 1 with numbers that agree, 1 contradicted");
 eq("fence tag case", readAgentText("```JSON\n[{\"claim_id\":\"C1\",\"status\":\"inconclusive\"}]\n```"), "1 verdict: 1 inconclusive");
 eq("claims", readAgentText('[{"id":"C1","text":"x","kind":"quantitative"},{"id":"C2","text":"y","kind":"methodological"}]'), "2 claims: 1 quantitative, 1 methodological");
 eq("claim with another kind stays text", readAgentText('[{"id":"n1","text":"Call Bob","kind":"reminder"}]'), '[{"id":"n1","text":"Call Bob","kind":"reminder"}]');

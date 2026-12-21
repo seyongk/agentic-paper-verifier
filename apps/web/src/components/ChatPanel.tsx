@@ -8,7 +8,7 @@ import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
-import { humanize, liveAnswer } from "../lib/trace.ts";
+import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -249,7 +249,7 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
         <div className="mt-1.5 flex flex-wrap gap-1">
           {[...counts].map(([label, { tone, n }]) => (
             <Badge key={label} tone={tone}>
-              {n} {label}
+              {countLabel(n, label)}
             </Badge>
           ))}
         </div>
