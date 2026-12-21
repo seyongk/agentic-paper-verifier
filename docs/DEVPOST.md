@@ -134,17 +134,15 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6, 8, 10은 2026-12-21 12:50 KST 공개 사이트, 7은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20). 장당 약 0.6 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 OpenAlex 제목 검색이 다른 논문을 찾은 줄과 서식 기호가 그대로 보여 2026-12-21에 목록에서 뺐다(고친 뒤 다시 찍는다). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로, 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 실제 모델 화면 `11-live-model.png`는 다시 찍을 때까지 목록에서 뺀다. 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다. 심사위원 패널이 같은 화면의 반복과 작은 글자를 지적해 10장을 8장으로 줄였다(JSON 화면, 다크 중복, PDF, 만든 붙여 넣기를 빼고 실제 논문 두 장을 넣었다).
 
 | 파일 | 캡션 |
 | - | - |
-| `1-evidence-code-line.png` | `On the fictional sample paper with planted errors, clicking a code citation in the report jumps to that line: line 16 runs a one-tailed test, while the Methods section says two-tailed.` |
-| `2-consent.png` | `Before a tool contacts a third-party service, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
-| `3-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network was loaded into this browser only after the visitor agreed, and in this demo its answer is replayed.` |
-| `4-published-network.png` | `The Agent Inspector shows the network definition the site publishes, validated, with its cross-origin header.` |
-| `5-called-by-another-site.png` | `A call simulated from the Agent Inspector: a pretend site (caller.example) uses our network as a tool, and our statistics check, a sandboxed coded tool, recomputes the p value in the visitor's browser.` |
-| `6-report-dark.png` | `Dark theme: the claim-by-claim report, with the Methods passage a verdict cites highlighted in the paper.` |
-| `7-section6-checks.png` | `The Agent Inspector's §6 checks tab lists the specification's interoperability items and runs six checks in the page against stand-in sites it serves itself; all six pass, including that the visitor's key never reaches a partner site.` |
-| `8-effect-size-mcp.png` | `Without a key, the fifth sample question sends an effect size check to our MCP server on another origin after three consent prompts; the answer quotes the server's results (d = 0.541–0.544 for t(58) = 2.10, 53.9% power).` |
-| `9-pdf-input.png` | `Open PDF reads a paper's text layer in the browser with pdf.js and fills the paste box to check before use; nothing is uploaded. Here the fictional sample paper, saved as a PDF.` |
-| `10-rule-check-pasted.png` | `Without a key, a pasted paper gets a labelled rule-based check: its reported p values are recomputed in the browser, and each eta squared printed after an F test is checked on our MCP server after consent. Here a short made-up paste; one eta squared does not fit its F test.` |
+| `1-evidence-code-line.png` | `Fictional sample paper with planted errors: clicking a code citation jumps to line 16, a one-tailed test, while the Methods section says two-tailed.` |
+| `2-real-paper.png` | `"Real paper", no key: three paragraphs of a published CC BY paper, where the rules find p = .049 printed for an F giving .058.` |
+| `3-found-in-real-papers.png` | `Eleven printed p values that disagree with their own test statistics, found by the keyless rules in 40 papers never used to build them.` |
+| `4-consent.png` | `Before any third-party contact, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
+| `5-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network loads only after consent, and in this demo its answer is replayed.` |
+| `6-called-by-another-site.png` | `A simulated caller site uses our network as a tool; our sandboxed statistics bundle recomputes the p value in the visitor's browser.` |
+| `7-section6-checks.png` | `Self-tests of the spec's §6 items against stand-in sites the page serves: the visitor's key and private context never reach a partner.` |
+| `8-effect-size-mcp.png` | `Effect sizes go to our MCP server on another origin after consent: d = 0.541–0.544 for t(58) = 2.10, and 53.9% power.` |
