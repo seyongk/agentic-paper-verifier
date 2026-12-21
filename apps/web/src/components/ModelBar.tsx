@@ -1,13 +1,15 @@
 import { useState } from "react";
-import { KeyRound, ShieldCheck, Sparkles } from "lucide-react";
+import { ChevronRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import type { ProviderId } from "@apv/core";
 import { PROVIDERS, presetOf, providerForKey } from "../lib/providers.ts";
 import type { Session } from "../session.ts";
 import { Button, cx } from "./ui.tsx";
 
 /**
- * Bring-your-own-key controls. The key field, provider select and save button stay visible
- * and carry the data-agent-check marks the conformance check looks for (docs/ARCHITECTURE.md).
+ * Bring-your-own-key controls, folded into a closed <details> whose summary says "model", so the
+ * first screen leads with the paper and the report. The conformance check opens such a <details>
+ * to find the key field, which keeps its data-agent-check marks (docs/ARCHITECTURE.md); the
+ * mode line below it stays visible.
  */
 export function ModelBar({ session }: { session: Session }) {
   const { settings, apiKey, mode } = session;
@@ -42,78 +44,88 @@ export function ModelBar({ session }: { session: Session }) {
   const preset = presetOf(provider);
 
   return (
-    <div className="border-b border-line bg-surface-2/60 px-3 py-2.5">
-      <form
-        className="flex flex-wrap items-center gap-1.5"
-        onSubmit={(e) => {
-          e.preventDefault();
-          save();
-        }}
-      >
-        <label className="sr-only" htmlFor="apv-provider">
-          Model provider
-        </label>
-        <select
-          id="apv-provider"
-          aria-label="Model provider"
-          value={provider}
-          onChange={(e) => choose(e.target.value as ProviderId)}
-          className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[13px]"
+    <div className="border-b border-line bg-surface-2/60 px-3 py-2">
+      <details className="group/key">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] font-medium text-fg [&::-webkit-details-marker]:hidden">
+          <ChevronRight className="size-3.5 shrink-0 text-muted transition-transform group-open/key:rotate-90 motion-reduce:transition-none" aria-hidden />
+          <KeyRound className="size-3.5 shrink-0 text-muted" aria-hidden />
+          <span className="min-w-0">
+            {apiKey ? "Change your model or key" : "Use your own model"}{" "}
+            <span className="font-normal text-muted">{apiKey ? `· ${presetOf(settings.provider).label}` : "· optional; the key stays in your browser"}</span>
+          </span>
+        </summary>
+        <form
+          className="mt-2 flex flex-wrap items-center gap-1.5"
+          onSubmit={(e) => {
+            e.preventDefault();
+            save();
+          }}
         >
-          {PROVIDERS.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.label}
-            </option>
-          ))}
-        </select>
-        <div className="relative min-w-40 flex-1">
-          <KeyRound className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
-          <input
-            type="password"
-            data-agent-check="key"
-            aria-label="API key"
-            name="api-key"
-            autoComplete="off"
-            spellCheck={false}
-            value={key}
-            onChange={(e) => onKey(e.target.value)}
-            placeholder={apiKey ? "Key saved in this browser · paste to replace" : `Paste your ${preset.label} API key`}
-            className="h-8 w-full rounded-lg border border-line bg-surface pr-2 pl-7 font-mono text-[12px] placeholder:font-sans placeholder:text-faint"
-          />
-        </div>
-        {/* Filled only once a key is typed: before that, the sample question is the page's one primary action. */}
-        <Button type="submit" variant={key.trim() ? "primary" : "secondary"} size="sm" className="h-8" data-agent-check="key-save" disabled={!key.trim()}>
-          Save key
-        </Button>
-      </form>
-      <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
-        <label className="flex items-center gap-1">
-          <span>Model</span>
-          <input
-            aria-label="Model name"
-            value={model}
-            onChange={(e) => setModel(e.target.value)}
-            onBlur={() => apiKey && provider === settings.provider && model !== settings.model && session.saveKey(provider, apiKey, model, baseUrl)}
-            className="h-6 w-44 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]"
-          />
-        </label>
-        {provider === "custom" && (
-          <label className="flex items-center gap-1">
-            <span>Base URL</span>
-            <input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…/v1" className="h-6 w-52 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]" />
+          <label className="sr-only" htmlFor="apv-provider">
+            Model provider
           </label>
-        )}
-        {preset.keyUrl && (
-          <a href={preset.keyUrl} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
-            Get a key
-          </a>
-        )}
-        {apiKey && (
-          <button type="button" onClick={session.forgetKey} className="ml-auto text-muted hover:text-bad">
-            Forget key
-          </button>
-        )}
-      </div>
+          <select
+            id="apv-provider"
+            aria-label="Model provider"
+            value={provider}
+            onChange={(e) => choose(e.target.value as ProviderId)}
+            className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[13px]"
+          >
+            {PROVIDERS.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.label}
+              </option>
+            ))}
+          </select>
+          <div className="relative min-w-40 flex-1">
+            <KeyRound className="pointer-events-none absolute top-1/2 left-2 size-3.5 -translate-y-1/2 text-faint" aria-hidden />
+            <input
+              type="password"
+              data-agent-check="key"
+              aria-label="API key"
+              name="api-key"
+              autoComplete="off"
+              spellCheck={false}
+              value={key}
+              onChange={(e) => onKey(e.target.value)}
+              placeholder={apiKey ? "Key saved in this browser · paste to replace" : `Paste your ${preset.label} API key`}
+              className="h-8 w-full rounded-lg border border-line bg-surface pr-2 pl-7 font-mono text-[12px] placeholder:font-sans placeholder:text-faint"
+            />
+          </div>
+          {/* Filled only once a key is typed: before that, the sample question is the page's one primary action. */}
+          <Button type="submit" variant={key.trim() ? "primary" : "secondary"} size="sm" className="h-8" data-agent-check="key-save" disabled={!key.trim()}>
+            Save key
+          </Button>
+        </form>
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
+          <label className="flex items-center gap-1">
+            <span>Model</span>
+            <input
+              aria-label="Model name"
+              value={model}
+              onChange={(e) => setModel(e.target.value)}
+              onBlur={() => apiKey && provider === settings.provider && model !== settings.model && session.saveKey(provider, apiKey, model, baseUrl)}
+              className="h-6 w-44 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]"
+            />
+          </label>
+          {provider === "custom" && (
+            <label className="flex items-center gap-1">
+              <span>Base URL</span>
+              <input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…/v1" className="h-6 w-52 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]" />
+            </label>
+          )}
+          {preset.keyUrl && (
+            <a href={preset.keyUrl} target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
+              Get a key
+            </a>
+          )}
+          {apiKey && (
+            <button type="button" onClick={session.forgetKey} className="ml-auto text-muted hover:text-bad">
+              Forget key
+            </button>
+          )}
+        </div>
+      </details>
       <p className={cx("mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] leading-4", mode === "live" ? "bg-ok-soft text-ok" : "bg-accent-soft text-accent")}>
         {mode === "live" ? <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : <Sparkles className="mt-px size-3.5 shrink-0" aria-hidden />}
         {mode === "live" ? (

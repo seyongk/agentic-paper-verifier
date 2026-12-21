@@ -61,7 +61,7 @@ export function InteropChecks({
     },
     {
       spec: "Load and run that network in a browser with the site's published default router and model; if BYOK is offered, also demonstrate the user-selected path.",
-      how: "The network runs in this tab. The manifest's default router is Otari with its default model; the publisher does not pay for inference, so it runs on the visitor's Otari key. The model bar also takes OpenAI, Anthropic, Gemini and OpenRouter keys, or any OpenAI-compatible endpoint. Without a key, the Zero-Key Demo replays a scripted model while tools, consent and partner loading run for real.",
+      how: "The network runs in this tab. The manifest's default router is Otari with its default model; the publisher does not pay for inference, so it runs on the visitor's Otari key. “Use your own model” also takes OpenAI, Anthropic, Gemini and OpenRouter keys, or any OpenAI-compatible endpoint. Without a key, the Zero-Key Demo replays a scripted model while tools, consent and partner loading run for real.",
       actions: [],
     },
     {

@@ -66,7 +66,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
     return { text: `${r}\n\nI recomputed it in your browser with the statistics tool my site publishes as a sandboxed coded-tool bundle. To check a whole paper, including its code, open it on my site.` };
   }
   if (paperId !== DEMO_PAPER.id) {
-    return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key in the model bar to verify your own paper." };
+    return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key under “Use your own model” to verify your own paper." };
   }
   const wantsCritic = /critic|design|causal|confound|control group/i.test(input);
   // An effect size question that names the critic or the design goes to the critic instead.

@@ -265,11 +265,11 @@ select:
 
 ### Controls the conformance check drives
 
-These marks are part of the contract; renaming or hiding them fails Stage 1.
+These marks are part of the contract; renaming them, or hiding the key controls anywhere but the `<details>` below, fails Stage 1.
 
 | Element | Mark | Rule |
 | - | - | - |
-| API key field | `data-agent-check="key"` | `<input type="password">`, visible without opening anything |
+| API key field | `data-agent-check="key"` | `<input type="password">` inside the first `<details>` of the page, closed at load, whose summary says "Use your own model" (or "Change your model or key"): the check uses a mark only when it shows, so it opens one closed `<details>` whose summary says "model" (or settings, api key, set up, configure, preferences) and finds the field there. No other closed `<details>` with those words may come before it |
 | Provider select | none | A `<select>` next to the key field whose options name the providers |
 | Save button | `data-agent-check="key-save"` | Text "Save key". No button near it says demo, no key, keyless, skip or reset |
 | Message box | `data-agent-check="input"` | `<textarea>`; Enter sends |
