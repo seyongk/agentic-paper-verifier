@@ -53,13 +53,13 @@ const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "c
 function codeNeedsModel(paper: PaperDocument): string {
   const names = codeNames(paper);
   const why = names
-    ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: add an API key in the model bar to have it read ${names}.`
+    ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: add an API key under “Use your own model” to have it read ${names}.`
     : "Comparing analysis code with the Methods section needs a live model, and this paper has no code attached (Paste can attach analysis files).";
   return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.`;
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -137,7 +137,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
     if (claims.every((c) => c.kind !== "quantitative") && !paper.doi && !codeFindings(paper, mention).length) {
       return {
-        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key in the model bar to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
+        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key under “Use your own model” to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
     }
     return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: claimsText } }] };
@@ -168,7 +168,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
-    `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: add an API key in the model bar.`,
+    `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: add an API key under “Use your own model”.`,
   ];
   return { text: parts.filter(Boolean).join(" ") };
 }

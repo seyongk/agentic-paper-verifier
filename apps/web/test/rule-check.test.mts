@@ -509,7 +509,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   const two = await run({ ...withCode, code: [...withCode.code!, { path: "models.R", language: "r", content: "lm(y ~ x)" }] });
   expect(/looked in “analysis\.py” and “models\.R” only/.test(two.res.answer) && /\(“analysis\.py” and “models\.R”\) only for/.test(two.report?.summary ?? ""), "two attached files are listed with “and”");
   const asked = await run(withCode, "Does the analysis code match the Methods?");
-  expect(/add an API key in the model bar to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
+  expect(/add an API key under “Use your own model” to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
   const bare = await run({ ...parsePlainTextPaper("A note\n\nResults\nIt worked."), code: withCode.code! });
   expect(/to have a live model read the paper and “analysis\.py”\./.test(bare.res.answer), `nothing to recompute: the answer still names the attached file (${bare.res.answer.slice(-90)})`);
   const none = await run(parsePlainTextPaper(head), "Does the analysis code match the Methods?");
