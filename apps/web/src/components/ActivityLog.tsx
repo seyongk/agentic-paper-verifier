@@ -5,11 +5,16 @@ import type { Session } from "../session.ts";
 import { JsonView, Panel, TONE, cx } from "./ui.tsx";
 
 export function ActivityLog({ session, className }: { session: Session; className?: string }) {
-  const { events, eventsVersion, network } = session;
+  const { events, eventsVersion, network, running } = session;
   const rows = useMemo(() => logRows(events, network), [events, eventsVersion, network]);
   const box = useRef<HTMLDivElement>(null);
   const pinned = useRef(true);
 
+  // A new run follows its events from the start, wherever the visitor left the last run's log
+  // (the log stays mounted while the report is wide, so nothing else resets this).
+  useEffect(() => {
+    if (running) pinned.current = true;
+  }, [running]);
   useEffect(() => {
     const el = box.current;
     if (el && pinned.current) el.scrollTop = el.scrollHeight;

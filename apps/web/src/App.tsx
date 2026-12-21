@@ -82,13 +82,13 @@ export function App() {
       >
         <ChatPanel session={session} wide={wide} onWide={setWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
         <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
-        {/* Unmounted, not hidden: React Flow measures a hidden pane as zero and writes NaN sizes. */}
-        {!wide && (
-          <div className="grid min-h-0 gap-3 lg:grid-rows-[57fr_43fr]">
-            <AgentGraph session={session} theme={theme} className="h-[52vh] lg:h-auto" />
-            <ActivityLog session={session} className="h-[40vh] lg:h-auto" />
-          </div>
-        )}
+        {/* The graph is unmounted, not hidden: React Flow measures a hidden pane as zero and writes NaN
+            sizes (it fits itself again when it comes back). The log is only hidden, so the rows a
+            visitor opened and where they scrolled are still there after "Show agents". */}
+        <div className={cx("min-h-0 gap-3 lg:grid-rows-[57fr_43fr]", wide ? "hidden" : "grid")}>
+          {!wide && <AgentGraph session={session} theme={theme} className="h-[52vh] lg:h-auto" />}
+          <ActivityLog session={session} className="h-[40vh] lg:h-auto" />
+        </div>
       </main>
 
       <ConsentDialog session={session} />
