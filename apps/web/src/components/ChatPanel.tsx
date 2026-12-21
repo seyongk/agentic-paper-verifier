@@ -1,8 +1,9 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, Square } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
+import { groupVerdicts } from "../lib/report-groups.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
@@ -183,47 +184,86 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
         </div>
       </header>
       <ul className="divide-y divide-line">
-        {report.verdicts.map((v) => (
-          <li key={v.claim_id}>
-            <details className="group px-3 py-2">
-              <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
-                <span className="mt-0.5 font-mono text-[11px] text-faint">{v.claim_id}</span>
-                <span className="flex-1 text-[12.5px] leading-[18px]">
-                  {v.claim}
-                  {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">checks {v.checks}</span>}
-                </span>
-                <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
-                  {v.status}
-                </Badge>
-                <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
-              </summary>
-              <div className="mt-1.5 space-y-1.5 pl-7 text-[12px] leading-[18px] text-muted">
-                <p>{v.rationale}</p>
-                {v.evidence.length > 0 && (
-                  <ul className="space-y-0.5">
-                    {v.evidence.map((ev, i) => {
-                      const target = evidenceTarget(ev, paper);
-                      return (
-                        <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
-                          {target ? (
-                            <button type="button" onClick={() => onShow(target)} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
-                              <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
-                              <span>{ev}</span>
-                            </button>
-                          ) : (
-                            ev
-                          )}
-                        </li>
-                      );
-                    })}
-                  </ul>
-                )}
-              </div>
-            </details>
-          </li>
-        ))}
+        {groupVerdicts(report.verdicts).map((g) =>
+          g.length === 1 ? (
+            <li key={g[0]!.claim_id}>
+              <VerdictRow v={g[0]!} paper={paper} onShow={onShow} />
+            </li>
+          ) : (
+            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} onShow={onShow} />
+          ),
+        )}
       </ul>
     </article>
   );
 }
 
+
+/** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it. */
+function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void }) {
+  const id = useId();
+  return (
+    <li className="py-1">
+      <p id={id} className="flex items-start gap-2 px-3 pt-1 text-[12.5px] leading-[18px]">
+        <span className="min-w-6 shrink-0" aria-hidden />
+        <span className="flex-1">{group[0]!.claim}</span>
+        <span className="mt-px shrink-0 pr-[22px] font-mono text-[11px] text-faint">{group.length} results</span>
+      </p>
+      <ul aria-labelledby={id}>
+        {group.map((v) => (
+          <li key={v.claim_id}>
+            <VerdictRow v={v} paper={paper} onShow={onShow} grouped />
+          </li>
+        ))}
+      </ul>
+    </li>
+  );
+}
+
+/** One verdict, closed to its claim and status; open, its rationale and evidence. Under a shared
+ *  claim sentence (`grouped`) the row names the check instead of repeating the sentence. */
+function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void; grouped?: boolean }) {
+  return (
+    <details className={cx("group px-3", grouped ? "py-1" : "py-2")}>
+      <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
+        <span className="mt-0.5 min-w-6 shrink-0 font-mono text-[11px] text-faint">{v.claim_id}</span>
+        <span className="flex-1 text-[12.5px] leading-[18px]">
+          {grouped ? (
+            <span className="block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{v.checks ? `checks ${v.checks}` : v.claim_id}</span>
+          ) : (
+            <>
+              {v.claim}
+              {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">checks {v.checks}</span>}
+            </>
+          )}
+        </span>
+        <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
+          {v.status}
+        </Badge>
+        <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
+      </summary>
+      <div className="mt-1.5 space-y-1.5 pl-8 text-[12px] leading-[18px] text-muted">
+        <p>{v.rationale}</p>
+        {v.evidence.length > 0 && (
+          <ul className="space-y-0.5">
+            {v.evidence.map((ev, i) => {
+              const target = evidenceTarget(ev, paper);
+              return (
+                <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
+                  {target ? (
+                    <button type="button" onClick={() => onShow(target)} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
+                      <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
+                      <span>{ev}</span>
+                    </button>
+                  ) : (
+                    ev
+                  )}
+                </li>
+              );
+            })}
+          </ul>
+        )}
+      </div>
+    </details>
+  );
+}
