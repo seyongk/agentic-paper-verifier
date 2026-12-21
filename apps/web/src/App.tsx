@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { Braces, FileSearch, Moon, Sun } from "lucide-react";
 import { ActivityLog } from "./components/ActivityLog.tsx";
 import { AgentGraph } from "./components/AgentGraph.tsx";
@@ -31,12 +31,23 @@ export function App() {
       history.replaceState(history.state, "", url);
     }
   }, []);
-  // After a run the report can take the middle column's room; a new run brings the agents back.
+  // A run that ends with a report gives it the middle column's room, after a moment in which the finished
+  // graph is seen; a new run brings the agents back. A visitor who chose "Show agents" keeps them.
   const [wideChosen, setWide] = useState(false);
   const wide = wideChosen && !session.running;
+  const autoWide = useRef(true);
+  const chooseWide = (next: boolean) => {
+    autoWide.current = next;
+    setWide(next);
+  };
+  const endedWithReport = !session.running && !!session.chat.at(-1)?.report;
   useEffect(() => {
     if (session.running) setWide(false);
-  }, [session.running]);
+    // Below lg the columns are stacked, so nothing competes with the report.
+    if (!endedWithReport || !autoWide.current || !matchMedia("(min-width: 1024px)").matches) return;
+    const timer = setTimeout(() => autoWide.current && setWide(true), 1200);
+    return () => clearTimeout(timer);
+  }, [session.running, endedWithReport]);
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     storage.saveTheme(next);
@@ -80,7 +91,7 @@ export function App() {
             : "lg:grid-cols-[minmax(260px,21fr)_minmax(396px,52fr)_minmax(320px,27fr)] 2xl:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)]",
         )}
       >
-        <ChatPanel session={session} wide={wide} onWide={setWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
+        <ChatPanel session={session} wide={wide} onWide={chooseWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
         <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
         {/* The graph is unmounted, not hidden: React Flow measures a hidden pane as zero and writes NaN
             sizes (it fits itself again when it comes back). The log is only hidden, so the rows a

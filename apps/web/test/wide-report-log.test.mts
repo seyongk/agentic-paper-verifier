@@ -14,3 +14,11 @@ test("the wide report hides the activity log instead of unmounting it", () => {
   assert.match(app, /wide \? "hidden" : "grid"/, "its column is hidden while the report is wide");
   assert.match(app, /\{!wide && <AgentGraph /, "the graph is unmounted while the report is wide");
 });
+
+// Checked in Chromium on 2026-12-21: opens after a report, not after an answer without one or on a phone,
+// and stays closed on later runs once the visitor pressed "Show agents".
+test("a finished report opens wide, unless the visitor chose the agents or the columns are stacked", () => {
+  const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
+  assert.match(app, /if \(!endedWithReport \|\| !autoWide\.current \|\| !matchMedia\("\(min-width: 1024px\)"\)\.matches\) return;/);
+  assert.match(app, /onWide=\{chooseWide\}/, "the button records the visitor's choice");
+});
