@@ -5,7 +5,7 @@
 // tests or p values; a number applied to a z-score or an SD, a sentence about excluding data.
 // Anything else is left to a live model. Each finding quotes the code line and the sentence,
 // cited so the report links to both.
-import { sentenceAround, type PaperDocument } from "@apv/core/verifier";
+import { findReportedTests, sentenceAround, type PaperDocument } from "@apv/core/verifier";
 
 export const CODE_DIRECTION_ID = "K1";
 export const CODE_CUTOFF_ID = "K2";
@@ -49,6 +49,30 @@ const JULIA_TEST = /\b\w*(?:TTest|UTest|RankTest|BinomialTest|ZTest|SignTest)\s*
 /** Julia's one-sided p value, `pvalue(t; tail=:right)`; only inside `pvalue(…)`, since confint and plots take `tail` too. */
 const JULIA_TAIL = /\btail\s*=\s*:(?:right|left)\b/g;
 const PVALUE_CALL = /\bpvalue\s*\(/;
+/**
+ * Kinds of test call, and how the paper shows it reports a result of that kind: a printed statistic
+ * (t(58) = 2.10) or the test's name. A one-sided call of a kind the paper reports nothing of (a
+ * binomial test against chance in a check script) says nothing about the reported tests.
+ */
+const TEST_KINDS: Array<{ call: RegExp; name: string; stat?: "t" | "r" | "z"; words: RegExp }> = [
+  // "t = 2.10" or "t(29) = 2.10" also count, as findReportedTests needs the df and p right after the value.
+  { call: /ttest|t\.test|TTest/i, name: "t test", stat: "t", words: /\bt[- ]tests?\b|\bStudent'?s? t\b|\bWelch'?s? t\b|(?<![\w.])t\s*(?:\(\s*\d+(?:\.\d+)?\s*\))?\s*=\s*[-−]?\d/i },
+  { call: /pearsonr|spearmanr|kendalltau|cor\.test|CorrelationTest/i, name: "correlation test", stat: "r", words: /\b(?:pearson|spearman|kendall)\b|\bcorrelation (?:test|coefficient)s?\b|(?<![\w.])(?:r|ρ|rho|τ|tau)\s*(?:\(\s*\d+\s*\))?\s*=\s*[-−]?\.?\d/i },
+  { call: /ztest|ZTest/i, name: "z test", stat: "z", words: /\bz[- ]tests?\b/i },
+  { call: /wilcox|mannwhitneyu|ranksum|signrank|UTest|RankTest/i, name: "rank test", words: /\bwilcoxon\b|\bmann[- ]whitney\b|\brank[- ]sum\b|\bsigned[- ]rank\b|\bU\s*=\s*\d/i },
+  { call: /binom|BinomialTest/i, name: "binomial test", words: /\bbinomial (?:test|sign test)\b|\bsign test\b/i },
+  { call: /prop\.test/i, name: "test of proportions", words: /\b(?:test of|tests of|testing) (?:two |the )?proportions?\b|\bproportions? tests?\b/i },
+  { call: /permutation_test/i, name: "permutation test", words: /\bpermutation tests?\b|\brandomi[sz]ation tests?\b/i },
+];
+/**
+ * Random draws or simulation settings anywhere in a file: a one-sided test in it may be a power
+ * simulation or a check on made-up data. Seeding a generator is not a draw.
+ */
+const DRAW = "(?:normal|uniform|binomial|poisson|choice|randn|rand|randint|integers|random|shuffle|permutation|standard_normal|exponential|multivariate_normal|beta|gamma)";
+const SIMULATED = new RegExp(
+  `\\b(?:np\\.random|random|rng|gen|generator)\\.${DRAW}\\s*\\(|\\.rvs\\s*\\(|\\b(?:rnorm|runif|rbinom|rpois|rexp|rt|rgamma|rbeta|rchisq|rlnorm|mvrnorm|rmvnorm|sample|randn|randi|rand|normrnd|binornd|mvnrnd|randperm)\\s*\\(|\\b(?:n_?sims?|nsim|n_?iter(?:ations)?|n_?reps?)\\b|\\breplicate\\s*\\(`,
+  "i",
+);
 const POWER_CALL = /\b(?:pwr\.[\w.]+|power\.[\w.]+|\w*_power|sampsizepwr|power_\w+)\s*\(/i;
 /** One-sided tests as SciPy, pingouin, statsmodels, R and MATLAB write them. */
 const ONE_SIDED_CODE = /\balternative\s*=\s*["'](?:greater|less|larger|smaller|g|l)["']|\bTail\s*=\s*["'](?:right|left)["']|["']tail["']\s*,\s*["']?(?:right|left|1|-1)\b|\btails?\s*=\s*(?:1\b|["']one[-_ ]?(?:sided|tailed)["'])/i;
@@ -251,26 +275,51 @@ export function codeFindings(paper: PaperDocument, mention: Mention): CodeFindin
   const oneSided = lines.filter((l) => (testCall(l) && optionInCode(l)) || juliaOneSided(l));
   const twoSided = oneSided.length ? sentence(paper, TWO_SIDED_TEXT, (s) => ABOUT_TESTS.test(s), NOT_OWN_ANALYSIS) : null;
   if (twoSided) {
-    const h = oneSided[0]!;
+    // Only a call that could give a reported result contradicts the paper: one of a kind the paper
+    // reports, and not among random draws (a power simulation or a check on made-up data).
+    // This paper's own results: not the references, nor the introduction or discussion, which cite others.
+    const reported = paper.sections.filter((s) => !SKIP_SECTION.test(s.heading.trim()) && !NOT_OWN_ANALYSIS.test(s.heading.trim())).map((s) => s.text).join("\n");
+    const stats = new Set(findReportedTests(reported).map((t) => t.test));
+    // The kind comes from the test calls' own names, not the line: `pretest` is a variable, not a t test.
+    const kinds = (l: Line) => {
+      const power = callSpans(l.bare, POWER_CALL).map(([a]) => a);
+      const names = [...l.bare.matchAll(new RegExp(TEST_CALL.source, "gi")), ...l.bare.matchAll(new RegExp(JULIA_TEST.source, "g"))].filter((m) => !power.includes(m.index)).map((m) => m[0]);
+      return TEST_KINDS.filter((k) => names.some((n) => k.call.test(n)));
+    };
+    const isReported = (l: Line) => kinds(l).some((k) => (k.stat && stats.has(k.stat)) || k.words.test(reported));
+    const simulated = (l: Line) => lines.some((o) => o.path === l.path && SIMULATED.test(o.bare));
+    const counted = oneSided.filter((l) => isReported(l) && !simulated(l));
     const twoWords = /two[- ]?(?:tailed|sided)/i.exec(twoSided.words)![0];
     const oneSidedText = mention(paper, ONE_SIDED_TEXT);
-    const where = oneSided.length > 1 ? ` (and ${oneSided.length - 1} more ${oneSided.length === 2 ? "line" : "lines"})` : "";
+    const h = counted[0] ?? oneSided[0]!;
+    const where = counted.length > 1 ? ` (and ${counted.length - 1} more ${counted.length === 2 ? "line" : "lines"})` : "";
+    const kind = kinds(h)[0];
     out.push(
-      oneSidedText
+      !counted.length
         ? {
             claim_id: CODE_DIRECTION_ID,
             status: "inconclusive",
-            rationale: `The paper says “${twoWords}” and also “${oneSidedText.words}”, and ${h.path} line ${h.line}${where} calls a test one-sided. Check which tests the paper planned one-sided.`,
-            evidence: [codeCite(h), twoSided.cite, oneSidedText.cite],
-            reads: read([h]),
-          }
-        : {
-            claim_id: CODE_DIRECTION_ID,
-            status: "contradicted",
-            rationale: `The paper says its tests were ${twoWords}, but ${h.path} line ${h.line}${where} calls a test one-sided, which halves p for an effect in the expected direction. Check that this test gives a result the paper reports.`,
+            rationale: `The paper says its tests were ${twoWords}, and ${h.path} line ${h.line} calls a test one-sided, ${
+              simulated(h) ? "in a file that draws random numbers: it may be a power simulation or a check on made-up data" : `but the paper reports no ${kind ? `${kind.name} result` : "result"} that call could give`
+            }. Check whether this test gives a result the paper reports.`,
             evidence: [codeCite(h), twoSided.cite],
             reads: read([h]),
-          },
+          }
+        : oneSidedText
+          ? {
+              claim_id: CODE_DIRECTION_ID,
+              status: "inconclusive",
+              rationale: `The paper says “${twoWords}” and also “${oneSidedText.words}”, and ${h.path} line ${h.line}${where} calls a test one-sided. Check which tests the paper planned one-sided.`,
+              evidence: [codeCite(h), twoSided.cite, oneSidedText.cite],
+              reads: read([h]),
+            }
+          : {
+              claim_id: CODE_DIRECTION_ID,
+              status: "contradicted",
+              rationale: `The paper says its tests were ${twoWords} and reports ${kind?.name ?? "test"} results, but ${h.path} line ${h.line}${where} calls a ${kind?.name ?? "test"} one-sided, which halves p for an effect in the expected direction. Check that this test gives a result the paper reports.`,
+              evidence: [codeCite(h), twoSided.cite],
+              reads: read([h]),
+            },
     );
   }
 
