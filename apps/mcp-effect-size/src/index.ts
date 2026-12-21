@@ -2,10 +2,15 @@
  * Effect Size MCP server: a stateless MCP endpoint at /mcp on its own origin, so agentic sites
  * can call its effect size checks (t, F and chi-square tests) from the visitor's browser. The math is @apv/core's
  * (packages/core/src/verifier/effect.ts); this file only exposes it over MCP.
+ *
+ * A second endpoint, /statistics/mcp, serves the statistics checks our own network runs as coded
+ * tools (coded-tools.ts), for sites and MCP clients whose runtime has no coded-tool support. It
+ * is separate so that Effect Size Checker, which lists /mcp, is offered only its own tools.
  */
 import { createMcpHandler } from "agents/mcp/server";
 import { McpServer } from "@modelcontextprotocol/server";
 import { z } from "zod";
+import { CheckPercentage, CheckPValue, CheckRatioCi, GrimCheck } from "../../../packages/core/src/verifier/coded-tools.ts";
 import { checkCramersV, checkEffectSize, checkEtaSquared, powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 
 const design = z.enum(["independent", "paired", "one_sample"]).describe('"independent" for two groups, "paired" for repeated measures, "one_sample" against a fixed value.');
@@ -111,13 +116,86 @@ function createServer() {
   return server;
 }
 
-const handler = createMcpHandler(createServer, {
+const printed = (what: string) => z.string().max(40).describe(what);
+const count = z.number().int().min(1).max(1e9);
+const df = z.number().positive().max(1e6);
+
+function createStatisticsServer() {
+  const server = new McpServer({ name: "apv-statistics", version: "0.1.0" });
+  const run = (tool: { invoke(args: Record<string, unknown>): unknown }) => async (args: Record<string, unknown>) => {
+    try {
+      return text(tool.invoke(args));
+    } catch (err) {
+      return failure(err);
+    }
+  };
+  const comparator = z.enum(["=", "<", ">"]);
+  server.registerTool(
+    "check_p_value",
+    {
+      description: "Recompute a two-tailed p value (upper tail for F and chi-square) from a reported test statistic and degrees of freedom, and say whether the reported p is consistent, allowing for rounding. A mismatch says the printed numbers disagree, not which one is wrong; a one-tailed test or a correction can explain one. Copy numbers exactly as printed.",
+      inputSchema: z.object({
+        test: z.enum(["t", "F", "chi2", "z", "r"]).describe("Test statistic type."),
+        value: printed('Statistic as printed, e.g. "2.10".'),
+        df1: df.optional().describe("Degrees of freedom (first df for F; n - 2 for r). Omit for z."),
+        df2: df.optional().describe("Second degrees of freedom, for F only."),
+        reported_p: printed('p as printed, e.g. ".02".'),
+        comparator: comparator.describe("How p was reported."),
+      }),
+    },
+    run(new CheckPValue()),
+  );
+  server.registerTool(
+    "grim_check",
+    {
+      description: "GRIM test (Brown & Heathers 2017): is a reported mean possible for this sample size, if every response is a whole number (e.g. ages in whole years, Likert items)? Do not use it for data that can be fractional. Copy the mean exactly as printed.",
+      inputSchema: z.object({
+        mean: printed('Mean as printed, e.g. "20.47".'),
+        n: count.describe("Sample size."),
+        items: count.max(1000).optional().describe("Items averaged per participant; 1 if left out."),
+      }),
+    },
+    run(new GrimCheck()),
+  );
+  server.registerTool(
+    "check_percentage",
+    {
+      description: "Whether a reported percentage matches its count and total, allowing for rounding.",
+      inputSchema: z.object({
+        count: z.number().min(0).max(1e9).describe("Count, e.g. 41."),
+        total: count.describe("Total, e.g. 60."),
+        reported_percent: printed('Percentage as printed, without %, e.g. "73.2".'),
+      }),
+    },
+    run(new CheckPercentage()),
+  );
+  server.registerTool(
+    "check_ratio_ci",
+    {
+      description: "Check an odds, hazard, risk, rate or prevalence ratio against its confidence interval, and against its p if one is printed: a Wald interval has the ratio at its center on the log scale and implies the p (Altman & Bland 2011). Exact, profile-likelihood and bootstrap intervals need not, so statuses asymmetric and differs are not errors by themselves. Copy numbers exactly as printed.",
+      inputSchema: z.object({
+        ratio: printed('The ratio as printed, e.g. "1.90".'),
+        ci_lower: printed('The lower limit as printed, e.g. "1.14".'),
+        ci_upper: printed('The upper limit as printed, e.g. "3.16".'),
+        ci_level: z.number().min(50).max(99.9).optional().describe("Confidence level in percent; 95 if left out."),
+        reported_p: printed('p as printed, e.g. ".014". Omit if none is printed.').optional(),
+        comparator: comparator.optional().describe('How p was reported; "=" if left out.'),
+      }),
+    },
+    run(new CheckRatioCi()),
+  );
+  return server;
+}
+
+const options: Parameters<typeof createMcpHandler>[1] = {
   // Any agentic site may call these tools from a visitor's browser. They hold no state, no
   // credentials and no user data, so the DNS-rebinding risk the default Origin allowlist guards
   // against (a page reaching a private server) does not apply; the check below still refuses
   // Origins that are not http(s) web origins, as the handler would.
   allowedOriginHostnames: "*",
-});
+};
+const handler = createMcpHandler(createServer, options);
+const statisticsHandler = createMcpHandler(createStatisticsServer, { ...options, route: "/statistics/mcp" });
 
 /** What a person who opens the server's address in a browser sees, instead of the JSON-RPC
  *  "Method not allowed" an MCP client gets for a plain GET. Static: nothing from the request. */
@@ -136,6 +214,14 @@ const ABOUT = `<!DOCTYPE html>
 <li><code>check_cramers_v</code>: whether a reported Cramér's V agrees with its Pearson chi-square test.</li>
 <li><code>power_t_test</code>: the smallest d a t test's sample sizes detect with 80% power, and its power for a given d.</li>
 </ul>
+<h2>Statistics checks</h2>
+<p>A second endpoint, <code>https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp</code>, serves:</p>
+<ul>
+<li><code>check_p_value</code>: whether a printed p agrees with its t, F, r, z or chi-square statistic.</li>
+<li><code>grim_check</code>: whether a mean of whole numbers is possible for its sample size.</li>
+<li><code>check_percentage</code>: whether a percentage agrees with its count and total.</li>
+<li><code>check_ratio_ci</code>: whether an odds, hazard or risk ratio agrees with its confidence interval and p.</li>
+</ul>
 <h2>Try it</h2>
 <pre>curl -s https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp \\
   -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \\
@@ -144,7 +230,7 @@ const ABOUT = `<!DOCTYPE html>
 </body></html>`;
 
 const wantsPage = (request: Request) =>
-  request.method === "GET" && (request.headers.get("Accept") ?? "").includes("text/html") && ["/", "/mcp"].includes(new URL(request.url).pathname);
+  request.method === "GET" && (request.headers.get("Accept") ?? "").includes("text/html") && ["/", "/mcp", "/statistics/mcp"].includes(new URL(request.url).pathname);
 
 export default {
   fetch(request: Request, env: unknown, ctx: Parameters<typeof handler>[2]): Promise<Response> | Response {
@@ -161,6 +247,6 @@ export default {
       }
       if (!ok) return new Response("Forbidden origin", { status: 403 });
     }
-    return handler(request, env, ctx);
+    return (new URL(request.url).pathname === "/statistics/mcp" ? statisticsHandler : handler)(request, env, ctx);
   },
 };

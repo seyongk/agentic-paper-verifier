@@ -122,16 +122,17 @@ Additional info 단계의 선택 칸 두 개(직접 만들어 공개한 도구·
 https://agentic-paper-verifier.pages.dev/paper_verifier.network.json
 https://apv-methods-critic.pages.dev/
 https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp
+https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp
 ```
 
 ```text
 Four things other agentic sites can use, all public, free and readable from any origin.
 
-1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?), check_percentage and check_ratio_ci (does this odds or hazard ratio fit its confidence interval and p?). They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Working example: https://apv-methods-critic.pages.dev/caller/
+1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?), check_percentage and check_ratio_ci (does this odds or hazard ratio fit its confidence interval and p?). They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Without that support, use the statistics MCP endpoint in item 3. Working example: https://apv-methods-critic.pages.dev/caller/
 
 2. Methods Critic, a one-agent network that reviews a study design you describe for threats to validity: https://apv-methods-critic.pages.dev/methods_critic
 
-3. Effect Size MCP server (Streamable HTTP, no sign-in, stores nothing). check_effect_size, check_eta_squared and check_cramers_v say whether a reported effect size fits its test, allowing for rounding and common variants. power_t_test gives the smallest effect a sample detects with 80% power, matching R's pwr package.
+3. Two MCP endpoints (Streamable HTTP, no sign-in, our code stores nothing), for agentic sites and any other MCP client. The statistics endpoint, https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp, serves the four checks of item 1. The effect size endpoint, https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp: check_effect_size, check_eta_squared and check_cramers_v say whether a reported effect size fits its test, allowing for rounding and common variants. power_t_test gives the smallest effect a sample detects with 80% power, matching R's pwr package.
 
 4. A network checker you can link to: https://agentic-paper-verifier.pages.dev/?check=<network address> opens our Agent Inspector with that address filled in; one click on Check fetches the site's agent files and validates them with the rules our runtime applies before a run.
 ```

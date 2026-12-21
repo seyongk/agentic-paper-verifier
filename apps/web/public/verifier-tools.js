@@ -137,7 +137,7 @@ function requireDf(df, test) {
 }
 /** Decimal places a number was printed to; "2.0e-3" counts as 4 (0.0020). */
 function decimalsOf(text) {
-	const m = /^\s*[-\u2212]?\d*(?:\.(\d+))?(?:[eE]([-+]?\d+))?/.exec(text);
+	const m = /^\s*[-+\u2212]?\d*(?:\.(\d+))?(?:[eE]([-+]?\d+))?/.exec(text);
 	return Math.max(0, (m?.[1]?.length ?? 0) - Number(m?.[2] ?? 0));
 }
 /** Does `printed` (to `d` decimals) round from `x`? Ties count both ways, as R and Python round half to even and others half up. */
@@ -150,6 +150,9 @@ function checkReportedP(input) {
 	const value = Number(input.value);
 	const reported = Number(input.reportedP);
 	if (!Number.isFinite(value) || !Number.isFinite(reported)) throw new RangeError("value and reportedP must be numbers.");
+	if (reported < 0 || reported > 1) throw new RangeError("a p value lies between 0 and 1.");
+	if (input.test === "r" && Math.abs(value) > 1) throw new RangeError("a correlation lies between -1 and 1.");
+	if ((input.test === "F" || input.test === "chi2") && value < 0) throw new RangeError(`${input.test} cannot be negative.`);
 	const half = .5 * 10 ** -decimalsOf(input.value);
 	const absV = Math.abs(value);
 	const pAt = (v) => pValue(input.test, input.test === "r" || input.test === "t" || input.test === "z" ? v : Math.max(0, v), input.df1, input.df2);
@@ -298,7 +301,7 @@ function checkRatioCi(input) {
 	const slack = .1 * width;
 	const hasP = input.reportedP !== void 0 && input.comparator !== void 0;
 	const reported = Number(input.reportedP);
-	if (hasP && !Number.isFinite(reported)) throw new RangeError("the reported p must be a number.");
+	if (hasP && !(reported >= 0 && reported <= 1)) throw new RangeError("the reported p must be a number from 0 to 1.");
 	if (ln(e[1]) < midLo - slack || ln(e[0]) > midHi + slack) return {
 		status: "asymmetric",
 		recomputedP: null,
@@ -307,17 +310,28 @@ function checkRatioCi(input) {
 	};
 	let zLo = 1e400;
 	let zHi = 0;
-	const scan = (hRange) => {
-		for (let i = 0; i <= 200; i++) {
-			const x = ln(e[0]) + (ln(e[1]) - ln(e[0])) * i / 200;
+	const scan = (from, to, hRange) => {
+		if (from > to) return;
+		const turns = [
+			0,
+			(ln(l[1]) + ln(u[0])) / 2,
+			(ln(l[0]) + ln(u[1])) / 2,
+			ln(u[0]),
+			ln(l[1])
+		].filter((x) => x > from && x < to);
+		for (const x of [
+			from,
+			...turns,
+			to
+		]) {
 			const [hLo, hHi] = hRange(x);
-			if (hHi < hLo || hHi <= 0) continue;
+			if (hHi < hLo - 1e-12 || hHi <= 0) continue;
 			zLo = Math.min(zLo, Math.abs(x) * crit / hHi);
 			zHi = Math.max(zHi, hLo > 0 ? Math.abs(x) * crit / hLo : 1e400);
 		}
 	};
-	scan((x) => [Math.max(x - ln(l[1]), ln(u[0]) - x), Math.min(x - ln(l[0]), ln(u[1]) - x)]);
-	if (zLo > zHi) scan(() => [(ln(u[0]) - ln(l[1])) / 2, (ln(u[1]) - ln(l[0])) / 2]);
+	scan(Math.max(ln(e[0]), midLo), Math.min(ln(e[1]), midHi), (x) => [Math.max(x - ln(l[1]), ln(u[0]) - x), Math.min(x - ln(l[0]), ln(u[1]) - x)]);
+	if (zLo > zHi) scan(ln(e[0]), ln(e[1]), () => [(ln(u[0]) - ln(l[1])) / 2, (ln(u[1]) - ln(l[0])) / 2]);
 	const pRange = [zHi === 1e400 ? 0 : pValue("z", zHi), pValue("z", zLo)];
 	const p = Math.min(Math.max(pValue("z", Math.abs(ln(est)) * 2 * crit / width), pRange[0]), pRange[1]);
 	const fmt = (x) => x < 1e-4 ? x.toExponential(2) : x.toFixed(4);
