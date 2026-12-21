@@ -25,7 +25,7 @@
       <p>
         Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
         check recomputed 75 test results in 11 of them and found these 11 in 4 papers. statcheck 1.6.1, the standard tool for this check, flags the seven that are not
-        written as χ² with a superscript two; it does not read those four.
+        written as χ² with a superscript two; it does not read those four. Rows whose recomputed p crosses .05 come first.
       </p>
       <div class="table">
         <table>
@@ -40,11 +40,11 @@
           </thead>
           <tbody>
             <tr>
-              <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a></td>
-              <td>Participants</td>
-              <td><code>χ2 (1, N = 75) = 2.47, p = 0.125</code></td>
-              <td>0.1160</td>
-              <td>Unchanged</td>
+              <td><a href="https://doi.org/10.1186/s40359-025-03823-5" rel="noreferrer noopener">doi:10.1186/s40359-025-03823-5</a></td>
+              <td>Results</td>
+              <td><code>t (149) = 1.301, p= 0.044</code></td>
+              <td>0.1953</td>
+              <td class="flip">Changes</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a></td>
@@ -52,6 +52,20 @@
               <td><code>F (4, 436) = 2.304, p = 0.049</code></td>
               <td>0.0577</td>
               <td><span class="flip">Changes from F</span><span class="why">The Wilks’ Λ = 0.957 printed beside it gives p = .048, so the F looks misprinted.</span></td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
+              <td>Measures</td>
+              <td><code>χ²(20) = 28.63, p &lt;.05</code></td>
+              <td>0.0953</td>
+              <td><span class="flip">Changes</span><span class="why">A model-fit test from a factor analysis: the change is in whether the exact-fit test rejects the model, not in a study result.</span></td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a></td>
+              <td>Participants</td>
+              <td><code>χ2 (1, N = 75) = 2.47, p = 0.125</code></td>
+              <td>0.1160</td>
+              <td>Unchanged</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a></td>
@@ -84,13 +98,6 @@
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
               <td>Measures</td>
-              <td><code>χ²(20) = 28.63, p &lt;.05</code></td>
-              <td>0.0953</td>
-              <td><span class="flip">Changes</span><span class="why">A model-fit test from a factor analysis: the change is in whether the exact-fit test rejects the model, not in a study result.</span></td>
-            </tr>
-            <tr>
-              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
-              <td>Measures</td>
               <td><code>χ²(116) = 152.87, p &lt;.01</code></td>
               <td>0.0124</td>
               <td>Unchanged</td>
@@ -109,13 +116,6 @@
               <td>0.3889</td>
               <td>Unchanged</td>
             </tr>
-            <tr>
-              <td><a href="https://doi.org/10.1186/s40359-025-03823-5" rel="noreferrer noopener">doi:10.1186/s40359-025-03823-5</a></td>
-              <td>Results</td>
-              <td><code>t (149) = 1.301, p= 0.044</code></td>
-              <td>0.1953</td>
-              <td class="flip">Changes</td>
-            </tr>
           </tbody>
         </table>
       </div>
@@ -123,7 +123,7 @@
       <h2>34 papers we used to build the rules</h2>
       <p>
         From ten journals. The check recomputed 229 test results in 23 of them (the other 11 print no degrees of freedom to recompute from) and found these six. statcheck
-        1.6.1 flags the same six.
+        1.6.1 flags the same six. The row whose recomputed p crosses .05 comes first.
       </p>
       <div class="table">
         <table>
@@ -140,16 +140,16 @@
             <tr>
               <td><a href="https://doi.org/10.1525/collabra.57559" rel="noreferrer noopener">doi:10.1525/collabra.57559</a></td>
               <td>Results</td>
-              <td><code>χ2(2) =8.63, p&lt;0.001</code></td>
-              <td>0.0134</td>
-              <td>Unchanged</td>
+              <td><code>χ2(12) =10.82, p=0.005</code></td>
+              <td>0.5444</td>
+              <td class="flip">Changes</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1525/collabra.57559" rel="noreferrer noopener">doi:10.1525/collabra.57559</a></td>
               <td>Results</td>
-              <td><code>χ2(12) =10.82, p=0.005</code></td>
-              <td>0.5444</td>
-              <td class="flip">Changes</td>
+              <td><code>χ2(2) =8.63, p&lt;0.001</code></td>
+              <td>0.0134</td>
+              <td>Unchanged</td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1525/collabra.160692" rel="noreferrer noopener">doi:10.1525/collabra.160692</a></td>
