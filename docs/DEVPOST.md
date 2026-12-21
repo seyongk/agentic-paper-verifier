@@ -151,12 +151,12 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 | 파일 | 캡션 |
 | - | - |
-| `1-code-against-methods.png` | `A live free model on a published paper (doi:10.1371/journal.pone.0326750): the Methods say pairwise Wilcoxon; the shared script runs pairwise t tests.` |
+| `1-code-against-methods.png` | `Live free model on a published paper (doi:10.1371/journal.pone.0326750): Methods say pairwise Wilcoxon; the script runs pairwise t tests.` |
 | `2-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
-| `3-evidence-code-line.png` | `Fictional sample paper with planted errors: clicking a code citation jumps to line 16, a one-tailed test, while the Methods section says two-tailed.` |
-| `4-found-in-real-papers.png` | `Eleven printed p values that disagree with their own statistics, found by the keyless rules in 40 unseen papers; each row reopens its paper in the checker.` |
-| `5-caller-site.png` | `Reviewer Desk, our demo page on another origin, runs the spec's reference runtime: after consent it loads our network and our tool recomputes p there (scripted model).` |
+| `3-evidence-code-line.png` | `Fictional sample with planted errors: a code citation jumps to line 16, a one-tailed test, while the Methods say two-tailed.` |
+| `4-found-in-real-papers.png` | `11 printed p values disagree with their statistics under keyless rules in 40 unseen papers; each row reopens its paper in the checker.` |
+| `5-caller-site.png` | `Reviewer Desk, on another origin, runs the spec's reference runtime: with consent it loads our network and recomputes p (scripted model).` |
 | `6-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
-| `7-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network loads only after consent, and in this demo its answer is replayed.` |
-| `8-held-out.png` | `Held out from the rules: 40 papers drawn from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of the 11.` |
-| `9-boundaries.png` | `What crosses between sites: the partner, MCP server and OpenAlex wait for consent, peer code runs sandboxed, and the key reaches only the chosen provider.` |
+| `7-partner-site.png` | `The lead asks Methods Critic on another origin; its network loads only after consent, and its answer is replayed in this demo.` |
+| `8-held-out.png` | `Held out from the rules: 40 papers from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of 11.` |
+| `9-boundaries.png` | `Partner, MCP server and OpenAlex wait for consent; peer code runs sandboxed; the key reaches only the chosen model provider.` |
