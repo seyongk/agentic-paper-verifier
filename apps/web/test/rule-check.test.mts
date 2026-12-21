@@ -559,6 +559,12 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(reads.length === 2, `the quoted code lines are read with the site action (${reads.length})`);
   expect(/The attached analysis code contradicts what the paper states \(K1, K2\)\./.test(r.report?.summary ?? "") && /compared .*with the paper for the test direction and the outlier cutoff \(K1, K2\) and judged nothing else/.test(r.res.answer), "summary and answer name the code findings");
   expect(/^The analysis code runs the tests in the direction the paper states/.test(v("K1")?.claim ?? ""), "the code claims are worded as claims");
+  {
+    // The verdict JSON for 12 claims runs past 4,000 characters; a trace that cut it showed raw JSON in the log.
+    const rows = logRows(r.events, r.network).filter((x) => x.title === "Evidence & Code Verifier finished" || x.title === "Evidence & Code Verifier returned");
+    for (const row of rows) expect(String(row.data ?? "").length > 4000 && /^\d+ verdicts: /.test(row.detail ?? ""), `“${row.title}” reads the long output as a verdict count (${String(row.data ?? "").length} chars: ${row.detail?.slice(0, 60)})`);
+    expect(rows.length === 2, `both the finished and the returned row are there (${rows.length})`);
+  }
 
   const say = (from: string, to: string) => ({ ...sample, sections: sample.sections.map((s) => ({ ...s, text: s.text.replace(from, to) })) });
   const agrees = await run({ ...say("2.5 standard deviations", "2.0 standard deviations"), code: [main] });
