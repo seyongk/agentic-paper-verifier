@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, FileText, FlaskConical, Paperclip, X } from "lucide-react";
+import { BookOpenText, ClipboardPaste, FileText, FlaskConical, Paperclip, ScrollText, X } from "lucide-react";
 import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
+import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { humanize } from "../lib/trace.ts";
@@ -133,6 +134,9 @@ export function PaperPanel({ session, className }: { session: Session; className
           <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(DEMO_PAPER), setPasting(false))} disabled={session.running}>
             <FlaskConical className="size-3.5" aria-hidden /> Sample
           </Button>
+          <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(REAL_PAPER), setPasting(false))} disabled={session.running} title="Three paragraphs of a published open-access paper">
+            <ScrollText className="size-3.5" aria-hidden /> Real paper
+          </Button>
           <Button size="sm" variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
             <ClipboardPaste className="size-3.5" aria-hidden /> Paste
           </Button>
@@ -209,15 +213,26 @@ export function PaperPanel({ session, className }: { session: Session; className
         ) : paper ? (
           <article className="px-4 py-3">
             {paper.source.kind === "demo" && <Badge tone="warn">Fictional sample paper with planted errors</Badge>}
+            {paper.source.kind === "excerpt" && (
+              <>
+                <Badge tone="info">Real published paper · excerpt · CC BY 4.0</Badge>
+                {paper.source.note && <p className="mt-1.5 text-[11.5px] leading-[17px] text-muted">{paper.source.note}</p>}
+              </>
+            )}
             <h1 className="mt-2 text-[15px] leading-[21px] font-semibold tracking-tight">{paper.title}</h1>
             {(paper.authors?.length || paper.venue) && (
               <p className="mt-1 text-[12px] leading-[18px] text-muted">
-                {paper.authors?.join(", ")}
-                {paper.venue && ` · ${paper.venue}`}
-                {paper.year && ` · ${paper.year}`}
+                {[paper.authors?.join(", "), paper.venue, paper.year].filter(Boolean).join(" · ")}
               </p>
             )}
-            {paper.doi && <p className="mt-0.5 font-mono text-[11px] text-faint">doi:{paper.doi}</p>}
+            {paper.doi &&
+              (paper.source.kind === "excerpt" ? (
+                <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 block font-mono text-[11px] text-accent underline-offset-2 hover:underline">
+                  doi:{paper.doi}
+                </a>
+              ) : (
+                <p className="mt-0.5 font-mono text-[11px] text-faint">doi:{paper.doi}</p>
+              ))}
             {paper.sections.map((s) => {
               const r = reads.get(`s:${s.id}`);
               return (
