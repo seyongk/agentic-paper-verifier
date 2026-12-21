@@ -18,14 +18,40 @@ export function evidenceTarget(evidence: string, paper: PaperDocument | null): P
   // string cannot make the pattern slow.
   const head = evidence.slice(0, 200);
   const code = codeTarget(evidence, head, paper);
-  if (code) return code;
-  const colon = head.indexOf(":");
-  if (colon > 0 && colon <= 40) {
-    const label = headingKey(head.slice(0, colon));
-    const section = paper.sections.find((s) => headingKey(s.heading) === label);
-    if (section) return { key: `s:${section.id}` };
+  const section = citedSection(evidence, paper);
+  // "Methods: “… (analysis/main.py:16) …”" cites Methods; a file name leads only a code citation.
+  if (code && (!section || code.at === 0)) return code.target;
+  return section ? { key: `s:${section.section.id}` } : null;
+}
+
+/** A heading's own number, such as "3.1", or "" ("3D reconstruction" has none). */
+const headingNumber = (s: string) => (/^\s*(\d+(?:\.\d+)*)(?=[.\s]|$)/.exec(s)?.[1] ?? "");
+
+/**
+ * The section whose heading the evidence starts with, then a colon, and where that colon ends.
+ * The longest wins: a subsection read from PubMed Central is headed "Results: Higher pre-cue …",
+ * and its parent "Results" must not take its quotes. Either side may leave the heading's number
+ * out, but two different numbers never match ("3.1 Participants" is not "2.1 Participants").
+ * Of sections with the same heading (Methods of two studies), the one that holds the quote is meant.
+ */
+function citedSection(evidence: string, paper: PaperDocument): { section: PaperDocument["sections"][number]; end: number } | null {
+  const lower = evidence.slice(0, 200).toLowerCase();
+  const bare = lower.replace(/^[\d.\s]+/, "");
+  const skipped = lower.length - bare.length;
+  const number = headingNumber(lower);
+  let end = 0;
+  let same: PaperDocument["sections"] = [];
+  for (const s of paper.sections) {
+    const key = headingKey(s.heading);
+    const own = headingNumber(s.heading);
+    if (!key || !bare.startsWith(`${key}:`) || (number && own && number !== own)) continue;
+    const at = skipped + key.length + 1;
+    if (at > end) [end, same] = [at, []];
+    if (at === end) same.push(s);
   }
-  return null;
+  if (!same.length) return null;
+  const quoted = same.length > 1 ? same.find((s) => quoteIn(evidence.slice(end), s.text)) : undefined;
+  return { section: quoted ?? same[0]!, end };
 }
 
 /**
@@ -35,7 +61,7 @@ export function evidenceTarget(evidence: string, paper: PaperDocument | null): P
  * earliest, then longest, citation decides: a shorter name inside it ("분석.R" in "추가분석.R")
  * never stands in when the cited line is out of range.
  */
-function codeTarget(evidence: string, head: string, paper: PaperDocument): PaperTarget | null {
+function codeTarget(evidence: string, head: string, paper: PaperDocument): { target: PaperTarget; at: number } | null {
   let best: { at: number; length: number; path: string; content: string; line: number } | null = null;
   for (const file of paper.code ?? []) {
     for (const name of new Set([file.path, file.path.slice(file.path.lastIndexOf("/") + 1)])) {
@@ -49,5 +75,105 @@ function codeTarget(evidence: string, head: string, paper: PaperDocument): Paper
     }
   }
   if (!best || best.line < 1 || best.line > best.content.split("\n").length) return null;
-  return { key: `c:${best.path}`, line: best.line };
+  return { target: { key: `c:${best.path}`, line: best.line }, at: best.at };
+}
+
+/**
+ * Case, Unicode forms, quote and dash styles and runs of white space aside. A power keeps its caret
+ * ("10⁶" and the PubMed Central reader's "10^(6)" are "10^6", never "106"), a
+ * superscript after a word or punctuation is a reference mark and is dropped ("consent¹"; "χ²" and
+ * "cm²" stay), and an em dash is set off with spaces so that it is not read as a minus sign.
+ */
+const plain = (s: string) =>
+  s
+    .replace(/(?<=\p{L}{3}|[.,;)])[⁰¹²³⁴-⁹]+/gu, "")
+    .replace(/[—―]/g, " - ")
+    .replace(/(?<=\d)[⁺⁻]?[⁰¹²³⁴-⁹]/g, "^$&")
+    .replace(/\^\(([^()]{1,8})\)/g, "^$1")
+    .normalize("NFKC")
+    .toLowerCase()
+    .replace(/[‘’‚‛′`]/g, "'")
+    .replace(/[“”„‟″]/g, '"')
+    .replace(/[‐‑‒–—―−]/g, "-")
+    .replace(/\s+/g, " ")
+    .trim();
+
+/** Quote marks, spaces and the punctuation a citation adds around a quote; trimmed in one pass each way. */
+const OPEN = new Set(['"', "'", " "]);
+const CLOSE = new Set(['"', "'", " ", ".", ",", ";", ":"]);
+function trimQuote(s: string): string {
+  let a = 0;
+  let b = s.length;
+  while (a < b && OPEN.has(s[a]!)) a++;
+  while (b > a && CLOSE.has(s[b - 1]!)) b--;
+  return s.slice(a, b);
+}
+
+/** Letters of scripts that put spaces between words, digits and "_"; Chinese, Japanese or Korean text has no such edge. */
+const WORD = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}_]/u;
+/** A hyphenated negation or a minus sign just before a match: the quote left out what reverses it. */
+const NEGATED = /(?:^|[^\p{L}])(?:non|not|un|anti)-$/u;
+const MINUS = /(?:^|[^\p{L}\p{N})])-$/u;
+/**
+ * Where `piece` stands in `text` at or after `from` as whole words and whole numbers: "significant"
+ * is not in "nonsignificant" or "non-significant", nor "p = 0.01" in "p = 0.019" or "2.4" in "-2.4".
+ */
+function wholeAt(text: string, piece: string, from: number): number {
+  for (let at = text.indexOf(piece, from); at >= 0; at = text.indexOf(piece, at + 1)) {
+    const before = text.charAt(at - 1);
+    const after = text.charAt(at + piece.length);
+    const lead = text.slice(Math.max(0, at - 6), at);
+    if (NEGATED.test(lead) || (/[\d.]/.test(piece.charAt(0)) && MINUS.test(lead))) continue;
+    if (WORD.test(piece.charAt(0)) && WORD.test(before)) continue;
+    if (/\d/.test(piece.charAt(0)) && /[.,]/.test(before) && /\d/.test(text.charAt(at - 2))) continue;
+    if (WORD.test(piece.charAt(piece.length - 1)) && WORD.test(after)) continue;
+    if (/\d/.test(piece.charAt(piece.length - 1)) && /[.,]/.test(after) && /\d/.test(text.charAt(at + piece.length + 1))) continue;
+    return at;
+  }
+  return -1;
+}
+
+/**
+ * Whether the quote in a linked evidence string is really at the place it cites: in the cited
+ * section's text, or within two lines of the cited code line. `null` when the string links nowhere
+ * or quotes too little to tell. Elided parts ("…", "...") may stand between pieces, which must
+ * still come in order; every piece counts, so an inserted "not" is caught. A model's paraphrase
+ * counts as not found: the reader is told to look.
+ */
+export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null): boolean | null {
+  const target = evidenceTarget(evidence, paper);
+  if (!target || !paper) return null;
+  const head = evidence.slice(0, 200);
+  let rest: string;
+  let haystack: string;
+  if (target.key.startsWith("c:")) {
+    const file = paper.code?.find((f) => `c:${f.path}` === target.key);
+    if (!file || !target.line) return null;
+    const lines = file.content.split("\n");
+    haystack = lines.slice(Math.max(0, target.line - 3), target.line + 2).join("\n");
+    const at = new RegExp(`(?:\\s+lines?\\s+|:)${target.line}(?!\\d)\\s*:?`, "i").exec(head);
+    rest = at ? evidence.slice(at.index + at[0].length) : "";
+  } else {
+    const cited = citedSection(evidence, paper);
+    if (!cited) return null;
+    haystack = cited.section.text;
+    rest = evidence.slice(cited.end);
+  }
+  return quoteIn(rest, haystack);
+}
+
+function quoteIn(quote: string, source: string): boolean | null {
+  const pieces = trimQuote(plain(quote))
+    .split(/…|\.\.\./)
+    .map(trimQuote)
+    .filter((p) => p.length > 0);
+  if (pieces.join("").length < 8) return null;
+  const text = plain(source);
+  let from = 0;
+  for (const p of pieces) {
+    const at = wholeAt(text, p, from);
+    if (at < 0) return false;
+    from = at + p.length;
+  }
+  return true;
 }

@@ -1,9 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square } from "lucide-react";
+import { ArrowUp, ChevronDown, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
-import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
+import { evidenceQuoteFound, evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
@@ -237,6 +237,7 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
       const label = statusLabel(v);
       counts.set(label, { tone: STATUS_TONE[s], n: (counts.get(label)?.n ?? 0) + 1 });
     }
+  const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
@@ -251,6 +252,11 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
             </Badge>
           ))}
         </div>
+        {unfound > 0 && (
+          <p className="mt-1.5 text-[11.5px] leading-4 text-warn">
+            {unfound} quoted {unfound === 1 ? "passage is" : "passages are"} not where {unfound === 1 ? "its citation points" : "their citations point"} in the paper. Open the verdicts marked “quote not found” and check them by hand.
+          </p>
+        )}
       </header>
       <ul className="divide-y divide-line">
         {groupVerdicts(report.verdicts).map((g) =>
@@ -292,6 +298,7 @@ function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdic
 /** One verdict, closed to its claim and status; open, its rationale and evidence. Under a shared
  *  claim sentence (`grouped`) the row names the check instead of repeating the sentence. */
 function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void; grouped?: boolean }) {
+  const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
   return (
     <details className={cx("group px-3", grouped ? "py-1" : "py-2")}>
       <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
@@ -306,6 +313,11 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
             </>
           )}
         </span>
+        {unquoted && (
+          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[10.5px] text-warn">
+            <TriangleAlert className="size-3" aria-hidden /> quote not found
+          </span>
+        )}
         <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
           {statusLabel(v)}
         </Badge>
@@ -317,6 +329,7 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
           <ul className="space-y-0.5">
             {v.evidence.map((ev, i) => {
               const target = evidenceTarget(ev, paper);
+              const found = evidenceQuoteFound(ev, paper);
               return (
                 <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
                   {target ? (
@@ -326,6 +339,11 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
                     </button>
                   ) : (
                     ev
+                  )}
+                  {found === false && (
+                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle font-sans text-[10.5px] text-warn">
+                      <TriangleAlert className="size-3" aria-hidden /> quote not found {target?.line ? "near that line" : "in that section"}
+                    </span>
                   )}
                 </li>
               );
