@@ -55,11 +55,11 @@ export function ActivityLog({ session, className }: { session: Session; classNam
 export const LogLine = memo(function LogLine({ r }: { r: LogRow }) {
   const line = (
     <>
-      <span className="w-11 shrink-0 text-right font-mono text-[10.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
+      <span className="w-12 shrink-0 text-right font-mono text-[11.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
       <span className={cx("size-1.5 shrink-0 translate-y-[-1px] self-center rounded-full", TONE[r.tone].dot)} />
       {/* The detail starts at zero width, so the title gives way only when it alone is wider than the row. */}
-      <span title={r.title} className={cx("min-w-0 truncate text-[12px] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
-      {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[11px] text-muted">{r.detail}</span>}
+      <span title={r.title} className={cx("min-w-0 truncate text-[13px] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
+      {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted">{r.detail}</span>}
     </>
   );
   if (r.data === undefined) return <div className="flex items-baseline gap-2 px-3 py-[3px] hover:bg-surface-2/70">{line}</div>;
@@ -69,7 +69,7 @@ export const LogLine = memo(function LogLine({ r }: { r: LogRow }) {
         {line}
         <ChevronRight className="ml-auto size-3 shrink-0 self-center text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
       </summary>
-      <JsonView value={r.data} className="mb-1.5 ml-[60px] max-h-48 rounded-md border border-line bg-surface-2 p-2" />
+      <JsonView value={r.data} className="mb-1.5 ml-[64px] max-h-48 rounded-md border border-line bg-surface-2 p-2" />
     </details>
   );
 });
