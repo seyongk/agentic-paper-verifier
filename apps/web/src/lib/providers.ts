@@ -1,4 +1,5 @@
 import type { ProviderId } from "@apv/core";
+import { FREE_MODEL_ORIGIN } from "./free-model.ts";
 
 /** The router's model name for the rule-based check of a pasted paper without a key; the activity log names the mode by it. */
 export const RULE_MODEL = "rule-based-check";
@@ -24,9 +25,13 @@ export const PROVIDERS: ProviderPreset[] = [
   { id: "custom", label: "Other (OpenAI-compatible)", baseUrl: "", model: "", keyPrefixes: [], keyUrl: "" },
 ];
 
+/** Not in PROVIDERS: it is not a key provider. The visitor opts in from the model settings when the Worker is on. */
+export const SHARED_PRESET: ProviderPreset = { id: "publisher", label: "Shared free model", baseUrl: `${FREE_MODEL_ORIGIN}/v1`, model: "", keyPrefixes: [], keyUrl: "" };
+
 const OTARI_EU = { prefix: "otk_v1_eu_", baseUrl: "https://eu.api.otari.ai/api/v1" };
 
 export function presetOf(id: ProviderId): ProviderPreset {
+  if (id === "publisher") return SHARED_PRESET;
   return PROVIDERS.find((p) => p.id === id) ?? PROVIDERS[0]!;
 }
 

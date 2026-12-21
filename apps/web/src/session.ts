@@ -166,8 +166,19 @@ export function useSession() {
       model: settings.model || presetOf(settings.provider).model,
       apiKey,
     };
+    // The shared free model takes no key: the Worker adds the site's own, so none is sent from here.
+    if (settings.provider === "publisher") {
+      const { apiKey: _none, ...shared } = profile;
+      return new OpenAICompatibleRouter({ ...shared, mode: "default" }, { keyRequired: false });
+    }
     return settings.provider === "anthropic" ? new AnthropicRouter(profile) : new OpenAICompatibleRouter(profile);
   }, [apiKey, settings]);
+
+  /** Use the shared free model for this visit only: nothing is saved, so a reload is back to the keyless modes. */
+  const useSharedModel = useCallback((model: string) => {
+    setSettings({ provider: "publisher", model, baseUrl: "" });
+    setApiKey("shared");
+  }, []);
 
   /** Save a key; a recognised prefix picks its provider, as visitors expect. */
   const saveKey = useCallback((provider: ModelSettings["provider"], key: string, model: string, baseUrl: string) => {
@@ -182,6 +193,13 @@ export function useSession() {
   }, []);
 
   const forgetKey = useCallback(() => {
+    if (settings.provider === "publisher") {
+      // Back to what was saved, as after a reload.
+      const saved = storage.settings(DEFAULT_SETTINGS);
+      setSettings(saved);
+      setApiKey(storage.key(saved.provider));
+      return;
+    }
     storage.saveKey(settings.provider, "");
     setApiKey("");
   }, [settings.provider]);
@@ -276,6 +294,7 @@ export function useSession() {
     mode,
     runMode,
     saveKey,
+    useSharedModel,
     forgetKey,
     userLinks,
     bindLink,
