@@ -120,7 +120,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
         if (g) {
           to = `tool:${g}`;
           const tg = TOOL_GROUPS[g]!;
-          addNode(to, STATIC_POS[to] ?? { x: 0, y: 480 }, { label: tg.label, sub: tg.detail, tone: g === "openalex" ? "peer" : "muted", kind: "tool", icon: g as keyof typeof ICONS });
+          addNode(to, STATIC_POS[to] ?? { x: 0, y: 480 }, { label: tg.label, sub: tg.detail, tone: "muted", kind: "tool", icon: g as keyof typeof ICONS });
         }
       } else if (network.definition.link_slots?.[ref] || links[ref]) {
         const url = links[ref];
