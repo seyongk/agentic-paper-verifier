@@ -37,7 +37,7 @@ Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣�
 - **What it does:** agents running in your browser recompute a paper's statistics, compare its attached analysis code with its Methods section and check its public record. Verdicts link to the code line or passage they cite.
 - **What it found on papers it had never seen:** on 40 open-access papers from 2025 that we did not use to build it, its rules, run without a model, found 11 printed p values that do not match their own test statistics, in 4 papers; three of them change significance at .05. We read each one: all 11 are mismatches as printed. The list, with DOIs: agentic-paper-verifier.pages.dev/real-papers.
 - **What sets it apart:** statistics checkers stop at the numbers. These agents also ask whether the code did what the Methods section says, and other agentic sites can call the checks.
-- **Try it with no key:** open agentic-paper-verifier.pages.dev and press "Verify the key claims of this paper", or paste your own paper for a rule-based check.
+- **Try it with no key:** open agentic-paper-verifier.pages.dev and press "Verify the key claims of this paper" on the fictional sample; press "Real paper" to run the rule-based check on three paragraphs of one of the 40 published papers (CC BY 4.0), where it finds both mismatches, one of which changes significance; or paste your own paper.
 
 ## Inspiration
 
