@@ -66,8 +66,10 @@ const DF1 = String.raw`\(${S}(${NUM})${S}\)`;
 const DF2 = String.raw`\(${S}(${NUM})${S},${S}(${NUM})${S}\)`;
 const DF_CHI2 = String.raw`\(${S}(${NUM})${S}(?:,${S}[Nn]${S}=${S}[\d,]{1,12}${S})?\)`;
 const VALUE = String.raw`=${S}(${MINUS}?${S}${NUM})${S},`;
-// The p value ("P" in medical and PLOS styles) must end there: not followed by more digits or by "× 10" (a power of ten this does not read).
-const P = String.raw`${S}[pP]${S}([<>=])${S}(\d?\.\d{1,8}(?:[eE]-?\d{1,3})?)(?!\.?\d|\s{0,2}[×x*·]\s{0,2}10)`;
+// The p value ("P" in medical and PLOS styles) must end there: not followed by more digits, by "× 10" (a power of ten
+// this does not read), or, after three decimals, by a space and a digit: "P < 0.000 01" groups digits in threes, and
+// reading 0.000 would call it a p = .000 error.
+const P = String.raw`${S}[pP]${S}([<>=])${S}(\d?\.\d{1,8}(?:[eE]-?\d{1,3})?)(?!\.?\d|\s{0,2}[×x*·]\s{0,2}10|(?<=\.\d{3})[ \u00a0\u2009\u202f]\d)`;
 
 const TEST_PATTERNS: Array<[TestKind, RegExp]> = [
   ["t", new RegExp(`${NOT_LETTER}t${S}${DF1}${S}${VALUE}${P}`, "g")],
