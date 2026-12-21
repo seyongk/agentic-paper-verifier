@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Braces, Link2, PhoneIncoming, Search, X } from "lucide-react";
 import {
   isCodedTool,
@@ -73,8 +73,8 @@ function peerOf(link: string | undefined): { host: string; name: string } | null
   }
 }
 
-export function Inspector({ session, onClose }: { session: Session; onClose: () => void }) {
-  const [tab, setTab] = useState<Tab>("manifest");
+export function Inspector({ session, onClose, probe = null }: { session: Session; onClose: () => void; probe?: string | null }) {
+  const [tab, setTab] = useState<Tab>(probe ? "simulator" : "manifest");
   const [files, setFiles] = useState<Partial<Record<FileTab, FileView>>>({});
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
@@ -144,7 +144,7 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {tab === "simulator" ? (
-            <Simulator session={session} onClose={onClose} />
+            <Simulator session={session} onClose={onClose} initialProbe={probe} />
           ) : tab === "interop" ? (
             <InteropChecks
               results={checks}
@@ -183,12 +183,19 @@ export function Inspector({ session, onClose }: { session: Session; onClose: () 
   );
 }
 
-function Simulator({ session, onClose }: { session: Session; onClose: () => void }) {
+function Simulator({ session, onClose, initialProbe }: { session: Session; onClose: () => void; initialProbe: string | null }) {
   const ownUrl = new URL(`/${NETWORK_NAME}`, location.href).href;
   const publisherBinding = session.network?.links["methods_critic"] ?? "";
   const [partner, setPartner] = useState(session.userLinks["methods_critic"] ?? publisherBinding);
   const [ask, setAsk] = useState("Is “t(58) = 2.10, p = .02” reported correctly in the paper I am reading?");
-  const [probe, setProbe] = useState("");
+  const [probe, setProbe] = useState(initialProbe ?? "");
+  const checkButton = useRef<HTMLButtonElement>(null);
+  useEffect(() => {
+    if (!initialProbe) return;
+    checkButton.current?.scrollIntoView({ block: "center" });
+    checkButton.current?.focus();
+  }, [initialProbe]);
+  const shareUrl = probe.trim() ? `${location.origin}/?check=${encodeURIComponent(probe.trim())}` : "";
   const [probeResult, setProbeResult] = useState<{ ok: boolean; text: string; agents?: string[]; issues?: ValidationIssue[] } | null>(null);
 
   const runCaller = () => {
@@ -199,14 +206,20 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
   const inspect = async () => {
     setProbeResult(null);
     let manifestIssues: ValidationIssue[] = [];
+    const address = probe.trim();
+    // A name alone ("paper_verifier") is read on this site; other schemes and spaces are not addresses.
+    if (/\s/.test(address) || (/^[a-z][a-z0-9+.-]*:/i.test(address) && !/^https?:\/\/[^/\s]/i.test(address))) {
+      setProbeResult({ ok: false, text: `“${address}” is not a network address. Enter one such as https://site.example/network_name.` });
+      return;
+    }
     try {
-      const ref = parsePeerRef(probe.trim(), location.href);
+      const ref = parsePeerRef(address, location.href);
       const site = await loadSite(ref.siteBase);
       manifestIssues = site.manifestIssues.map((i) => ({ ...i, path: `agent-manifest.json${i.path}` }));
       const net = await loadNetwork(site, ref.name, { codedTools: true });
       const issues = [...manifestIssues, ...validateNetworkDefinition(net.definition, { frontMan: net.frontMan, links: net.links, codedTools: true }).issues];
       const agents = net.definition.tools.map((a) => `${a.name} (${isLlmAgent(a) ? "LLM agent" : isToolboxAgent(a) ? "toolbox" : isCodedTool(a) ? "coded tool" : "agent"})`);
-      setProbeResult({ ok: true, text: `${net.name} from ${net.origin} is valid. Front agent: ${net.frontMan}.`, agents, issues });
+      setProbeResult({ ok: true, text: `${net.name} from ${net.origin} is valid by the specification's rules (a format check, not a safety review). Front agent: ${net.frontMan}.`, agents, issues });
     } catch (err) {
       setProbeResult({ ok: false, text: err instanceof Error ? err.message : String(err), issues: manifestIssues });
     }
@@ -263,10 +276,13 @@ function Simulator({ session, onClose }: { session: Session; onClose: () => void
         <p className="mt-1 text-[12.5px] leading-[19px] text-muted">Fetch another site's manifest and network definition and validate them with the same rules this runtime applies before a run.</p>
         <div className="mt-2 flex gap-2">
           <input aria-label="Network address to check" value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="https://site.example/network_name" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12px]" />
-          <Button onClick={() => void inspect()} disabled={!probe.trim()}>
+          <Button ref={checkButton} onClick={() => void inspect()} disabled={!probe.trim()}>
             Check
           </Button>
         </div>
+        <p className="mt-1.5 text-[11.5px] text-faint">
+          Link to this check: <span className="font-mono break-all">{shareUrl || `${location.origin}/?check=<network address>`}</span>
+        </p>
         {probeResult && (
           <div className={cx("mt-2 rounded-lg border p-2.5 text-[12px]", probeResult.ok ? "border-ok/40 bg-ok-soft" : "border-bad/40 bg-bad-soft text-bad")}>
             <p>{probeResult.text}</p>
