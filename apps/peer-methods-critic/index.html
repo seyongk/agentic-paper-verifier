@@ -23,6 +23,12 @@
       <li><a href="./methods_critic.network.json"><code>methods_critic.network.json</code></a></li>
     </ul>
     <p>Network address for callers: <code id="addr"></code></p>
+    <p>
+      See it called: <a href="https://agentic-paper-verifier.pages.dev/">Paper &amp; Pipeline Verifier</a> binds this
+      network to its <code>methods_critic</code> tool. On its sample paper, or with an API key, pick its suggested
+      question “Ask the methods critic whether the study design supports the causal claim.” and, once you agree, its
+      lead agent loads this network from here and runs it in your browser.
+    </p>
     <script>
       document.getElementById("addr").textContent = new URL("./methods_critic", location.href).href;
     </script>
