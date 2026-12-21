@@ -83,7 +83,6 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 
 2026-12-21 심사위원 패널 1회차(Fable 5.2 25/40 "12-25위", Opus 5.5 27/40 "8-15위", Astra 28/40 "11-20위", 셋 모두 3위 밖). 셋이 함께 꼽은 것, 시간 대비 효과 순(설명문 첫머리를 새 40편 결과와 코드·Methods 대조로 바꾸기, 과장 문구, 영상 대본 단어 수와 마지막 장면은 고쳤다):
 
-- 세 출처(사이트, 파트너, MCP)와 경계를 넘는 것을 보여 주는 그림 한 장을 갤러리에 더한다(1회차 패널 제안, 갤러리 재구성 때 남김)
 - 실제 모델 실행을 보여 준다: 무료 모델로 3회 돌려 판정 일치를 표로 적고, 실행 화면과 "live model, sped up" 표시를 단 영상 장면을 넣는다. 09:00 KST 뒤 무료 한도로
 - 실제 모델 판정 방어: 실제 모델이 도구 근거 없이 "supported"를 낸 판정을 막거나 표시한다(규칙 판정의 "numbers agree/disagree" 분리는 `3894afa`에서 했다)
 - 실제 다른 출처의 호출자: 다른 `pages.dev` 출처에 참조 런타임(nsDeploy)으로 우리 네트워크를 불러 `check_p_value`를 실제로 돌리는 작은 페이지를 만들어 `caller.example` 시뮬레이션을 대신한다. 액션 다리(bridge)도 함께 검토한다
@@ -95,7 +94,6 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - 실제 논문에서 코드와 Methods 비교: PLOS ONE·R Soc Open Sci 중 코드가 공개된 논문 2-3편을 실제 모델로 돌려 /real-papers 셋째 절로 낸다(셋 모두, 가장 큰 점수 폭)
 - 표의 개수로 χ² 다시 계산: 실제 논문 예시의 12/28 대 14/21은 χ² ≈ 0.82인데 2.47로 적혀 있다(Opus가 찾음, 직접 다시 계산해 확인 필요). statcheck가 못 하는 검사
 - 첫 화면 더 줄이기: 키 입력 줄을 "Use a live model" 뒤로 접는다. 적합성 검사기가 숨은 키 칸을 버튼을 눌러 찾는 규칙이 참조 레이아웃에만 해당하는지 확인한 뒤에 한다(이번 회차는 보이는 채로 줄였다)
-- 설명문 약 40% 줄이기: 단서·한계를 "Limits" 한 곳으로 모으고 차별점 세 줄(전체 논문 읽기, 코드 대 Methods, DOI 있는 보류 평가)
 
 2026-12-21 심사 관점 전체 검토 7회차(공개 사이트 13장면, 독립 검토자 추정 점수: 기술 8, 디자인 7, 영향 6, 아이디어 7)에서 나온 것, 시간 대비 효과 순(실행 중 그래프가 사라지는 결함과 대본의 과장 3건은 고쳤다):
 
@@ -274,6 +272,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
   - PMC12533867 doi:10.1371/journal.pone.0326446 (EMT_Analysis.R)
   - PMC12606167 doi:10.1098/rsos.250917 (Parker_MS_R_Script_21.03.25.R)
 - [x] 제출 설명문 줄이기(2026-12-21, `f0b7115`, 패널 2회차 세 심사 모두 지적). About 본문을 2352단어에서 1694단어로 줄이고(28%), 흩어진 단서를 "Limits" 절 하나로 모으고, 차별점을 한 항목(코드 대 Methods, DOI 달린 보지 않은 논문 평가와 statcheck 비교, 다른 사이트가 부르는 검사)으로 묶고, 발견을 앞에 뒀다. Codex(gpt-6.3-astra, 이전·새 본문 대조)가 낸 과장 6건과 빠진 단서 6건을 모두 고쳤다("looks misprinted" 강도, 반올림 2건, 동의 범위, §6 범위, 공급자가 받는 것, OpenRouter만 완주, 다중비교 보정, .05, 리다이렉트). 갤러리 표와 캡션은 그대로다
+- [x] 갤러리 9번, 사이트 사이 경계 그림(2026-12-21, 1회차 패널 제안). 방문자 브라우저 안의 에이전트·샌드박스와 모델 공급자, Methods Critic, Effect Size MCP, OpenAlex, 우리 네트워크를 부르는 다른 사이트 사이에 무엇이 오가고 무엇이 넘지 않는지 그렸다(`docs/devpost/9-boundaries.html`, 1920x1280). Codex(gpt-6.3-astra)가 그림 문장을 ARCHITECTURE와 `load.ts`·`consent.ts`·`sandbox.ts`에 대조한 지적 8건 중 7건 반영(대상 목록이 허용 목록처럼 읽힘, 키 없는 모드 설명, 검증자·Synthesis 역할 문구, 워커가 지우는 API를 이름으로, MCP 인자, "stores nothing"). 기각 1건: 쿠키·referrer는 모델·MCP·OpenAlex 요청도 모두 `credentials: "omit"`, `no-referrer`다(`llm/openai-compatible.ts`, `llm/anthropic.ts`, `mcp/client.ts`, `verifier/actions.ts`). 같은 대조에서 ARCHITECTURE의 규칙 검사 행이 "규칙은 첨부 코드를 읽지 않는다"로 낡아 있던 것을 K1·K2 비교로 고쳤다
 
 ## 열린 결정
 
