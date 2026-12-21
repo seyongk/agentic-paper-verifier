@@ -204,7 +204,7 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `check_percentage` | coded tool | Whether a reported percentage matches count and total |
 | `read_code_file` | read | One analysis code file, line-numbered; a file whose numbered lines pass 16,000 characters comes in parts of whole lines (`from_line` in; `first_line`, `last_line`, `total_lines`, `next_line` and `part_starts` out, and `line_cut_short` when one line alone is longer and was cut). `part_starts` lists every part's `from_line`, so a reader can ask for the rest in one step. A file that fits comes whole, without these fields |
 | `lookup_scholarly_record` | read | OpenAlex record by DOI or title, after `third_party_fetch` consent for `https://api.openalex.org` |
-| `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report |
+| `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report. An optional `checks` names the number a verdict checks when several claims quote one sentence, shown under the claim |
 
 The statistical functions are tested against closed-form values to 1e-9 relative
 (`apps/web/test/p-values.test.mts`) and t-test power against R's `pwr` to four decimals
