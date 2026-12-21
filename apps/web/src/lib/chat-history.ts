@@ -12,3 +12,13 @@ export function chatHistory(chat: ChatEntry[], caller?: string): { role: "user" 
     .slice(-12)
     .map((c) => ({ role: c.role as "user" | "assistant", content: c.text }));
 }
+
+/**
+ * Whether the paper on the left is not the one this page's last question asked about, so the
+ * suggested questions show again: they show only in an empty conversation, and switching papers
+ * keeps the conversation. A simulated caller's question is not this page's.
+ */
+export function askedAboutAnotherPaper(chat: ChatEntry[], paperId: string | undefined): boolean {
+  const last = chat.findLast((c) => c.role === "user" && !c.caller);
+  return last !== undefined && last.paperId !== paperId;
+}
