@@ -111,6 +111,10 @@ cd agentic-web
 node conformance/check_site.mjs http://localhost:5173/ --local-site
 ```
 
+In a browser, `https://agentic-paper-verifier.pages.dev/?check=<network address>` opens the
+Agent Inspector with that address filled in; pressing Check validates the site's manifest and
+that network with the runtime's rules. The checked address is not fetched until you press Check.
+
 Check any agentic site's published files with the runtime's own rules, without a browser:
 
 ```sh
@@ -164,7 +168,7 @@ whether a reported result is consistent, but not have its own paper read.
   the visitor agrees, and only if the site's peer policy allows it (this site's policy is
   open). The OpenAlex lookup also asks first. Model requests go to the provider the visitor
   chose, without a prompt. The Agent Inspector's network checker fetches only the address the
-  visitor types into it.
+  visitor types into it, or one a `?check=` link filled in, and only when the visitor presses Check.
 
 ## License
 

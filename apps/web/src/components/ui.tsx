@@ -1,4 +1,4 @@
-import type { ButtonHTMLAttributes, ReactNode } from "react";
+import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import type { Tone } from "../lib/trace.ts";
 
 export const TONE: Record<Tone, { text: string; soft: string; dot: string; border: string }> = {
@@ -16,7 +16,8 @@ export function cx(...parts: Array<string | false | null | undefined>): string {
   return parts.filter(Boolean).join(" ");
 }
 
-type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md" };
+// React 19 passes `ref` to function components as a prop; ...rest hands it to the <button>.
+type ButtonProps = ButtonHTMLAttributes<HTMLButtonElement> & { variant?: "primary" | "secondary" | "ghost"; size?: "sm" | "md"; ref?: Ref<HTMLButtonElement> };
 
 export function Button({ variant = "secondary", size = "md", className, ...rest }: ButtonProps) {
   return (

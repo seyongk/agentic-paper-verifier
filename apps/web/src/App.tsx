@@ -10,11 +10,27 @@ import { Badge, Button } from "./components/ui.tsx";
 import { storage } from "./lib/storage.ts";
 import { useSession } from "./session.ts";
 
+/** A network address from `?check=…`, which opens the Agent Inspector's network check filled in (it runs on the visitor's click). */
+const CHECK_PARAM = (() => {
+  const v = new URLSearchParams(location.search).get("check")?.trim() ?? "";
+  return v && v.length <= 2048 ? v : null;
+})();
+
 export function App() {
   const session = useSession();
   const [theme, setTheme] = useState(storage.theme);
-  const [inspecting, setInspecting] = useState(false);
-  const closeInspector = useCallback(() => setInspecting(false), []);
+  const [inspecting, setInspecting] = useState(CHECK_PARAM !== null);
+  // The link's address fills only the first opening; closing drops it from the address bar too.
+  const [probe, setProbe] = useState(CHECK_PARAM);
+  const closeInspector = useCallback(() => {
+    setInspecting(false);
+    setProbe(null);
+    const url = new URL(location.href);
+    if (url.searchParams.has("check")) {
+      url.searchParams.delete("check");
+      history.replaceState(history.state, "", url);
+    }
+  }, []);
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     storage.saveTheme(next);
@@ -57,7 +73,7 @@ export function App() {
       </main>
 
       <ConsentDialog session={session} />
-      {inspecting && <Inspector session={session} onClose={closeInspector} />}
+      {inspecting && <Inspector session={session} onClose={closeInspector} probe={probe} />}
     </div>
   );
 }
