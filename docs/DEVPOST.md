@@ -66,6 +66,7 @@ Paper & Pipeline Verifier checks the claims of a research paper against the pape
 ## Accomplishments that we're proud of
 
 - Verdicts a reader can check, with evidence down to the line of code.
+- A live model, end to end: on 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter, with our own key) ran the four agents on the sample paper on the public site in 265 seconds. It read the paper and the analysis code through the site actions, recomputed numbers with the sandboxed statistics tools, looked up the record on OpenAlex after consent, and published a 10-claim report that finds all five planted problems (the wrong percentage, the impossible mean age, the p value halved by a one-tailed test, the non-significant F test and the code's exclusion rule) and passes the one correctly reported correlation.
 - Real errors in real papers: on 34 open-access papers from ten journals, the keyless rule-based check found 6 printed results whose p value does not match its own test statistic (for example χ²(2) = 8.63 printed with p < .001, where the statistic gives p = .013), and no false contradictions. Of the 33 eta squared values it also checked on the Effect Size MCP server, 31 agree with their F test and 2 are left to the reader, one of them partial η² = 0.76 printed with F(1, 46) = 141.49, which gives 0.7547: wrong if rounded once, possible if rounded to 0.755 first.
 - An agent network built for both directions: it calls a partner site on another origin with consent and private-context rules at each hop, and publishes files the specification's reference runtime accepts, so other sites can call it.
 - Peer code that runs isolated from the internet, the page and the visitor's key.
@@ -121,7 +122,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6과 10은 2026-12-21 공개 사이트, 7-8은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20)(장당 약 0.6 MB, 권장 한도 5 MB 이하). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280)로 키 없이 찍은 PNG다(1-6과 10은 2026-12-21 공개 사이트, 7-8은 2026-12-20 배포한 것과 같은 빌드를 로컬에서, 9는 2026-12-20). 11만 실제 모델 실행 화면이라 1920x1080이다(장당 약 0.6 MB, 권장 한도 5 MB 이하). 필수 칸 "Screenshot of your website"에는 `1-evidence-code-line.png`를 올린다(논문, 에이전트 그래프, 활동 로그, 보고서가 한 화면에 모두 보인다).
 
 | 파일 | 캡션 |
 | - | - |
@@ -135,3 +136,4 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `8-effect-size-mcp.png` | `Without a key, the fifth sample question sends an effect size check to our MCP server on another origin after three consent prompts; the answer quotes the server's results (d = 0.541–0.544 for t(58) = 2.10, 53.9% power).` |
 | `9-pdf-input.png` | `Open PDF reads a paper's text layer in the browser with pdf.js and fills the paste box to check before use; nothing is uploaded. Here the fictional sample paper, saved as a PDF.` |
 | `10-rule-check-pasted.png` | `Without a key, a pasted paper gets a labelled rule-based check: its reported p values are recomputed in the browser, and each eta squared printed after an F test is checked on our MCP server after consent. Here a short made-up paste; one eta squared does not fit its F test.` |
+| `11-live-model.png` | `A live model (a free NVIDIA Nemotron model through OpenRouter, with the visitor's own key) ran the four agents on the sample paper on the public site: the report finds all five planted problems. The key stays in the browser and goes only to the provider.` |
