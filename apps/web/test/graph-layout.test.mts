@@ -2,7 +2,7 @@
 // width sets the zoom and the text size. A joining node's edge must not cross a tool node.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STATIC_POS, PARTNER_POS, latePosition, widthOf, type Box, type Kind } from "../src/lib/graph-layout.ts";
+import { STATIC_POS, PARTNER_POS, joinOrder, latePosition, widthOf, type Box, type Kind } from "../src/lib/graph-layout.ts";
 
 const staticBoxes = (): Box[] => [...Object.entries(STATIC_POS).map(([k, p]) => ({ ...p, kind: (k.startsWith("tool:") ? "tool" : "agent") as Kind })), { ...PARTNER_POS, kind: "network" }];
 const right = (b: Box) => b.x + widthOf(b.kind);
@@ -60,4 +60,14 @@ test("a site called by the lead still goes one row down, and a caller left of th
   const peer = join(placed, "network", lead);
   assert.equal(peer.y, STATIC_POS["agent:evidence_verifier"]!.y);
   assert.deepEqual(latePosition(placed, "network", undefined, 0), { x: 84, y: 0 });
+});
+
+test("nodes that join during a run are placed in the order the run reached them", () => {
+  // A partner site called before the helper agent was placed after it, because helper agents were
+  // always placed first; when the helper joined, the site moved.
+  const late: Array<[string, string]> = [["agent:effect_size_checker", "helper"], ["net:https://other.example#x", "site"]];
+  const edges = ["agent:verification_lead->agent:evidence_verifier", "agent:evidence_verifier->net:https://other.example#x", "agent:evidence_verifier->agent:effect_size_checker"];
+  assert.deepEqual(joinOrder(late, edges).map(([k]) => k), ["net:https://other.example#x", "agent:effect_size_checker"]);
+  // A node no edge names yet keeps its place after the ones that have been reached.
+  assert.deepEqual(joinOrder([["a", 1], ["b", 2], ["c", 3]], ["x->c", "c->a"]).map(([k]) => k), ["c", "a", "b"]);
 });
