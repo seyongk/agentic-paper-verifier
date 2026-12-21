@@ -156,7 +156,8 @@ export function findPercentages(text: string): ReportedPercentage[] {
       const [count, total] = order === "count-total" ? [a, b] : [b, a];
       if (!(total > 0) || count > total) continue;
       // "more than 2/3 (66.2%)", "nearly 1/4 (23.8%)": a rounded fraction, not a count of a sample.
-      if (total <= 10 && /(?<![A-Za-z])(?:than|about|around|approximately|approx\.?|almost|nearly|over|under|roughly|some|least|most|to|~|≈|>|<)\s{0,3}(?:the\s)?$/i.test(text.slice(Math.max(0, m.index - 20), m.index))) continue;
+      const lead = text.slice(Math.max(0, m.index - 20), m.index);
+      if (/(?<![A-Za-z])(?:about|around|approximately|approx\.?|almost|nearly|roughly|~|≈)\s{0,3}(?:the\s)?$/i.test(lead) || (total <= 10 && /(?<![A-Za-z])(?:than|over|under|some|least|most|to|>|<)\s{0,3}(?:the\s)?$/i.test(lead))) continue;
       out.push({ kind: "percentage", count, total, percent: m[3]!, text: collapse(m[0]), index: m.index });
     }
   }

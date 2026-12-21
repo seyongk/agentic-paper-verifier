@@ -216,6 +216,8 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 /** A verdict on printed numbers (one that names them in `checks`) reads as the report labels it. */
 const statusWords = (item: Record<string, unknown>) =>
   hasText(item["checks"]) && item["status"] === "contradicted" ? "numbers disagree" : hasText(item["checks"]) && item["status"] === "supported" ? "numbers agree" : String(item["status"]);
+/** "2 numbers disagree", but "1 with numbers that disagree". */
+export const countLabel = (n: number, label: string) => `${n} ${n === 1 ? label.replace(/^numbers /, "with numbers that ") : label}`;
 /** How many items have each value of `key`, in order of first appearance: "5 contradicted, 1 supported". */
 const tally = (items: Record<string, unknown>[], key: string) => {
   const counts = new Map<string, number>();
@@ -223,7 +225,7 @@ const tally = (items: Record<string, unknown>[], key: string) => {
     const k = key === "status" ? statusWords(item) : String(item[key]);
     counts.set(k, (counts.get(k) ?? 0) + 1);
   }
-  return [...counts].map(([k, n]) => `${n} ${k}`).join(", ");
+  return [...counts].map(([k, n]) => countLabel(n, k)).join(", ");
 };
 // The claim kinds and verdict statuses this site's agents are told to use (paper_verifier.network.json).
 const KINDS = new Set(["quantitative", "comparative", "causal", "methodological", "reproducibility"]);

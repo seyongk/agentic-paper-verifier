@@ -30,6 +30,9 @@ test("a ratio outside or off the center of its interval, and limits the wrong wa
   // The interval of the log ratio printed beside the ratio: ln 1.67 = 0.513 is its middle.
   assert.match(check("1.670", "0.021", "1.005", "=", ".041").explanation, /interval of the log ratio; for the ratio itself that is 1\.02 to 2\.73\.$/);
   assert.doesNotMatch(check("1.62", "1.12", "1.33").explanation, /log ratio/);
+  assert.match(check("1.2", "0.20", "0.24").explanation, /middle of the interval, 0\.22, fits the logarithm of the ratio, 0\.182, allowing for rounding/);
+  assert.match(check("1.003", "0.002", "0.004").explanation, /that is 1\.002 to 1\.004\.$/);
+  assert.match(check("1.2", "1.27", "1.21").explanation, /outside them only by rounding/);
   // Some papers print every interval from high to low.
   assert.equal(check("1.16", "1.31", "1.04").status, "reversed");
   assert.equal(check("1.57", "1.06", "1.65").status, "asymmetric");
@@ -84,6 +87,7 @@ test("coarse limits: a lower limit of 0, and rounding ranges are jointly possibl
 
 test("a rounded fraction is not a count of a sample", () => {
   assert.deepEqual(findReportedNumbers("More than 2/3(66.2%) of participants had one."), []);
+  assert.deepEqual(findReportedNumbers("Nearly 1/20 (4.8%) of participants reported symptoms."), []);
   assert.equal(findReportedNumbers("It failed in 2/3 (66.7%) of animals.").length, 1);
   assert.equal(findReportedNumbers("More than 41/60 (68.3%) did.").length, 1);
 });
