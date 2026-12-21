@@ -154,6 +154,7 @@ whether a reported result is consistent, but not have its own paper read.
 | `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, tests in `test/` |
 | `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
 | `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
+| `apps/free-model` | A rate-limited free-model endpoint, a Cloudflare Worker the model settings offer when it is switched on |
 | `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |
 | `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
 | `docs/ARCHITECTURE.md` | The contracts: published files, runtime API, safety rules, modes and deployment |

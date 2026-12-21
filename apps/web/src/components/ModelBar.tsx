@@ -1,6 +1,7 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { ChevronRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import type { ProviderId } from "@apv/core";
+import { fetchFreeModelStatus, type FreeModelStatus } from "../lib/free-model.ts";
 import { PROVIDERS, presetOf, providerForKey } from "../lib/providers.ts";
 import type { Session } from "../session.ts";
 import { Button, cx } from "./ui.tsx";
@@ -19,6 +20,16 @@ export function ModelBar({ session }: { session: Session }) {
   const [key, setKey] = useState("");
   // The key-free explanation is one line until "More" opens it, so the first screen and the report stay in view.
   const [moreFor, setMoreFor] = useState<string | null>(null);
+  const shared = settings.provider === "publisher" && !!apiKey;
+  // Asked once, when the visitor first opens these settings; the Worker answers only while it is switched on.
+  const [opened, setOpened] = useState(false);
+  const [free, setFree] = useState<FreeModelStatus | null>(null);
+  useEffect(() => {
+    if (!opened) return;
+    const c = new AbortController();
+    void fetchFreeModelStatus(c.signal).then(setFree);
+    return () => c.abort();
+  }, [opened]);
   const keyFree = mode !== "live";
   const brief = keyFree && moreFor !== mode;
   const toggle = keyFree && (
@@ -45,7 +56,7 @@ export function ModelBar({ session }: { session: Session }) {
 
   return (
     <div className="border-b border-line bg-surface-2/60 px-3 py-2">
-      <details className="group/key">
+      <details className="group/key" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
         <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] font-medium text-fg [&::-webkit-details-marker]:hidden">
           <ChevronRight className="size-3.5 shrink-0 text-muted transition-transform group-open/key:rotate-90 motion-reduce:transition-none" aria-hidden />
           <KeyRound className="size-3.5 shrink-0 text-muted" aria-hidden />
@@ -97,6 +108,14 @@ export function ModelBar({ session }: { session: Session }) {
             Save key
           </Button>
         </form>
+        {free && !shared && (
+          <p className="mt-1.5 flex flex-col items-start gap-1.5 text-[11.5px] text-muted">
+            <Button type="button" variant="secondary" size="sm" className="h-7" onClick={() => session.useSharedModel(free.model)}>
+              Use the shared free model
+            </Button>
+            <span>No key needed, limited per day ({free.remaining_today} requests left today for all visitors; a full check takes about 18). The paper text goes through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep prompts.</span>
+          </p>
+        )}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
           <label className="flex items-center gap-1">
             <span>Model</span>
@@ -121,7 +140,7 @@ export function ModelBar({ session }: { session: Session }) {
           )}
           {apiKey && (
             <button type="button" onClick={session.forgetKey} className="ml-auto text-muted hover:text-bad">
-              Forget key
+              {shared ? "Stop using it" : "Forget key"}
             </button>
           )}
         </div>
@@ -130,7 +149,7 @@ export function ModelBar({ session }: { session: Session }) {
         {mode === "live" ? <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : <Sparkles className="mt-px size-3.5 shrink-0" aria-hidden />}
         {mode === "live" ? (
           <span>
-            Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. Your key stays in this browser and goes only to the provider.
+            Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. {shared ? "The paper text goes through our server to the model's provider; use is limited per day. A reload ends this." : "Your key stays in this browser and goes only to the provider."}
           </span>
         ) : brief ? (
           <span>
