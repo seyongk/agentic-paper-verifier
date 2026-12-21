@@ -2,10 +2,37 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, Square } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
+import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
-import { Badge, Button, Panel } from "./ui.tsx";
+import { Badge, Button, Panel, cx } from "./ui.tsx";
+
+function Spans({ parts }: { parts: Inline[] }) {
+  return parts.map((p, i) => (p.kind === "bold" ? <strong key={i} className="font-semibold">{p.text}</strong> : p.kind === "code" ? <code key={i} className="rounded bg-surface px-1 font-mono text-[12px]">{p.text}</code> : p.text));
+}
+
+/** A model's answer with its bold, code, lists and headings drawn rather than shown as symbols. */
+function Prose({ text, className }: { text: string; className?: string }) {
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  return (
+    <div className={cx("space-y-1.5 text-[13px] leading-5 wrap-break-word", className)}>
+      {blocks.map((b, i) =>
+        b.kind === "p" ? (
+          <p key={i} className="whitespace-pre-wrap">{b.lines.map((l, j) => (<span key={j}>{j > 0 && <br />}<Spans parts={l} /></span>))}</p>
+        ) : b.kind === "h" ? (
+          <p key={i} className="font-semibold"><Spans parts={b.text} /></p>
+        ) : b.kind === "pre" ? (
+          <pre key={i} className="max-h-48 overflow-auto rounded bg-surface p-2 font-mono text-[11.5px] leading-4 whitespace-pre-wrap">{b.text}</pre>
+        ) : b.kind === "ul" ? (
+          <ul key={i} className="list-disc space-y-0.5 pl-4">{b.items.map((it, j) => <li key={j}><Spans parts={it} /></li>)}</ul>
+        ) : (
+          <ol key={i} className="list-decimal space-y-0.5 pl-6">{b.items.map((it, j) => <li key={j} value={b.numbers[j]}><Spans parts={it} /></li>)}</ol>
+        ),
+      )}
+    </div>
+  );
+}
 
 const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
 
@@ -80,7 +107,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
           ) : (
             <div key={m.id} data-message={m.id} className="space-y-2">
               <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
-                <p className="text-[13px] leading-5 whitespace-pre-wrap wrap-break-word">{m.text}</p>
+                <Prose text={m.text} />
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
@@ -92,7 +119,7 @@ export function ChatPanel({ session, className }: { session: Session; className?
         )}
         {running && (
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
-            {live && <p className="mb-1 text-[13px] leading-5 whitespace-pre-wrap wrap-break-word">{live}</p>}
+            {live && <Prose text={live} className="mb-1" />}
             <p className="flex items-center gap-2 text-[12px] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
               {working}…
