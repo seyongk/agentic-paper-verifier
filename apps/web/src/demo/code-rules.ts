@@ -32,6 +32,8 @@ interface Line {
   line: number;
   /** The line without a trailing comment, for matching. */
   code: string;
+  /** `code` with what is inside quotes blanked: a function named in a string is not called. */
+  bare: string;
   /** The line as written, for quoting. */
   text: string;
 }
@@ -42,9 +44,9 @@ const ABOUT_TESTS = /\btests?\b|\bp[- ]?values?\b|\bsignifican|α|\balpha\b|\bhy
 const ONE_SIDED_TEXT = /\b(?:one[- ]?(?:tailed|sided)|directional (?:test|hypothes[ie]s))\b/i;
 /** Calls of significance tests in SciPy, pingouin, statsmodels, R and MATLAB; not power or sample-size functions. */
 const TEST_CALL = /\b(?:ttest\w*|t\.test|wilcox(?:on)?\w*|mannwhitneyu|ranksums|cor\.test|pearsonr|spearmanr|kendalltau|binomtest|binom\.test|prop\.test|ztest|signrank|ranksum|permutation_test)\s*\(/i;
-const POWER_CALL = /\b(?:pwr\.[\w.]+|power\.[\w.]+|\w*solve_power|sampsizepwr|power_\w+)\s*\(/i;
+const POWER_CALL = /\b(?:pwr\.[\w.]+|power\.[\w.]+|\w*_power|sampsizepwr|power_\w+)\s*\(/i;
 /** One-sided tests as SciPy, pingouin, statsmodels, R and MATLAB write them. */
-const ONE_SIDED_CODE = /\balternative\s*=\s*["'](?:greater|less|larger|smaller|g|l)["']|["']tail["']\s*,\s*["']?(?:right|left|1|-1)\b|\btails?\s*=\s*(?:1\b|["']one[-_ ]?(?:sided|tailed)["'])/i;
+const ONE_SIDED_CODE = /\balternative\s*=\s*["'](?:greater|less|larger|smaller|g|l)["']|\bTail\s*=\s*["'](?:right|left)["']|["']tail["']\s*,\s*["']?(?:right|left|1|-1)\b|\btails?\s*=\s*(?:1\b|["']one[-_ ]?(?:sided|tailed)["'])/i;
 
 /** A number 1 to 5 followed by SD or standard deviations. */
 const SD_TEXT = /(?<![\d.])([1-5](?:\.\d{1,2})?)\s*(?:SDs?\b|S\.D\.|standard deviations?\b)/gi;
@@ -78,18 +80,54 @@ const MATLAB = /\.m$/i;
 /** The line without a trailing comment outside quotes: # or //; in a .m file also % and the text
  *  after a ... continuation. There a ' right after a name, a number, a closing bracket or another '
  *  is a transpose and not a quote, '' inside a char array is a quote, and \ escapes nothing. */
-function stripComment(text: string, matlab: boolean): string {
+function stripComment(text: string, matlab: boolean, slashComments: boolean): { code: string; bare: string } {
   let quote = "";
+  let fString = false;
+  let braces = 0;
+  let bare = "";
+  const escaped = (i: number) => {
+    let n = 0;
+    while (text[i - 1 - n] === "\\") n++;
+    return n % 2 === 1;
+  };
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (quote) {
-      if (c !== quote || (text[i - 1] === "\\" && !(matlab && quote === "'"))) continue;
-      if (matlab && text[i + 1] === quote) i++;
-      else quote = "";
-    } else if (c === '"' || (c === "'" && !(matlab && /[\w)\]}.']/.test(text[i - 1] ?? "")))) quote = c;
-    else if (c === "#" || (c === "/" && text[i + 1] === "/") || (matlab && (c === "%" || text.startsWith("...", i)))) return text.slice(0, i);
+      // Inside a Python f-string's braces is code: f"{ttest_ind(a, b, alternative='greater')}".
+      // "{{" is a literal brace; quotes inside braces do not close the string.
+      if (fString && c === "{") {
+        if (braces || text[i + 1] !== "{") {
+          braces++;
+          bare += c;
+        } else {
+          bare += "  ";
+          i++;
+        }
+        continue;
+      }
+      if (braces) {
+        if (c === "}") braces--;
+        bare += c;
+        continue;
+      }
+      if (c !== quote || (escaped(i) && !matlab)) {
+        bare += " ";
+        continue;
+      }
+      if (matlab && text[i + 1] === quote) {
+        bare += "  ";
+        i++;
+        continue;
+      }
+      quote = "";
+    } else if (c === '"' || (c === "'" && !(matlab && /[\w)\]}.']/.test(text[i - 1] ?? "")))) {
+      quote = c;
+      fString = !matlab && /(?:^|[^\w])(?:[fF][rR]?|[rR][fF])$/.test(text.slice(Math.max(0, i - 3), i));
+      braces = 0;
+    } else if (c === "#" || (slashComments && c === "/" && text[i + 1] === "/") || (matlab && (c === "%" || text.startsWith("...", i)))) return { code: text.slice(0, i), bare };
+    bare += c;
   }
-  return text;
+  return { code: text, bare };
 }
 
 /** Code lines, without comment lines or Python docstrings, whose words are prose. */
@@ -97,6 +135,8 @@ function codeLines(paper: PaperDocument): Line[] {
   const out: Line[] = [];
   for (const file of paper.code ?? []) {
     const matlab = MATLAB.test(file.path) || /^(?:matlab|octave)$/i.test(file.language ?? "");
+    // In Python, R and Julia // is an operator (floor division), not a comment.
+    const slashComments = !/\.(?:py|ipynb|r|jl)$/i.test(file.path) && !/^(?:python|r|julia)$/i.test(file.language ?? "");
     let docstring = false;
     let block = 0;
     file.content.split("\n").forEach((text, i) => {
@@ -110,7 +150,7 @@ function codeLines(paper: PaperDocument): Line[] {
       const inDoc = docstring;
       if (triple % 2 === 1) docstring = !docstring;
       if (inDoc || triple || COMMENT.test(text)) return;
-      out.push({ path: file.path, line: i + 1, code: stripComment(text, matlab), text: text.trim().slice(0, 160) });
+      out.push({ path: file.path, line: i + 1, ...stripComment(text, matlab, slashComments), text: text.trim().slice(0, 160) });
     });
   }
   return out;
@@ -138,7 +178,10 @@ export function codeFindings(paper: PaperDocument, mention: Mention): CodeFindin
   const out: CodeFinding[] = [];
   const read = (hs: Line[]) => hs.map((h) => ({ path: h.path, line: h.line }));
 
-  const oneSided = lines.filter((l) => TEST_CALL.test(l.code) && !POWER_CALL.test(l.code) && ONE_SIDED_CODE.test(l.code));
+  // The one-sided option is matched on the line as written (its value is quoted), but it must start
+  // outside a string, so "alternative='greater'" in a label is not an argument.
+  const optionInCode = (l: Line) => [...l.code.matchAll(new RegExp(ONE_SIDED_CODE.source, "gi"))].some((m) => l.bare[m.index] !== " ");
+  const oneSided = lines.filter((l) => TEST_CALL.test(l.bare) && !POWER_CALL.test(l.bare) && optionInCode(l));
   const twoSided = oneSided.length ? sentence(paper, TWO_SIDED_TEXT, (s) => ABOUT_TESTS.test(s), NOT_OWN_ANALYSIS) : null;
   if (twoSided) {
     const h = oneSided[0]!;

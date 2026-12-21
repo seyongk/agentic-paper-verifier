@@ -595,6 +595,9 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["a trailing comment", 'res = stats.ttest_ind(a, b)  # alternative="greater"'],
     ["a docstring", 'def f():\n    """Use stats.ttest_ind(a, b, alternative="less") for directional tests."""\n    return 1'],
     ["an unused options dict", 'OPTIONS = dict(alternative="greater")'],
+    ["a test call in a log message", 'log.info("ran stats.ttest_ind(a, b, alternative=\'greater\')")'],
+    ["a statsmodels power function", 'n = ttest_power(0.5, nobs=30, alpha=0.05, alternative="larger")'],
+    ["a one-sided option in a label", 'p = ttest_ind(a, b).pvalue; label = "alternative=\'greater\'"'],
     ["a count of outliers", "n_outliers = 2\noutlier_count = 3"],
     ["a plotting interval", "ax.errorbar(x, m, yerr=2*sd)\nax.fill_between(x, m - 1*sd, m + 1*sd)"],
     ["a significance cutoff", "sig = abs(t_stat) > 1.96\nif abs(delta) < 1: pass"],
@@ -626,6 +629,10 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     expect((await m("[h,p] = ttest(x, y, ... 'Tail','right' was the old call")) === undefined, "text after a ... continuation is a comment");
     expect((await m("%{\n[h,p] = ttest(x, y, 'Tail', 'right');\n%}\n[h,p] = ttest(x, y);")) === undefined, "a %{ %} block is a comment");
     expect((await m("%{\n%{\n%}\n[h,p] = ttest(x, y, 'Tail', 'right');\n%}")) === undefined, "nested %{ %} blocks are one comment");
+    expect((await m("fprintf(\"ttest(x,'Tail','right')\\n\")")) === undefined, "a test call written in a string is not a call");
+    expect((await m("[h,p] = ttest(x, y, 'Tail', 'right'); disp('done')")) === "contradicted", "a real call next to a string is still read");
+    expect((await m("[h,p] = ttest(x, y, Tail=\"right\");")) === "contradicted", "MATLAB name=value Tail is read");
+    expect((await m("d = \"C:\\data\\\"; [h,p] = ttest(x, y, 'Tail', 'right');")) === "contradicted", "a backslash escapes nothing in a MATLAB double-quoted string");
     expect((await m("parts = strsplit(f, '\\'); [h,p] = ttest(x, y); % 'Tail','right'")) === undefined, "a backslash does not escape a MATLAB quote");
     expect((await m("fprintf('it''s 50% done\\n'); [h,p] = ttest(x,y,'Tail','right');")) === "contradicted", "a '' escape keeps the char array open");
   }
@@ -634,6 +641,12 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     const p = { ...parsePlainTextPaper("A study\n\nIntroduction\nSmith (2010) reported two-tailed tests of the effect.\n\nMethods\nWe ran the script.\n\nResults\nIt worked."), code: [{ path: "a.py", language: "python", content: 'res = stats.ttest_ind(a, b, alternative="greater")' }] };
     expect((await run(p)).verdicts["K1"] === undefined, "two-tailed tests described in the introduction are not this paper's");
   }
+  for (const [label, content] of [
+    ["a call inside f-string braces", 'print(f"p={stats.ttest_ind(a, b, alternative=\'greater\').pvalue:.3f}")'],
+    ["a call after a string ending in an escaped backslash", 'out = "results\\\\"; t, p = ttest_ind(a, b, alternative="greater")'],
+    ["a call after floor division", 'n = len(a) // 2; t, p = ttest_ind(a[:n], b, alternative="greater")'],
+    ["a call after a quoted option", 'print("alternative=\'less\'"); t, p = ttest_ind(a, b, alternative="greater")'],
+  ] as const) expect((await codeK(content))["K1"] === "contradicted", `${label} is read (${(await codeK(content))["K1"]})`);
   expect((await codeK('res = stats.ttest_ind(a, b, alternative="greater")'))["K1"] === "contradicted", "a one-sided test call against two-tailed tests is contradicted");
   expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
 }
