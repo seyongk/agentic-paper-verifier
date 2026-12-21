@@ -99,7 +99,6 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 2026-12-21 심사위원 패널 2회차(설명문·Real paper·갤러리 변경 뒤, `scripts/judge-eval.sh`): Fable 5.2 25/40, Opus 5.5 25/40, Astra 28/40, 셋 모두 10-20위. 1회차 후보에 더해 새로 나온 것, 시간 대비 효과 순:
 - 실제 논문에서 코드와 Methods 비교: PLOS ONE·R Soc Open Sci 중 코드가 공개된 논문 2-3편을 실제 모델로 돌려 /real-papers 셋째 절로 낸다(셋 모두, 가장 큰 점수 폭)
 - 표의 개수로 χ² 다시 계산: statcheck가 못 하는 검사. 2026-12-21 확인: 실제 논문 예시의 성별 표(실험 12/28, 대조 14/21, N = 75)는 Pearson χ²(1) = 0.82(Yates 0.44)인데 2.47로 인쇄돼 있다(두 값 모두 유의하지 않아 결론은 같다). 규칙을 만들면 공개 사이트의 Real paper 화면에 실제 논문의 새 오류가 실리므로 사용자 승인 뒤에 한다
-- 갤러리 2, 5-8번은 접기 전의 키 입력 줄을 보인다(내용은 그대로 맞음). 다시 찍을 때 접힌 줄로 맞춘다
 
 2026-12-21 심사 관점 전체 검토 7회차(공개 사이트 13장면, 독립 검토자 추정 점수: 기술 8, 디자인 7, 영향 6, 아이디어 7)에서 나온 것, 시간 대비 효과 순(실행 중 그래프가 사라지는 결함과 대본의 과장 3건은 고쳤다):
 
@@ -291,6 +290,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] PMC 불러오기의 간헐 실패를 고쳤다(2026-12-21). 공개 사이트 자동 실행 10번 중 2번이 "Failed to fetch"로 멈췄다(배포 직후). 같은 시각 curl 15번은 두 호스트 모두 200과 CORS 헤더라 재현되지 않았고, 원인 후보는 CORS 헤더 없는 한도 응답이다(확인 못 함). 네트워크 오류·429·5xx면 1.5초 뒤 한 번 더 요청하고, 그래도 안 되면 호스트 이름을 밝힌 안내문을 보인다. 회귀 시험(이전 코드에서 실패), Codex(gpt-6.3-astra) P1 1건(대기 중 취소 무시, 화면에 취소 경로는 없음)은 대기 뒤 취소 확인으로 반영
 - [x] 심사위원 패널 4회차와 바로 고친 것(2026-12-21 17시). 점수: Fable 25/40, Opus 28/40(4-12위), Astra 28/40. Opus 1순위: 실제 논문 예제의 η²(.022)는 Wilks' Λ에서 나온 값(1 − Λ^(1/2) = .0217)과 맞는데 "numbers disagree"로 세어, 오인쇄 F 하나를 두 번 셌다. 이제 F가 자기 p와 맞지 않고 Λ가 p와 η²를 함께 뒷받침하면 η²는 판단 필요(근거 문장 그대로)다. 실제 논문 보고서는 3 disagree → 2 disagree + 1 판단 필요. 기존 말뭉치에서 바뀌는 문장은 이 하나뿐(Wilks와 η²가 함께 있는 문장 검색). 과장 문구도 고쳤다: "the F is the typo, and the conclusion holds" → "likely misprint, … recomputing from Wilks' lambda still gives a significant result", DEVPOST "three of them change significance" → 두 연구 결과가 .05를 넘고 그중 하나는 Λ가 F를 가리킴, 영상 끝 장면을 DOI로 PubMed Central 논문 열기로. 갤러리 1번을 다시 찍었다. 회귀 시험 2개(이전 코드에서 실패), Codex 2회: 1차 P1 5건 중 4건 반영(F가 p와 맞으면 내리지 않음 등), 격자 문제는 이전부터라 기각, 2차 P1 2건 중 ARCHITECTURE 문장 반영, 설계와 다른 분할 문제는 개선 후보에. 나머지 패널 제안(코드 대 Methods 실측, 녹화된 실제 실행 재생, 첫 화면 접기, 다른 팀 연결)은 위 후보에 이미 있다
 - [x] 키 입력 줄을 접었다(2026-12-21, 패널 4회차 Opus·Astra 디자인 제안). 공급자·키·모델 칸이 닫힌 `<details>` "Use your own model · optional; the key stays in your browser"(키 저장 뒤 "Change your model or key · 공급자") 안에 있고, 모드 줄(Zero-Key Demo, Rule-based, Live)은 그대로 보인다. 적합성 검사기 코드를 읽어 확인: 표시는 보일 때만 쓰고, 없으면 요약에 "model" 등이 있는 닫힌 `<details>` 하나를 열어 키 칸을 찾는다. 로컬 적합성 검사 두 번 PASS(0 FAIL, "typed its key in the key field its search found"), 이전과 항목별 결과가 HTTPS(로컬)만 다르다. 영상 대본 자동 실행 통과(§6 6 of 6, 콘솔 오류 0), 1920x1280 라이트·다크 닫힘·열림·저장 화면. 답 문구 "in the model bar"를 "under “Use your own model”"로. ARCHITECTURE 계약 표를 고쳤다. 갤러리 1번을 다시 찍었다. Codex(gpt-6.3-astra): P0/P1 없음
+- [x] 갤러리 2, 6, 8번을 접힌 키 줄로 다시 찍었다(2026-12-21, 공개 사이트, 1536x1024 확대 125%, 같은 흐름). 7번(§6, Inspector가 덮음)과 5번(대화상자 확대)은 키 줄이 보이지 않아 그대로다. 콘솔 오류는 예제 논문의 가상 DOI에 대한 OpenAlex 404 하나(의도된 응답)
 
 ## 열린 결정
 
