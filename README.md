@@ -172,4 +172,4 @@ whether a reported result is consistent, but not have its own paper read.
 
 ## License
 
-No license has been chosen yet.
+MIT. See [LICENSE](LICENSE).
