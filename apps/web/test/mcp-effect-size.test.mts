@@ -159,15 +159,21 @@ const cases: [string, () => Promise<void>][] = [
   }],
   // A multivariate F's partial η² follows from F the same way (Wilks: 1 − √.640 = .200 = 20/(20 + 80)), so naming
   // MANOVA or Wilks' Λ does not excuse a larger one: here .30 is an error.
+  // Λ = .900 backs p = .005 and η² = .100, but F(2, 100) = 5.500 also gives p = .005: no F finding names the F, so the η² stays contradicted.
+  ["rule-based check: a MANOVA eta squared that only Λ backs stays contradicted when the F agrees with its p", async () => {
+    const manova = parsePlainTextPaper(["Groups", "Results", "A MANOVA on two outcomes yielded Wilks’ Λ = .900, F(2, 100) = 5.500, p = .005, partial η² = .100."].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", manova);
+    assert.deepEqual([status(report).C1, status(report).C2], ["supported", "contradicted"]);
+  }],
   ["rule-based check: a MANOVA's eta squared larger than its F allows is still contradicted", async () => {
     const manova = parsePlainTextPaper(["Groups", "Results", "A MANOVA comparing three groups on two outcomes yielded Wilks’ Λ = .640, F(4, 80) = 5.00, p = .001, partial η² = .30."].join("\n"));
     const { report } = await run(true, true, "Verify the key claims of this paper.", manova);
     assert.equal(status(report).C2, "contradicted");
   }],
   // The "Real paper" button's excerpt (doi:10.3389/fpsyg.2025.1612768, listed at /real-papers) through the keyless check.
-  ["rule-based check on the real-paper excerpt: its two printed mismatches and the eta squared its F does not allow", async () => {
+  ["rule-based check on the real-paper excerpt: its two printed mismatches, and an eta squared that only the misprinted F disagrees with", async () => {
     const { report, res } = await run(true, true, "Verify the key claims of this paper.", REAL_PAPER);
-    assert.match(res.answer, /checked 4 items\. 3 have printed numbers that disagree with each other \(C1, C2, C3\)\. 1 (?:is consistent|could not be checked) \(R1\)\./, res.answer);
+    assert.match(res.answer, /checked 4 items\. 2 have printed numbers that disagree with each other \(C1, C2\)\. 1 needs a reader's judgement \(C3\)\. 1 (?:is consistent|could not be checked) \(R1\)\./, res.answer);
     const v = Object.fromEntries(report!.verdicts.map((x) => [x.claim_id, x]));
     assert.equal(v["C1"]!.status, "contradicted");
     assert.match(v["C1"]!.rationale, /chi2\(1\) = 2\.47 gives p = 0\.1160/);
@@ -177,7 +183,8 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577 .*reported p = 0\.049\. The sentence also prints Wilks’ Λ = 0\.957.*If the design has 2 outcomes and an effect with 2 df, Rao's F\(4, 436\) = 2\.42 and p = 0\.0477; over the rounding of Λ, p runs from 0\.0\d+ to 0\.0\d+, consistent after rounding with the printed p = 0\.049.*printed F is the number that disagrees/);
     assert.doesNotMatch(v["C2"]!.rationale, /changes significance/);
     assert.doesNotMatch(v["C2"]!.evidence.join(" "), /changes significance/);
-    assert.equal(v["C3"]!.status, "contradicted");
+    // The η² disagrees only with the F that C2 already names as the misprint, and agrees with Λ: one misprint, not two (judge panel 4, 2026-12-21).
+    assert.equal(v["C3"]!.status, "inconclusive");
     assert.match(v["C3"]!.rationale, /partial η² = 0\.021.*less than the reported 0\.022.*Wilks’ Λ = 0\.957 if the design has 2 outcomes and an effect with 2 df: 1 − Λ\^\(1\/2\) = 0\.0217/);
     assert.doesNotMatch(report!.summary, /changes? significance/);
     assert.ok(report!.verdicts.filter((x) => x.claim_id.startsWith("C")).every((x) => x.checks), "every number verdict names its numbers");

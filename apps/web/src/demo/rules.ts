@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -431,10 +431,15 @@ function multivariateNote(sentence: string, x: TestNumber, at: number): string |
   return m ? `The sentence also prints “${m[0]}”, ${SIGNIFICANCE_UNDECIDED}` : null;
 }
 
-/** An eta squared that disagrees with its F, where the Wilks' Λ printed right before that F backs the p and this eta squared (wilksBlame). */
+/**
+ * An eta squared that disagrees with its F, where the Wilks' Λ printed right before that F backs the p and this
+ * eta squared (wilksBlame), and the F itself disagrees with its p: only then does the F's own finding name the F.
+ */
 function wilksEtaNote(sentence: string, at: number): string | null {
   const blame = wilksBlame(sentence, at);
   if (!blame?.fit) return null;
+  const { test: x } = resultAt(sentence, at);
+  if (!x || checkReportedP({ test: x.test, value: x.value, ...(x.df1 !== undefined ? { df1: x.df1 } : {}), ...(x.df2 !== undefined ? { df2: x.df2 } : {}), reportedP: x.reportedP, comparator: x.comparator }).consistent) return null;
   const { w, fit } = blame;
   const s = Number.isInteger(fit.s) ? String(fit.s) : fit.s.toFixed(2);
   return `It agrees with the sentence's ${w[0]} if the design has ${effectWords(fit)}: 1 − Λ^(1/${s}) = ${fit.etaSquared.toFixed(4)}. If so, the printed F is the number that disagrees.`;
@@ -542,12 +547,15 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         const own = ROBUST_F_EVIDENCE.exec(c.text);
         const robust = e.status === "inconsistent" && (own || paperRobustF);
         const wording = own ? `Its sentence has the words “${own[0]}”` : paperRobustF ? `The paper has the words “${paperRobustF.words}” (${paperRobustF.cite})` : "";
+        // Where the sentence's Wilks' Λ gives this eta squared (and the printed p), the F is the odd one out; the F's own
+        // finding reports it, so this one is not counted as a second disagreement.
+        const wilks = e.status === "inconsistent" && !robust ? wilksEtaNote(c.text, numbersAt(c.text, c.numbers, occurrence)) : null;
         findings.push({
           claim_id: c.id,
-          status: e.status === "inconsistent" && !robust ? "contradicted" : "inconclusive",
+          status: e.status === "inconsistent" && !robust && !wilks ? "contradicted" : "inconclusive",
           rationale: robust
             ? `${e.explanation} ${wording}; check whether this F is such a test, whose eta squared comes from the sums of squares rather than from F.`
-            : [e.explanation ?? "", e.status === "inconsistent" ? wilksEtaNote(c.text, numbersAt(c.text, c.numbers, occurrence)) : null].filter(Boolean).join(" "),
+            : [e.explanation ?? "", wilks].filter(Boolean).join(" "),
           evidence: [cite(c), tool(e.explanation ?? ""), ...(robust && !own && paperRobustF ? [paperRobustF.cite] : [])],
         });
       }
