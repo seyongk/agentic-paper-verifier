@@ -164,6 +164,9 @@ export function findMeans(text: string): ReportedMean[] {
 // A semicolon may start another effect's statistics, so it does not count.
 // Only these spellings: generalized (η²G) and omega squared are other measures, and words in between need reading.
 /** Wording for an F that is not an ANOVA F on its sums of squares, so an eta squared need not follow from it (checkEtaSquared). */
+// Multivariate wording (MANOVA, Wilks, Pillai, Hotelling, Roy) does not belong here: for the F each of those
+// criteria is converted to, F·df1/(F·df1 + df2) equals its partial η² (1 − Λ^(1/s), V/s, …), so a mismatch
+// means the printed F and the statistic disagree (a test in mcp-effect-size.test.mts holds this).
 export const ROBUST_F_EVIDENCE = /(?<![A-Za-z])(?:welch|brown[\s\-‐‑–]{1,3}forsythe|satterthwaite|kenward[\s\-‐‑–]{1,3}roger|mixed[\s\-‐‑–]{1,3}(?:effects?[\s\-‐‑–]{1,3})?models?|linear[\s\-‐‑–]{1,3}mixed|robust[\s\-‐‑–]{1,3}anova)(?![A-Za-z])/i;
 const ETA_AFTER = new RegExp(String.raw`^${S},${S}(?:partial${S})?(?:η|eta)${S}(?:p${S})?(?:2|²|\^2|-?squared)${S}(?:p${S})?=${S}(0?\.\d{1,4})(?!\d|\.\d)`, "i");
 

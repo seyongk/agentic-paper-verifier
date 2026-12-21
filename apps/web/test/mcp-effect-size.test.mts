@@ -156,6 +156,13 @@ const cases: [string, () => Promise<void>][] = [
     assert.deepEqual(status(report), { C1: "supported", C2: "inconclusive" });
     assert.match(report!.verdicts[1]!.rationale, /less than the reported \.20.*Its sentence has the words “Welch”; check whether this F is such a test/);
   }],
+  // A multivariate F's partial η² follows from F the same way (Wilks: 1 − √.640 = .200 = 20/(20 + 80)), so naming
+  // MANOVA or Wilks' Λ does not excuse a larger one: here .30 is an error.
+  ["rule-based check: a MANOVA's eta squared larger than its F allows is still contradicted", async () => {
+    const manova = parsePlainTextPaper(["Groups", "Results", "A MANOVA comparing three groups on two outcomes yielded Wilks’ Λ = .640, F(4, 80) = 5.00, p = .001, partial η² = .30."].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", manova);
+    assert.equal(status(report).C2, "contradicted");
+  }],
   ["rule-based check: at most 8 eta squared values go to the server, and the DOI lookup still runs", async () => {
     const many = parsePlainTextPaper(["Recall", "doi:10.1234/abcd.5678", "Results", Array.from({ length: 9 }, (_, i) => `Effect ${i + 1}: F(1, 58) = 4.41, p = .040, η²p = .07.`).join(" ")].join("\n"));
     mcpRequests = 0;
