@@ -38,12 +38,13 @@ const nodeExecutor: CodedToolExecutor = {
     return JSON.parse(JSON.stringify(new Tool().invoke(job.args)));
   },
 };
+const purposes: string[] = [];
 const counts: Record<string, number> = {};
 const order: string[] = [];
 const runtime = new AgentRuntime({
   pageOrigin: "http://localhost:5173",
   router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
-  consent: { request: async (r) => { console.log("  [consent]", r.kind, r.origin, "|", r.purpose.slice(0, 90)); return { approved: true, scope: "once" }; } },
+  consent: { request: async (r) => { purposes.push(r.purpose); console.log("  [consent]", r.kind, r.origin, "|", r.purpose.slice(0, 90)); return { approved: true, scope: "once" }; } },
   limits: resolveLimits({ maxStepsPerAgent: 12 }),
   actions,
   peerPolicy: site.manifest.peer_policy,
@@ -75,6 +76,9 @@ console.log("coded tool runs:", codedRuns, "bundle:", network.codedTools);
 assert.deepEqual(runs.map((r) => r.status), ["completed", "completed"]);
 assert.equal((report as any)?.verdicts?.map((v: any) => `${v.claim_id}:${v.status}`).join(" "), "C1:contradicted C2:contradicted C3:supported C4:contradicted C5:contradicted C6:contradicted C7:inconclusive C8:unverifiable");
 assert.equal(codedRuns, 5, "coded tool runs");
+// The Zero-Key demo has no AI model; the partner consent once said "with your current AI model" (judge-view review 7).
+const peerPurpose = purposes.find((p) => p.includes("methods_critic"));
+assert.ok(peerPurpose && !/\bmodel\b/i.test(peerPurpose), String(peerPurpose));
 assert.match(runs[1]!.answer, /^Methods Critic, a partner agent site, reviewed the design/);
 // The partner network is loaded only after the visitor agreed to contact it.
 const asked = order.indexOf("consent peer_network http://localhost:5174");

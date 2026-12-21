@@ -1,20 +1,20 @@
 import { useEffect, useRef } from "react";
 import { Globe2, Network, Plug, ShieldAlert } from "lucide-react";
 import type { ConsentKind } from "@apv/core";
-import { shortPurpose } from "../lib/consent-text.ts";
+import { runsOn, shortPurpose } from "../lib/consent-text.ts";
 import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Button, JsonView } from "./ui.tsx";
 
 const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: string }> = {
-  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser on your model. That site gets no key and no private context." },
+  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}. That site gets no key and no private context." },
   mcp_discovery: { title: "Connect to an MCP server?", icon: Plug, body: "The server is asked which tools it offers." },
   mcp_call: { title: "Call a tool on an MCP server?", icon: Plug, body: "The arguments below are sent to that server." },
   third_party_fetch: { title: "Contact a third-party service?", icon: Globe2, body: "This page's tool sends the request below to that service." },
   action_confirm: { title: "Confirm this action?", icon: ShieldAlert, body: "This action cannot be undone." },
 };
 
-const SELF_AS_PEER = { title: "Load this site's agent network as a caller would?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser on your model, the way another site's page would run them." };
+const SELF_AS_PEER = { title: "Load this site's agent network as a caller would?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}, the way another site's page would run them." };
 
 /**
  * The runtime asks before contacting another origin and before irreversible actions. A
@@ -66,7 +66,7 @@ export function ConsentDialog({ session }: { session: Session }) {
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-3">
           <div className="text-[11px] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
           <div className="mt-0.5 font-mono text-[13px] break-all text-peer">{request.origin}</div>
-          <p className="mt-2 text-[12px] leading-[18px] text-muted">{copy.body}</p>
+          <p className="mt-2 text-[12px] leading-[18px] text-muted">{copy.body.replace("{runs}", runsOn(session.runMode))}</p>
           {request.detail !== undefined && (
             <details className="mt-2">
               <summary className="cursor-pointer text-[12px] text-muted">Details</summary>
