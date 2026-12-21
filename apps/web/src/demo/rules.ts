@@ -652,7 +652,10 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   }
   if (paper.doi) findings.push(recordFinding(result(after, "vrecord"), paper));
   for (const { reads: _, ...f } of code) findings.push(f);
-  return { text: JSON.stringify(findings, null, 2) };
+  // A number verdict names its numbers, so the log reads it as the report does: "numbers disagree", not a verdict on the conclusion.
+  const numbersOf = new Map(claims.filter((c) => c.kind === "quantitative").map((c) => [c.id, c.numbers]));
+  const out = findings.map((f) => (numbersOf.has(f.claim_id) && !formatOnly(f) ? { ...f, checks: numbersOf.get(f.claim_id) } : f));
+  return { text: JSON.stringify(out, null, 2) };
 }
 
 /**

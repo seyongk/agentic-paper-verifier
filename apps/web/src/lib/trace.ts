@@ -213,10 +213,16 @@ const flat = (s: string) => s.replace(/\s+/g, " ").trim();
 const isObject = (v: unknown): v is Record<string, unknown> => typeof v === "object" && v !== null && !Array.isArray(v);
 const hasText = (v: unknown): v is string => typeof v === "string" && v.trim() !== "";
 const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
+/** A verdict on printed numbers (one that names them in `checks`) reads as the report labels it. */
+const statusWords = (item: Record<string, unknown>) =>
+  hasText(item["checks"]) && item["status"] === "contradicted" ? "numbers disagree" : hasText(item["checks"]) && item["status"] === "supported" ? "numbers agree" : String(item["status"]);
 /** How many items have each value of `key`, in order of first appearance: "5 contradicted, 1 supported". */
 const tally = (items: Record<string, unknown>[], key: string) => {
   const counts = new Map<string, number>();
-  for (const item of items) counts.set(String(item[key]), (counts.get(String(item[key])) ?? 0) + 1);
+  for (const item of items) {
+    const k = key === "status" ? statusWords(item) : String(item[key]);
+    counts.set(k, (counts.get(k) ?? 0) + 1);
+  }
   return [...counts].map(([k, n]) => `${n} ${k}`).join(", ");
 };
 // The claim kinds and verdict statuses this site's agents are told to use (paper_verifier.network.json).

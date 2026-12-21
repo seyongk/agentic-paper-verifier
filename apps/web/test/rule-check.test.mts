@@ -570,6 +570,8 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     const rows = logRows(r.events, r.network).filter((x) => x.title === "Evidence & Code Verifier finished" || x.title === "Evidence & Code Verifier returned");
     for (const row of rows) expect(String(row.data ?? "").length > 4000 && /^\d+ verdicts: /.test(row.detail ?? ""), `“${row.title}” reads the long output as a verdict count (${String(row.data ?? "").length} chars: ${row.detail?.slice(0, 60)})`);
     expect(rows.length === 2, `both the finished and the returned row are there (${rows.length})`);
+    // The log said "3 contradicted" where the report said "numbers disagree" (judge panel, 2026-12-21).
+    for (const row of rows) expect(/numbers disagree/.test(row.detail ?? "") && /\d+ contradicted/.test(row.detail ?? ""), `number verdicts read as the report labels them, code findings keep their status (${row.detail})`);
   }
 
   const say = (from: string, to: string) => ({ ...sample, sections: sample.sections.map((s) => ({ ...s, text: s.text.replace(from, to) })) });
