@@ -1,0 +1,46 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",system-ui,sans-serif;padding:56px 64px;position:relative}
+h1{font-size:46px;letter-spacing:-.5px}
+.sub{font-size:24px;color:#475569;margin-top:10px;max-width:1700px;line-height:1.35}
+.funnel{position:absolute;left:64px;top:220px;width:1180px}
+.step{display:flex;align-items:center;margin-bottom:24px}
+.bar{min-height:150px;padding-top:14px!important;padding-bottom:14px!important;border-radius:16px;display:flex;flex-direction:column;justify-content:center;padding:0 28px;color:#0f172a;border:2px solid #93c5fd;background:#eff6ff}
+.bar b{font-size:40px;letter-spacing:-.5px}
+.bar span{font-size:20px;color:#334155;margin-top:4px;line-height:1.3}
+.s1{width:1180px}.s2{width:1060px}.s3{width:940px}.s4{width:820px;border-color:#fca5a5;background:#fef2f2}.s5{width:740px;border-color:#f59e0b;background:#fff7ed}
+.s4 b{color:#b91c1c}.s5 b{color:#b45309}
+.side{position:absolute;left:1300px;width:556px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:22px 26px}
+.side h2{font-size:26px}
+.side p{font-size:20px;color:#334155;margin-top:10px;line-height:1.4}
+.side code{font-family:"DejaVu Sans Mono",monospace;font-size:18px;background:#f1f5f9;border-radius:6px;padding:1px 6px}
+.ex{top:220px;border-color:#fca5a5;background:#fef2f2}
+.ex h2{color:#b91c1c}
+.sc{top:560px}
+.dev{top:830px}
+.foot{position:absolute;left:64px;top:1180px;font-size:19px;color:#64748b}
+</style></head><body>
+<h1>40 papers the rules never saw: what the keyless check found</h1>
+<div class="sub">No model and no key: fixed rules recompute the p values of the printed test results they recognize, and we read every mismatch in its paper. The rules that counted these were fixed before the run.</div>
+
+<div class="funnel">
+<div class="step"><div class="bar s1"><b>40 papers</b><span>drawn at random (seed 20261221) from the first 200 PubMed Central hits for 2025 open-access papers mentioning a t test or ANOVA in four journals, after removing the 34 we built on</span></div></div>
+<div class="step"><div class="bar s2"><b>75 test results in 11 papers</b><span>recomputed; the rules recomputed no result in the other 29 papers</span></div></div>
+<div class="step"><div class="bar s3"><b>11 mismatches in 4 papers</b><span>a printed p that its own statistic and df do not give, even allowing for rounding</span></div></div>
+<div class="step"><div class="bar s4"><b>3 change significance at .05</b><span>2 study results and 1 model-fit test</span></div></div>
+<div class="step"><div class="bar s5"><b>1 names the likely misprint</b><span>the Wilks' Λ printed beside an F agrees with its p (check added after this run)</span></div></div>
+</div>
+
+<div class="side ex"><h2>Reported significant, recomputes as not</h2>
+<p>A published Results section prints <code>t(149) = 1.301, p = .044</code>. That t with 149 df gives <b>p = .195</b>.</p>
+<p>Every row, with its DOI and a link that reopens the paper in the checker: agentic-paper-verifier.pages.dev/real-papers</p></div>
+
+<div class="side sc"><h2>Against statcheck 1.6.1</h2>
+<p>It flags 7 of the 11. It cannot read the other 4, which are written as χ² with a superscript two.</p>
+<p>19 more results, in a paper that names a Bonferroni correction, are left to the reader by our rules.</p></div>
+
+<div class="side dev"><h2>The 34 papers we built on</h2>
+<p>229 results recomputed in 23 papers, 6 mismatches. statcheck flags 20 there: our 6, 10 our rules leave to the reader with a reason, 1 past our 40-number limit and 3 it misreads.</p></div>
+
+<div class="foot">A mismatch says printed numbers disagree, not which one is wrong or whether the conclusion holds.</div>
+</body></html>
