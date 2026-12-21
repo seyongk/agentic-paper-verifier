@@ -3,26 +3,128 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Six printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
-    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in 34 open-access papers, with each printed result and its recomputed p value." />
+    <title>Printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
+    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/real-papers.css" />
   </head>
   <body>
     <main>
       <p class="back"><a href="/">← Paper &amp; Pipeline Verifier</a></p>
-      <h1>Six printed p values that do not match their test statistics</h1>
+      <h1>Printed p values that do not match their test statistics</h1>
       <p>
-        We ran the site's keyless rule-based check on 34 open-access papers from ten journals, the same papers we used to develop its rules. It recomputed 229 reported test
-        results in 23 of them (the other 11 print no degrees of freedom to recompute from). For the six results below, the p value printed in the paper does not match the test
-        statistic printed next to it, even allowing for rounding. We read each one in the paper. statcheck 1.6.1, the standard tool for this check, flags the same six.
+        Each row is a result printed in an open-access paper whose p value does not match the test statistic and degrees of freedom printed next to it, even allowing for
+        rounding. The site's keyless rule-based check found them, and we read each one in the paper.
       </p>
       <p>
-        A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. Eight
-        more results differ only in papers that name a multiple-comparison correction, and two fit only a one-tailed test; the check leaves those to the reader and does
-        not list them here.
+        A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. The
+        check leaves results that a named multiple-comparison correction or a one-tailed test could explain to the reader, and they are not listed here.
       </p>
 
+      <h2>40 papers we did not use to build the rules</h2>
+      <p>
+        Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
+        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. statcheck 1.6.1, the standard tool for this check, flags the seven that are not
+        written as χ² with a superscript two; it does not read those four.
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Paper</th>
+              <th scope="col">Section</th>
+              <th scope="col">Printed in the paper</th>
+              <th scope="col">Recomputed p</th>
+              <th scope="col">Significance at α = .05</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a></td>
+              <td>Participants</td>
+              <td><code>χ2 (1, N = 75) = 2.47, p = 0.125</code></td>
+              <td>0.1160</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.3389/fpsyg.2025.1612768" rel="noreferrer noopener">doi:10.3389/fpsyg.2025.1612768</a></td>
+              <td>Results</td>
+              <td><code>F (4, 436) = 2.304, p = 0.049</code></td>
+              <td>0.0577</td>
+              <td class="flip">Changes</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a></td>
+              <td>Results</td>
+              <td><code>F(4,235) = 4.215, p = 0.006</code></td>
+              <td>0.0026</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a></td>
+              <td>Results</td>
+              <td><code>F(6,233) = 1.719, p = 0.703</code></td>
+              <td>0.1173</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a></td>
+              <td>Results</td>
+              <td><code>F(8,231) = 6.76, p = 0.009</code></td>
+              <td>5.8 × 10⁻⁸</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
+              <td>Measures</td>
+              <td><code>χ²(51) = 72.45, p &lt;.01</code></td>
+              <td>0.0258</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
+              <td>Measures</td>
+              <td><code>χ²(20) = 28.63, p &lt;.05</code></td>
+              <td>0.0953</td>
+              <td class="flip">Changes</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
+              <td>Measures</td>
+              <td><code>χ²(116) = 152.87, p &lt;.01</code></td>
+              <td>0.0124</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a></td>
+              <td>Results</td>
+              <td><code>χ²(252) = 318.42, p &lt;.001</code></td>
+              <td>0.0029</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03823-5" rel="noreferrer noopener">doi:10.1186/s40359-025-03823-5</a></td>
+              <td>Results</td>
+              <td><code>t (160) = -0.864, p= 0.377</code></td>
+              <td>0.3889</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1186/s40359-025-03823-5" rel="noreferrer noopener">doi:10.1186/s40359-025-03823-5</a></td>
+              <td>Results</td>
+              <td><code>t (149) = 1.301, p= 0.044</code></td>
+              <td>0.1953</td>
+              <td class="flip">Changes</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>34 papers we used to build the rules</h2>
+      <p>
+        From ten journals. The check recomputed 229 test results in 23 of them (the other 11 print no degrees of freedom to recompute from) and found these six. statcheck
+        1.6.1 flags the same six.
+      </p>
       <div class="table">
         <table>
           <thead>
@@ -83,9 +185,9 @@
 
       <h2>How to check a row</h2>
       <p>
-        Recompute the p value from the printed statistic and degrees of freedom with any statistics package (the upper tail of the F or χ² distribution), or copy the
-        paper's text into the site's Paste box and run "Verify the key claims of this paper." without a key. We read the papers' full texts from PubMed Central's
-        open-access subset in December 2026.
+        Recompute the p value from the printed statistic and degrees of freedom with any statistics package (the upper tail of the F or χ² distribution, two-tailed for t),
+        or copy the paper's text into the site's Paste box and run "Verify the key claims of this paper." without a key. We read the papers' full texts from PubMed
+        Central's open-access subset in December 2026.
       </p>
     </main>
   </body>
