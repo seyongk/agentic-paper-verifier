@@ -1,5 +1,5 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, Paperclip, ScrollText, X } from "lucide-react";
+import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, ListChecks, Paperclip, ScrollText, X } from "lucide-react";
 import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -8,6 +8,7 @@ import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize, readingLabel } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
+import { BatchDialog } from "./BatchDialog.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
 
 type Reading = { active: boolean; by: string };
@@ -42,6 +43,7 @@ function useReadings(session: Session) {
 export function PaperPanel({ session, className }: { session: Session; className?: string }) {
   const { paper } = session;
   const [pasting, setPasting] = useState(false);
+  const [batching, setBatching] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [code, setCode] = useState<PaperCodeFile[]>([]);
@@ -202,7 +204,10 @@ export function PaperPanel({ session, className }: { session: Session; className
               </Button>
             </form>
             <p role="status" className={cx("text-[11.5px] leading-[17px]", fetchNote?.warn ? "text-warn" : "text-muted")}>
-              {fetchNote?.text ?? "Your browser reads the full text from PubMed Central at NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}
+              {fetchNote?.text ?? "Your browser reads the full text from PubMed Central at NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}{" "}
+              <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline disabled:opacity-50" onClick={() => setBatching(true)} disabled={!session.network}>
+                <ListChecks className="size-3" aria-hidden /> Check a list of papers
+              </button>
             </p>
             <div className="flex flex-wrap items-center gap-1.5">
               <Button size="sm" onClick={() => pdfPicker.current?.click()} disabled={session.running || readingPdf}>
@@ -343,6 +348,7 @@ export function PaperPanel({ session, className }: { session: Session; className
           <p className="p-4 text-[13px] text-muted">No paper loaded.</p>
         )}
       </div>
+      {batching && <BatchDialog session={session} onClose={() => setBatching(false)} />}
     </Panel>
   );
 }

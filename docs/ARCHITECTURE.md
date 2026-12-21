@@ -260,6 +260,14 @@ A link to `/?paper=<PMCID or DOI>` opens the Paste view with that identifier and
 button once on load; `/real-papers` links each row's paper this way, so a reader can rerun the
 rules on it.
 
+"Check a list of papers" ([`batch.ts`](../apps/web/src/lib/batch.ts), `BatchDialog.tsx`) opens up to
+20 papers this way, about one a second for NCBI's limit of three requests a second without a key,
+and runs each through the same runtime, network and rules as the page's rule-based check. It
+declines every consent request without asking, so it contacts only NCBI: the OpenAlex and MCP
+verdicts read "unverifiable". A DOI and a PMCID of the same paper are checked once. The CSV quotes
+every cell and prefixes one that starts with `=`, `+`, `-` or `@`, so a spreadsheet does not run
+a paper's text as a formula.
+
 The provider is detected from the key's prefix and can be changed in the provider
 select:
 
