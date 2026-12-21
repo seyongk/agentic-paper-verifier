@@ -95,6 +95,11 @@ expect(pastedSample.doi === DEMO_PAPER.doi, "DOI taken from the header");
   expect(report.verdicts.every((x: any) => x.claim_id === "R1" || x.evidence.some((e: string) => /^(check_p_value|check_percentage|grim_check)/.test(e))), "sample: every verdict is a recomputed number or the record");
   expect(/fits? only a one-tailed test \(C\d+(?:, C\d+)*\)/.test(report.summary) && /planned one-tailed/.test(report.summary), `sample: summary names the one-tailed fit (${report.summary.slice(0, 200)})`);
   expect(verdicts["R1"] === "unverifiable", "sample: DOI not in OpenAlex -> unverifiable");
+  // The abstract and the results print F(2, 116) = 2.91 and r(58) = −.31 both: one verdict each, quoting both places.
+  for (const re of [/F\(2, 116\) = 2\.91/, /r\(58\) = .\.31/]) {
+    const hits = report.verdicts.filter((x: any) => x.evidence.some((e: string) => re.test(e)));
+    expect(hits.length === 1 && hits[0].evidence.filter((e: string) => re.test(e) && /^[^:“]+: “/.test(e)).length === 2 && /printed again in “/.test(hits[0].rationale), `sample: ${re.source} printed twice is one verdict (${hits.length})`);
+  }
   expect(/without a model/.test(report.summary) && report.title.startsWith("Rule-based check:"), "sample: report says it ran without a model");
   expect(/rule-based check/.test(res.answer), "sample: answer names the rule-based check");
 }
@@ -489,6 +494,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(c1(body)?.status === "supported" && c1(body).evidence[0].startsWith("Results:"), `text after a body table caption is cited under Results (${c1(body)?.evidence[0]})`);
   const manuscript = await run(parsePlainTextPaper(head + "\nMethod\nParticipants completed three Stroop blocks.\n\nResults\nInterference was smaller after practice than before, t(29) = 2.10, p = .13 (see Table 1).\n\nDiscussion\nPractice may reduce interference.\n\nReferences\nStroop, J. R. (1935). Studies of interference in serial verbal reactions. Journal of Experimental Psychology, 18, 643-662.\n\nTable 1\nPairwise comparisons of interference between blocks\nBlock 1 vs. Block 2: t(29) = 2.10, p = .13\nBlock 1 vs. Block 3: t(29) = 3.40, p = .006\nBlock 2 vs. Block 3: t(29) = 1.20, p = .48\nNote. p values are Bonferroni-corrected for three comparisons.\n"));
   const ms = manuscript.report.verdicts.filter((x: any) => /^C/.test(x.claim_id));
+  // A table row may be a different comparison from a text sentence with the same numbers: both stay.
   expect(ms.length === 4 && ms.every((x: any) => x.status === "inconclusive") && ms.slice(1).every((x: any) => x.evidence[0].startsWith("Table 1:")), `a table after the references is read and its note quoted (${ms.map((x: any) => x.status).join(",")})`);
 }
 
@@ -649,6 +655,19 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   ] as const) expect((await codeK(content))["K1"] === "contradicted", `${label} is read (${(await codeK(content))["K1"]})`);
   expect((await codeK('res = stats.ttest_ind(a, b, alternative="greater")'))["K1"] === "contradicted", "a one-sided test call against two-tailed tests is contradicted");
   expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
+}
+
+// 25. Only an abstract repeating a body result is joined to it (review cases, 2026-12-21): two
+// experiments or two contrasts with the same numbers are two results.
+{
+  const nums = (r: any, re: RegExp) => r.report.verdicts.filter((x: any) => x.evidence.some((e: string) => re.test(e)));
+  const twoStudies = await run(parsePlainTextPaper("Two studies\n\nExperiment 1\nGroup A remembered more words, t(40) = 2.50, p = .017.\n\nExperiment 2\nWith a new sample, Group B was slower, t(40) = 2.50, p = .017.\n"));
+  const summaryOf = await run({ ...parsePlainTextPaper("x"), title: "Two studies", sections: [{ id: "s1", heading: "Summary of Experiment 1", text: "Group A remembered more words, t(40) = 2.50, p = .017." }, { id: "s2", heading: "Experiment 2", text: "With a new sample, Group B was slower, t(40) = 2.50, p = .017." }] } as PaperDocument);
+  expect(nums(summaryOf, /t\(40\) = 2\.50/).length === 2, `a body section titled "Summary of …" is not an abstract (${nums(summaryOf, /t\(40\)/).length})`);
+  expect(nums(twoStudies, /t\(40\) = 2\.50/).length === 2, `the same numbers in two experiments are two verdicts (${nums(twoStudies, /t\(40\)/).length})`);
+  const contrasts = await run(parsePlainTextPaper("Contrasts\n\nAbstract\nBoth contrasts were reliable, t(29) = 2.10, p = .045.\n\nResults\nGroup A improved, t(29) = 2.10, p = .045. Group B also improved, t(29) = 2.10, p = .045.\n"));
+  const hits = nums(contrasts, /t\(29\) = 2\.10/);
+  expect(hits.length === 2 && /printed again in “Results” \(C2\), with the same check result\.$/.test(hits[0].rationale), `the abstract joins one Results copy and the second contrast stays (${hits.length}: ${hits[0]?.rationale.slice(-90)})`);
 }
 
 // 7. The sample paper itself still runs the scripted demo.
