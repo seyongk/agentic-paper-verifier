@@ -273,6 +273,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
   - PMC12531069 doi:10.3389/fpsyg.2025.1528172 (analysis.R)
   - PMC12533867 doi:10.1371/journal.pone.0326446 (EMT_Analysis.R)
   - PMC12606167 doi:10.1098/rsos.250917 (Parker_MS_R_Script_21.03.25.R)
+- [x] 제출 설명문 줄이기(2026-12-21, `f0b7115`, 패널 2회차 세 심사 모두 지적). About 본문을 2352단어에서 1694단어로 줄이고(28%), 흩어진 단서를 "Limits" 절 하나로 모으고, 차별점을 한 항목(코드 대 Methods, DOI 달린 보지 않은 논문 평가와 statcheck 비교, 다른 사이트가 부르는 검사)으로 묶고, 발견을 앞에 뒀다. Codex(gpt-6.3-astra, 이전·새 본문 대조)가 낸 과장 6건과 빠진 단서 6건을 모두 고쳤다("looks misprinted" 강도, 반올림 2건, 동의 범위, §6 범위, 공급자가 받는 것, OpenRouter만 완주, 다중비교 보정, .05, 리다이렉트). 갤러리 표와 캡션은 그대로다
 
 ## 열린 결정
 
