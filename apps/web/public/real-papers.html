@@ -1,0 +1,92 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Six printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
+    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in 34 open-access papers, with each printed result and its recomputed p value." />
+    <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
+    <link rel="stylesheet" href="/real-papers.css" />
+  </head>
+  <body>
+    <main>
+      <p class="back"><a href="/">← Paper &amp; Pipeline Verifier</a></p>
+      <h1>Six printed p values that do not match their test statistics</h1>
+      <p>
+        We ran the site's keyless rule-based check on 34 open-access papers from ten journals, the same papers we used to develop its rules. It recomputed 229 reported test
+        results in 23 of them (the other 11 print no degrees of freedom to recompute from). For the six results below, the p value printed in the paper does not match the test
+        statistic printed next to it, even allowing for rounding. We read each one in the paper. statcheck 1.6.1, the standard tool for this check, flags the same six.
+      </p>
+      <p>
+        A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. Eight
+        more results differ only in papers that name a multiple-comparison correction, and two fit only a one-tailed test; the check leaves those to the reader and does
+        not list them here.
+      </p>
+
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Paper</th>
+              <th scope="col">Section</th>
+              <th scope="col">Printed in the paper</th>
+              <th scope="col">Recomputed p</th>
+              <th scope="col">Significance at α = .05</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td><a href="https://doi.org/10.1525/collabra.57559" rel="noreferrer noopener">doi:10.1525/collabra.57559</a></td>
+              <td>Results</td>
+              <td><code>χ2(2) =8.63, p&lt;0.001</code></td>
+              <td>0.0134</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1525/collabra.57559" rel="noreferrer noopener">doi:10.1525/collabra.57559</a></td>
+              <td>Results</td>
+              <td><code>χ2(12) =10.82, p=0.005</code></td>
+              <td>0.5444</td>
+              <td class="flip">Changes</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1525/collabra.160692" rel="noreferrer noopener">doi:10.1525/collabra.160692</a></td>
+              <td>Results</td>
+              <td><code>F (1, 28) = 0.003, p = 0.909</code></td>
+              <td>0.9567</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.7554/eLife.62583" rel="noreferrer noopener">doi:10.7554/eLife.62583</a></td>
+              <td>Results</td>
+              <td><code>F(1,18282) = 10.7, p = 0.008</code></td>
+              <td>0.0011</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.1038/s41598-022-15864-6" rel="noreferrer noopener">doi:10.1038/s41598-022-15864-6</a></td>
+              <td>Statistical analysis</td>
+              <td><code>F(2.027, 8.109) = 16.130, p &lt; 0.001</code></td>
+              <td>0.0015</td>
+              <td>Unchanged</td>
+            </tr>
+            <tr>
+              <td><a href="https://doi.org/10.3389/fnhum.2022.1062168" rel="noreferrer noopener">doi:10.3389/fnhum.2022.1062168</a></td>
+              <td>Results</td>
+              <td><code>F(2,34) = 1.04, p = 0.35</code></td>
+              <td>0.3644</td>
+              <td>Unchanged</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
+      <h2>How to check a row</h2>
+      <p>
+        Recompute the p value from the printed statistic and degrees of freedom with any statistics package (the upper tail of the F or χ² distribution), or copy the
+        paper's text into the site's Paste box and run "Verify the key claims of this paper." without a key. We read the papers' full texts from PubMed Central's
+        open-access subset in December 2026.
+      </p>
+    </main>
+  </body>
+</html>
