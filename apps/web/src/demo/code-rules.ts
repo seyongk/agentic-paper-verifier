@@ -210,7 +210,7 @@ function codeLines(paper: PaperDocument): Line[] {
     const matlab = MATLAB.test(file.path) || /^(?:matlab|octave)$/i.test(file.language ?? "");
     // In Python, R and Julia // is an operator (floor division), not a comment.
     const slashComments = !/\.(?:py|ipynb|r|jl)$/i.test(file.path) && !/^(?:python|r|julia)$/i.test(file.language ?? "");
-    let docstring = false;
+    let docstring = "";
     let block = 0;
     file.content.split("\n").forEach((text, i) => {
       // MATLAB and Octave block comments, which nest: %{ … %} or #{ … #}, each marker alone on its line.
@@ -220,7 +220,7 @@ function codeLines(paper: PaperDocument): Line[] {
         return;
       }
       if (COMMENT.test(text) && !docstring) return;
-      const { read, open } = !matlab && (docstring || /"""|'''/.test(text)) ? blankTripleQuoted(text, docstring) : { read: text, open: false };
+      const { read, open } = !matlab && (docstring || /"""|'''/.test(text)) ? blankTripleQuoted(text, docstring) : { read: text, open: "" };
       docstring = open;
       if (!read.trim()) return;
       out.push({ path: file.path, line: i + 1, ...stripComment(read, matlab, slashComments), text: text.trim().slice(0, 160) });
@@ -231,18 +231,18 @@ function codeLines(paper: PaperDocument): Line[] {
 
 /**
  * The line with its triple-quoted strings (Python, Julia) blanked, and whether one is still open at
- * its end. Code before a docstring opens or after one closes stays: `res = ttest_ind(a, b)  """note"""`
+ * its end (the quote that opened it, or ""). Code before a docstring opens or after one closes stays: `res = ttest_ind(a, b)  """note"""`
  * is a call. Ordinary strings and a trailing # comment are passed over, so `"'''"` or `# """` opens nothing.
  */
-function blankTripleQuoted(text: string, inString: boolean): { read: string; open: boolean } {
+function blankTripleQuoted(text: string, openQuote: string): { read: string; open: string } {
   let read = "";
-  let quote = inString ? "any" : "";
+  let quote = openQuote;
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     const t = text.slice(i, i + 3);
     const triple = t === '"""' || t === "'''";
     if (quote.length !== 1 && quote) {
-      if (triple && (quote === "any" || quote === t)) {
+      if (quote === t) {
         quote = "";
         read += "   ";
         i += 2;
@@ -263,7 +263,7 @@ function blankTripleQuoted(text: string, inString: boolean): { read: string; ope
       break;
     } else read += c;
   }
-  return { read, open: quote.length === 3 };
+  return { read, open: quote.length === 3 ? quote : "" };
 }
 
 /** Where each call `re` finds starts and where its parentheses close (the line's end if they do not). */

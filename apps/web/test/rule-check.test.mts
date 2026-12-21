@@ -670,6 +670,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["a docstring after a line quoting both triple quotes", 'QUOTES = ("\'\'\'", \'"""\')\ndef f():\n    """Run\n    ttest_ind(a, b, alternative="less")."""\n    return 1'],
     ["a call in a string after a quoted triple", 's = "\'\'\'"; t = \'x\'; u = "ttest_ind(a, b, alternative=\'less\')"'],
     ["a docstring after a commented triple quote", 'x = 1  # """\ndef f():\n    """Run\n    ttest_ind(a, b, alternative="less")."""\n    return 1'],
+    ["a call in a \'\'\' docstring after a line holding only \"\"\"", "def f():\n    \'\'\'Example:\n    \"\"\"\n    ttest_ind(a, b, alternative='less')\n    \'\'\'\n    return 1"],
   ] as const) expect((await codeK(content))["K1"] === undefined, `${label}: no K1 (${(await codeK(content))["K1"]})`);
   {
     const jl = async (content: string) => {
