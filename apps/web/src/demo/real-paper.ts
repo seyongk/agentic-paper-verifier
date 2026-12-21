@@ -4,8 +4,8 @@ import type { PaperDocument } from "@apv/core/verifier";
  * Three paragraphs, verbatim, from a real open-access paper (CC BY 4.0; authors and full text at its DOI),
  * so a visitor can see the keyless rule-based check on published numbers. It is one of the 40 papers
  * listed at /real-papers that were not used to build the rules: two of its printed p values do not match
- * their test statistics, and one F test's p crosses .05. A mismatch says the printed numbers disagree,
- * not which of them is wrong (here Wilks' Λ = 0.957 fits p = .049 and η² = .022 better than F = 2.304 does).
+ * their test statistics. In the MANOVA sentence the printed Wilks' Λ = 0.957 gives p = .048 and η² = .022 as
+ * printed, so the rules name F = 2.304 as the number that disagrees (multivariateNote in rules.ts).
  */
 export const REAL_PAPER: PaperDocument = {
   id: "excerpt-fpsyg-2025-1612768",

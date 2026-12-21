@@ -250,3 +250,45 @@ export function checkPercentage(count: number, total: number, reportedPercent: s
       : `${count}/${total} = ${actual.toFixed(d + 1)}%, not ${reportedPercent}%.`,
   };
 }
+
+export interface WilksFit {
+  /** Outcomes (p) and effect df (q), with p · q = df1. */
+  outcomes: number;
+  effectDf: number;
+  /** Rao's s: the root Λ is taken to. */
+  s: number;
+  f: number;
+  /** F range implied by rounding of the printed Λ. */
+  fRange: [number, number];
+  p: number;
+  /** p range implied by rounding of the printed Λ. */
+  pRange: [number, number];
+  /** Multivariate partial η², 1 − Λ^(1/s). */
+  etaSquared: number;
+}
+
+/**
+ * Rao's F for a printed Wilks' Λ, for each way df1 splits into outcomes × effect df, taking the
+ * printed df2 as given. A paper prints F(df1, df2) converted from Λ, so these say which F and
+ * partial η² the Λ implies.
+ */
+export function wilksRaoF(lambda: string, df1: number, df2: number): WilksFit[] {
+  const l = Number(lambda);
+  if (!(l > 0 && l < 1) || !Number.isInteger(df1) || df1 < 1 || !(df2 > 0)) return [];
+  const half = 0.5 * 10 ** -decimalsOf(lambda);
+  const fits: WilksFit[] = [];
+  for (let p = 1; p <= df1; p++) {
+    if (df1 % p) continue;
+    const q = df1 / p;
+    const s = p * p + q * q - 5 > 0 ? Math.sqrt((p * p * q * q - 4) / (p * p + q * q - 5)) : 1;
+    const fOf = (x: number) => ((1 - x ** (1 / s)) / x ** (1 / s)) * (df2 / df1);
+    const f = fOf(l);
+    const pAt = (x: number) => pValue("F", fOf(Math.min(Math.max(x, 1e-12), 1)), df1, df2);
+    const a = pAt(l - half);
+    const b = pAt(l + half);
+    const fHi = fOf(Math.max(l - half, 1e-12));
+    const fLo = fOf(Math.min(l + half, 1));
+    fits.push({ outcomes: p, effectDf: q, s, f, fRange: [fLo, fHi], p: pValue("F", f, df1, df2), pRange: [Math.min(a, b), Math.max(a, b)], etaSquared: 1 - l ** (1 / s) });
+  }
+  return fits;
+}

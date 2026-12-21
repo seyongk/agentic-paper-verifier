@@ -166,14 +166,118 @@ const cases: [string, () => Promise<void>][] = [
   }],
   // The "Real paper" button's excerpt (doi:10.3389/fpsyg.2025.1612768, listed at /real-papers) through the keyless check.
   ["rule-based check on the real-paper excerpt: its two printed mismatches and the eta squared its F does not allow", async () => {
-    const { report } = await run(true, true, "Verify the key claims of this paper.", REAL_PAPER);
+    const { report, res } = await run(true, true, "Verify the key claims of this paper.", REAL_PAPER);
+    assert.match(res.answer, /checked 4 items\. 3 have printed numbers that disagree with each other \(C1, C2, C3\)\. 1 (?:is consistent|could not be checked) \(R1\)\./, res.answer);
     const v = Object.fromEntries(report!.verdicts.map((x) => [x.claim_id, x]));
     assert.equal(v["C1"]!.status, "contradicted");
     assert.match(v["C1"]!.rationale, /chi2\(1\) = 2\.47 gives p = 0\.1160/);
     assert.equal(v["C2"]!.status, "contradicted");
-    assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577.*this changes significance/);
+    // The sentence's Wilks' Λ = 0.957 gives Rao's F(4, 436) = 2.42, p = .048 and η² = .022: the printed F is the misprint,
+    // so the finding names it and does not say significance changes.
+    assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577 .*reported p = 0\.049\. The sentence also prints Wilks’ Λ = 0\.957.*If the design has 2 outcomes and an effect with 2 df, Rao's F\(4, 436\) = 2\.42 and p = 0\.0477; over the rounding of Λ, p runs from 0\.0\d+ to 0\.0\d+, consistent after rounding with the printed p = 0\.049.*printed F is the number that disagrees/);
+    assert.doesNotMatch(v["C2"]!.rationale, /changes significance/);
+    assert.doesNotMatch(v["C2"]!.evidence.join(" "), /changes significance/);
     assert.equal(v["C3"]!.status, "contradicted");
-    assert.match(v["C3"]!.rationale, /partial η² = 0\.021.*less than the reported 0\.022/);
+    assert.match(v["C3"]!.rationale, /partial η² = 0\.021.*less than the reported 0\.022.*Wilks’ Λ = 0\.957 if the design has 2 outcomes and an effect with 2 df: 1 − Λ\^\(1\/2\) = 0\.0217/);
+    assert.doesNotMatch(report!.summary, /changes? significance/);
+    assert.ok(report!.verdicts.filter((x) => x.claim_id.startsWith("C")).every((x) => x.checks), "every number verdict names its numbers");
+  }],
+  ["rule-based check: a Wilks' Λ that does not give the printed p, or another multivariate criterion, leaves which number is wrong to the reader", async () => {
+    const paper = parsePlainTextPaper(["Recall", "Results", "The interaction was significant, Wilks’ Λ = 0.80, F(4, 436) = 2.304, p = .049. The group effect was significant, Pillai’s trace = 0.05, F(2, 120) = 2.10, p = .02."].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", paper);
+    const [wilks, pillai] = report!.verdicts.filter((x) => x.claim_id.startsWith("C"));
+    assert.equal(wilks!.status, "contradicted");
+    assert.match(wilks!.rationale, /prints “Wilks’ Λ = 0\.80”, which F is converted from; which printed number is wrong needs reading/);
+    assert.match(pillai!.rationale, /prints “Pillai’s trace”, which F is converted from; which printed number is wrong needs reading/);
+    for (const x of [wilks!, pillai!]) assert.doesNotMatch(x.rationale, /changes significance/);
+  }],
+  ["rule-based check: the F is named only when Λ backs the p and no split of df1 gives the printed F, each F read with its own Λ", async () => {
+    const sentences = [
+      // 1 × 4 gives p = .0007 (the printed p), but 2 × 2 gives the printed F: either could be the misprint.
+      "A: Wilks’ Λ = .957, F(4, 436) = 2.422, p = .001.",
+      // Λ rounded to two decimals gives p from .039 to .100 for 2 × 2: significance is not settled by Λ.
+      "B: Wilks’ Λ = .96, F(4, 436) = 2.304, p = .049.",
+      // Two results: the second F fits its own Λ = .959, not the first sentence's .957.
+      "C: Wilks’ Λ = .957, F(4, 436) = 2.422, p = .048, and Wilks’ Λ = .959, F(4, 436) = 2.304, p = .049.",
+      // A univariate follow-up after a multivariate result is read as a plain F test.
+      "D: Wilks’ Λ = .957, F(4, 436) = 2.422, p = .048; the univariate test was F(1, 145) = 3.00, p = .02.",
+    ];
+    const paper = parsePlainTextPaper(["Recall", "Results", sentences.join(" ")].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", paper);
+    const v = report!.verdicts.filter((x) => x.claim_id.startsWith("C"));
+    const [a, b, , c2, , d2] = v;
+    for (const x of [a!, b!]) assert.match(x.rationale, /“Wilks’ Λ = \.9(?:57|6)”, which F is converted from; which printed number is wrong needs reading/, x.rationale);
+    assert.match(c2!.rationale, /“Wilks’ Λ = \.959”, which F is converted from; which printed number/, c2!.rationale);
+    assert.doesNotMatch(d2!.rationale, /Wilks|converted/, d2!.rationale);
+    assert.match(d2!.rationale, /changes significance/, d2!.rationale);
+    for (const x of v) assert.doesNotMatch(x.rationale, /printed F is the number that disagrees/, x.rationale);
+  }],
+  ["rule-based check, Wilks' Λ edge cases: a repeated η² reads its own Λ, p and η² must fit one split, Pillai above 1, p > .01, p = .00", async () => {
+    const sentences = [
+      // Two identical results with different Λ: the second Λ = .959 gives the printed F, so the second η² does not blame F.
+      "A: Wilks’ Λ = .957, F(4, 436) = 2.304, p = .049, η²p = .022, and Wilks’ Λ = .959, F(4, 436) = 2.304, p = .049, η²p = .022.",
+      // Only 1 × 4 fits p = .001 and only 2 × 2 fits η² = .022: no single correction of F reconciles them.
+      "B: Wilks’ Λ = .957, F(4, 436) = 2.304, p = .001, η²p = .022.",
+      // A Pillai's trace above 1 is still the statistic this F comes from.
+      "C: Pillai’s trace = 1.20, F(4, 436) = 2.304, p < .001.",
+      // p > .01 does not say which side of .05 the result is on.
+      "D: Wilks’ Λ = .960, F(2, 120) = 6.00, p > .01.",
+    ];
+    const paper = parsePlainTextPaper(["Recall", "Results", sentences.join(" ")].join("\n"));
+    const { report } = await run(true, true, "Verify the key claims of this paper.", paper);
+    const by = (re: RegExp) => report!.verdicts.filter((x) => re.test(x.claim) && x.claim_id.startsWith("C"));
+    const [, , , a4] = by(/^A:/);
+    assert.ok(a4 && /eta squared/.test(a4.checks ?? ""), JSON.stringify(by(/^A:/).map((x) => x.checks)));
+    assert.doesNotMatch(a4!.rationale, /printed F is the number that disagrees/, a4!.rationale);
+    for (const x of by(/^B:/)) assert.doesNotMatch(x.rationale, /printed F is the number that disagrees/, x.rationale);
+    const [c1] = by(/^C:/);
+    assert.match(c1!.rationale, /“Pillai’s trace”, which F is converted from/, c1!.rationale);
+    assert.doesNotMatch(c1!.rationale, /changes significance/);
+    const [d1] = by(/^D:/);
+    assert.doesNotMatch(d1!.rationale, /printed F is the number that disagrees|whether it is significant, agree/, d1!.rationale);
+    // Codex round 3: p and η² that no single Λ gives together; p < .02 (an inequality); ".04" after ".048"; p = .000 beside Λ; z = 2.8, p = .00.
+    const more = parsePlainTextPaper(["Recall", "Results", [
+      "E: Wilks’ Λ = .95, F(4, 436) = 2.304, p = .016, η²p = .023.",
+      "F: Wilks’ Λ = .95, F(4, 436) = 2.304, p < .02, η²p = .027.",
+      "G: Wilks’ Λ = .957, F(4, 436) = 2.304, p = .048, and F(4, 436) = 2.304, p = .04.",
+      "H: Wilks’ Λ = .900, F(4, 436) = 2.304, p = .000, η²p = .051.",
+    ].join(" ")].join("\n"));
+    const mv = (await run(true, true, "Verify the key claims of this paper.", more)).report!.verdicts.filter((x) => x.claim_id.startsWith("C"));
+    for (const x of mv.filter((v) => /^[EFH]:/.test(v.claim))) assert.doesNotMatch(x.rationale, /printed F is the number that disagrees/, `${x.claim_id} ${x.rationale}`);
+    const g2 = mv.filter((x) => /^G:/.test(x.claim))[1]!;
+    assert.doesNotMatch(g2.rationale, /Wilks/, g2.rationale);
+    const h = mv.find((x) => /^H:/.test(x.claim) && !/eta/.test(x.checks ?? ""))!;
+    assert.match(h.rationale, /cannot be exactly 0.*“Wilks’ Λ = \.900”, which F is converted from; which printed number is wrong needs reading/, h.rationale);
+    // Codex round 4: the same two-result sentence in two sections; η² after a semicolon; p = .000 whose F is far off.
+    const twice = "Wilks’ Λ = .9300, F(2, 100) = 2.00, p = .027, and Wilks’ Λ = .9615, F(2, 100) = 2.00, p = .027.";
+    const r4 = parsePlainTextPaper(["Recall", "Results", twice, "Discussion", twice, "Notes", "I: Wilks’ Λ = .9300, F(2, 100) = 2.00, p = .027; partial η² = .038. J: Wilks’ Λ = .8000, F(2, 100) = 2.00, p = .000."].join("\n"));
+    const v4 = (await run(true, true, "Verify the key claims of this paper.", r4)).report!.verdicts.filter((x) => x.claim_id.startsWith("C"));
+    const blamed = v4.filter((x) => /printed F is the number that disagrees/.test(x.rationale));
+    assert.equal(blamed.length, 2, "the first result of the sentence, in each section");
+    assert.ok(blamed.every((x) => /If the design has \d outcomes?/.test(x.rationale) && /Λ = \.9300/.test(x.rationale) && !/^I:/.test(x.claim)), JSON.stringify(blamed.map((x) => [x.claim_id, x.rationale])));
+    const j = v4.find((x) => /^I:.*J:/.test(x.claim) || /J: Wilks/.test(x.claim))!;
+    const jv = v4.filter((x) => /p = \.000/.test(x.checks ?? x.claim));
+    for (const x of jv) for (const t of [x.rationale, ...x.evidence]) assert.doesNotMatch(t, /changes significance|needs more decimals/, t);
+    assert.ok(j);
+    const zz = parsePlainTextPaper(["Recall", "Results", "The effect was z = 2.8, p = .00."].join("\n"));
+    const zr = (await run(true, true, "Verify the key claims of this paper.", zz)).report!;
+    assert.match(zr.verdicts.find((x) => x.claim_id === "C1")!.rationale, /is consistent, allowing for rounding of the printed statistic, with \.00/);
+    assert.match(zr.summary, /the printed statistic allows a p that rounds to it/);
+    const zero = parsePlainTextPaper(["Recall", "Results", "The effect was F(2, 120) = 6.00, p = .00."].join("\n"));
+    const z = (await run(true, true, "Verify the key claims of this paper.", zero)).report!.verdicts.find((x) => x.claim_id === "C1")!;
+    assert.match(z.rationale, /needs more decimals, such as p = 0\.003/, z.rationale);
+    assert.doesNotMatch(z.rationale, /p < \.001/, z.rationale);
+  }],
+  ["rule-based check: a p printed as 0 that its statistic rounds to is a reporting error, not numbers that disagree", async () => {
+    const paper = parsePlainTextPaper(["Recall", "Results", "The effect was large, F(2, 120) = 10.00, p = .000."].join("\n"));
+    const { report, res } = await run(true, true, "Verify the key claims of this paper.", paper);
+    const c1 = report!.verdicts.find((x) => x.claim_id === "C1")!;
+    assert.equal(c1.status, "contradicted");
+    assert.equal(c1.checks, undefined, "no checks label, so the page does not show it as numbers that disagree");
+    assert.match(report!.summary, /1 p value is printed as exactly 0, a reporting error, though the printed statistic allows a p that rounds to it \(C1\)/);
+    assert.match(c1.rationale, /APA style writes p < \.001/);
+    assert.doesNotMatch(report!.summary + res.answer, /disagree/);
+    assert.match(res.answer, /1 is contradicted \(C1\)/);
   }],
   ["rule-based check: at most 8 eta squared values go to the server, and the DOI lookup still runs", async () => {
     const many = parsePlainTextPaper(["Recall", "doi:10.1234/abcd.5678", "Results", Array.from({ length: 9 }, (_, i) => `Effect ${i + 1}: F(1, 58) = 4.41, p = .040, η²p = .07.`).join(" ")].join("\n"));

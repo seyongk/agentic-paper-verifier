@@ -297,7 +297,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
               properties: {
                 claim_id: { type: "string" },
                 claim: { type: "string" },
-                checks: { type: "string", description: "Optional: the number this verdict checks, such as \"t(58) = 2.10, p = .02\", when several claims quote the same sentence." },
+                checks: { type: "string", description: "Optional: the printed numbers this verdict checks, such as \"t(58) = 2.10, p = .02\", when its status says only whether those numbers agree with each other, not whether the claim's conclusion holds. The page then shows supported and contradicted as \"numbers agree\" and \"numbers disagree\". Required to tell apart several claims that quote the same sentence." },
                 status: { type: "string", enum: ["supported", "contradicted", "inconclusive", "unverifiable"] },
                 rationale: { type: "string" },
                 evidence: {
