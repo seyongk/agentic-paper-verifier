@@ -96,6 +96,8 @@ export function useSession() {
 
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [running, setRunning] = useState(false);
+  // The mode the current run started in: the key can change mid-run, its router cannot.
+  const [runMode, setRunMode] = useState<RunMode>(mode);
   const abortRef = useRef<AbortController | null>(null);
   const buffer = useEventBuffer();
   const [consents, setConsents] = useState<PendingConsent[]>([]);
@@ -199,6 +201,7 @@ export function useSession() {
       if (running) return;
       // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
       const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
+      setRunMode(runMode);
       const paperId = paperRef.current?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
       const history = chatHistory(chat, caller.caller);
@@ -271,6 +274,7 @@ export function useSession() {
     settings,
     apiKey,
     mode,
+    runMode,
     saveKey,
     forgetKey,
     userLinks,

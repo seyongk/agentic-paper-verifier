@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createVerifierActions } from "../../../packages/core/src/verifier/index.ts";
-import { shortPurpose } from "../src/lib/consent-text.ts";
+import { runsOn, shortPurpose } from "../src/lib/consent-text.ts";
 import { DEMO_PAPER } from "../src/demo/paper.ts";
 
 test("a site action's purpose is its first sentence, without the destination", () => {
@@ -19,4 +19,12 @@ test("other purposes keep their destination and their whole sentence", () => {
   assert.equal(shortPurpose("List the tools offered by the MCP server at https://a.example.dev/mcp", "mcp_discovery"), "list the tools offered by the MCP server at https://a.example.dev/mcp");
   assert.equal(shortPurpose('Call the tool "a. b" on https://a.example.dev', "mcp_call"), 'call the tool "a. b" on https://a.example.dev');
   assert.equal(shortPurpose('Run "wipe": Delete the draft. This also emails every co-author.', "action_confirm"), 'run "wipe": Delete the draft. This also emails every co-author.');
+});
+
+test("without a key the dialog does not say a model runs the loaded network", () => {
+  assert.equal(runsOn("live"), "on your model");
+  for (const mode of ["demo", "rules"] as const) {
+    assert.match(runsOn(mode), /^without an AI model/);
+    assert.doesNotMatch(runsOn(mode), /your model/);
+  }
 });

@@ -540,7 +540,7 @@ export class AgentRuntime {
       await st.gate.require(
         "peer_network",
         peerRef.origin,
-        `Load the "${peerRef.name}" agent network from ${peerRef.origin} and run it in this browser with your current AI model.`,
+        `Load the "${peerRef.name}" agent network from ${peerRef.origin} and run it in this browser alongside this page's agents.`,
         ref.agent,
         { url, network: peerRef.name },
       );
