@@ -22,7 +22,8 @@ export interface PaperDocument {
   doi?: string;
   sections: PaperSection[];
   code?: PaperCodeFile[];
-  source: { kind: "demo" | "pasted" | "excerpt"; note?: string };
+  /** `fetched`: an open-access article read from PubMed Central (`parseJats`). */
+  source: { kind: "demo" | "pasted" | "excerpt" | "fetched"; note?: string };
 }
 
 export interface PassageHit {

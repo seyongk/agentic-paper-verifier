@@ -1,6 +1,8 @@
 export { createVerifierActions, VERIFIER_ACTIONS } from "./actions.ts";
 export type { PublishedReport, ReportStatus, VerifierEnvironment } from "./actions.ts";
 export { parsePlainTextPaper, paperHeader, searchPaper, outline } from "./paper.ts";
+export { parseJats } from "./jats.ts";
+export type { JatsPaper } from "./jats.ts";
 export type { PaperDocument, PaperSection, PaperCodeFile, PassageHit } from "./paper.ts";
 export { checkReportedP, wilksRaoF, grimTest, checkPercentage, decimalsOf, pValue, incompleteBeta, upperIncompleteGamma, logGamma } from "./stats.ts";
 export type { TestKind, PCheckInput, PCheckResult, GrimResult, WilksFit } from "./stats.ts";
