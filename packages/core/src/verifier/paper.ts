@@ -22,7 +22,7 @@ export interface PaperDocument {
   doi?: string;
   sections: PaperSection[];
   code?: PaperCodeFile[];
-  source: { kind: "demo" | "pasted"; note?: string };
+  source: { kind: "demo" | "pasted" | "excerpt"; note?: string };
 }
 
 export interface PassageHit {

@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { AgentRuntime, CodedToolSandbox, ScriptedRouter, type CodedToolExecutor, loadNetwork, loadSite, resolveLimits, type ConsentRequest, type ModelRequest } from "../../../packages/core/src/index.ts";
 import { createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
+import { REAL_PAPER } from "../../../apps/web/src/demo/real-paper.ts";
 import worker from "../../../apps/mcp-effect-size/src/index.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
 import { RULE_MODEL } from "../../../apps/web/src/lib/providers.ts";
@@ -162,6 +163,17 @@ const cases: [string, () => Promise<void>][] = [
     const manova = parsePlainTextPaper(["Groups", "Results", "A MANOVA comparing three groups on two outcomes yielded Wilks’ Λ = .640, F(4, 80) = 5.00, p = .001, partial η² = .30."].join("\n"));
     const { report } = await run(true, true, "Verify the key claims of this paper.", manova);
     assert.equal(status(report).C2, "contradicted");
+  }],
+  // The "Real paper" button's excerpt (doi:10.3389/fpsyg.2025.1612768, listed at /real-papers) through the keyless check.
+  ["rule-based check on the real-paper excerpt: its two printed mismatches and the eta squared its F does not allow", async () => {
+    const { report } = await run(true, true, "Verify the key claims of this paper.", REAL_PAPER);
+    const v = Object.fromEntries(report!.verdicts.map((x) => [x.claim_id, x]));
+    assert.equal(v["C1"]!.status, "contradicted");
+    assert.match(v["C1"]!.rationale, /chi2\(1\) = 2\.47 gives p = 0\.1160/);
+    assert.equal(v["C2"]!.status, "contradicted");
+    assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577.*this changes significance/);
+    assert.equal(v["C3"]!.status, "contradicted");
+    assert.match(v["C3"]!.rationale, /partial η² = 0\.021.*less than the reported 0\.022/);
   }],
   ["rule-based check: at most 8 eta squared values go to the server, and the DOI lookup still runs", async () => {
     const many = parsePlainTextPaper(["Recall", "doi:10.1234/abcd.5678", "Results", Array.from({ length: 9 }, (_, i) => `Effect ${i + 1}: F(1, 58) = 4.41, p = .040, η²p = .07.`).join(" ")].join("\n"));

@@ -1,6 +1,7 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUp, ChevronDown, Crosshair, FileCheck2, MessagesSquare, Square } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
+import { DEMO_PAPER } from "../demo/paper.ts";
 import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
@@ -57,7 +58,8 @@ export function ChatPanel({ session, className }: { session: Session; className?
     }
     return "Starting";
   }, [events, eventsVersion, running]);
-  const samples = (network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [];
+  // A sample query that quotes numbers (d = 0.54, t(58) = 2.10) is about the sample paper; another paper doesn't print them.
+  const samples = ((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? []).filter((q) => session.paper?.id === DEMO_PAPER.id || !/\d/.test(q));
 
   useEffect(() => {
     const box = scroller.current;
