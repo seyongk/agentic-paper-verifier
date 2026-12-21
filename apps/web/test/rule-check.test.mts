@@ -492,22 +492,22 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(ms.length === 4 && ms.every((x: any) => x.status === "inconclusive") && ms.slice(1).every((x: any) => x.evidence[0].startsWith("Table 1:")), `a table after the references is read and its note quoted (${ms.map((x: any) => x.status).join(",")})`);
 }
 
-// 22. Round 25: attached analysis code. The rules name it as unread; read_code_file returns a long file in parts of whole lines.
+// 22. Round 25: attached analysis code. The rules say what they compared in it; read_code_file returns a long file in parts of whole lines.
 {
   const head = "Effects of practice on Stroop interference\nA. Author\nhttps://doi.org/10.1234/abcd.5678\n\nResults\nInterference was smaller after practice, t(29) = 2.10, p = .045.\n";
   openalex = { title: "Effects of practice on Stroop interference", publication_year: 2022, is_retracted: false };
   const withCode: PaperDocument = { ...parsePlainTextPaper(head), code: [{ path: "analysis.py", language: "python", content: "import scipy.stats as st\nprint(st.ttest_rel(a, b))" }] };
   const checked = await run(withCode);
-  expect(/The rules do not read code, so “analysis\.py” was not read\./.test(checked.res.answer), `the answer names the unread attached file (${checked.res.answer.slice(-160)})`);
-  expect(/and the attached code \(“analysis\.py”\) was not read; a live model/.test(checked.report?.summary ?? ""), "the summary names the unread attached file");
+  expect(/The rules looked in “analysis\.py” only for a one-sided test call or an outlier cutoff they could compare with the paper, and found none\./.test(checked.res.answer), `the answer names the attached file and what was looked for (${checked.res.answer.slice(-200)})`);
+  expect(/It looked in the attached code \(“analysis\.py”\) only for a one-sided test call or an outlier cutoff it could compare with the paper, and found none\./.test(checked.report?.summary ?? ""), "the summary names the attached file and what was looked for");
   const two = await run({ ...withCode, code: [...withCode.code!, { path: "models.R", language: "r", content: "lm(y ~ x)" }] });
-  expect(/so “analysis\.py” and “models\.R” were not read\./.test(two.res.answer) && /\(“analysis\.py” and “models\.R”\) was not read/.test(two.report?.summary ?? ""), "two attached files are listed with “and”");
+  expect(/looked in “analysis\.py” and “models\.R” only/.test(two.res.answer) && /\(“analysis\.py” and “models\.R”\) only for/.test(two.report?.summary ?? ""), "two attached files are listed with “and”");
   const asked = await run(withCode, "Does the analysis code match the Methods?");
   expect(/add an API key in the model bar to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
   const bare = await run({ ...parsePlainTextPaper("A note\n\nResults\nIt worked."), code: withCode.code! });
   expect(/to have a live model read the paper and “analysis\.py”\./.test(bare.res.answer), `nothing to recompute: the answer still names the attached file (${bare.res.answer.slice(-90)})`);
   const none = await run(parsePlainTextPaper(head), "Does the analysis code match the Methods?");
-  expect(/this paper has no code attached/.test(none.res.answer) && !/do not read code/.test((await run(parsePlainTextPaper(head))).res.answer), "without code: no attached-file wording");
+  expect(/this paper has no code attached/.test(none.res.answer) && !/looked in|attached code/.test((await run(parsePlainTextPaper(head))).res.answer), "without code: no attached-file wording");
 
   const lines = Array.from({ length: 2000 }, (_, i) => `x_${i + 1} = compute(${i + 1})  # step ${i + 1}`);
   const paper: PaperDocument = { ...parsePlainTextPaper(head), code: [{ path: "long.py", language: "python", content: lines.join("\n") }, { path: "wide.py", language: "python", content: `a = 1\n${"y".repeat(20000)}\nb = 2` }, { path: "short.py", language: "python", content: "a = 1\nb = 2" }] };
@@ -542,6 +542,78 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   expect(wide.data.line_cut_short === 2 && wide.data.last_line === 2 && wide.data.next_line === 3 && wide.data.content.length === 16000, `an over-long line comes alone, cut and named (${JSON.stringify({ ...wide.data, content: undefined })})`);
   const past = await call({ path: "long.py", from_line: 2001 });
   expect(past.outcome === "failed" && /outside this file, which has 2000 lines/.test(past.data), "a line past the end fails and says how many lines there are");
+}
+
+// 23. Attached code against the paper's text, with no model: a one-sided test where the paper says
+// two-tailed, and an outlier cutoff other than the stated one. Each finding quotes the code line
+// and the sentence, and the run reads those lines with read_code_file.
+{
+  const main = DEMO_PAPER.code![0]!;
+  const sample = { ...pastedSample, code: [main] };
+  const r = await run(sample);
+  const v = (id: string) => r.report?.verdicts.find((x: any) => x.claim_id === id);
+  const line = (needle: string) => main.content.split("\n").findIndex((l) => l.includes(needle)) + 1;
+  const reads = r.events.filter((e: any) => e.type === "tool.completed" && e.tool === "website_read_code_file" && e.outcome === "succeeded");
+  expect(v("K1")?.status === "contradicted" && v("K1").evidence[0] === `analysis/main.py line ${line('alternative="greater"')}: ${main.content.split("\n")[line('alternative="greater"') - 1]!.trim()}` && /two-tailed/.test(v("K1").evidence[1]), `one-sided code against two-tailed text (${v("K1")?.status}: ${v("K1")?.evidence?.join(" | ")})`);
+  expect(v("K2")?.status === "contradicted" && v("K2").evidence[0].startsWith(`analysis/main.py line ${line("cutoff=2.0")}:`) && /2\.5 standard deviations/.test(v("K2").evidence[1]) && /states 2\.5 SD, but .* uses 2\.0/.test(v("K2").rationale), `cutoff 2.0 in code against 2.5 SD in text (${v("K2")?.rationale})`);
+  expect(reads.length === 2, `the quoted code lines are read with the site action (${reads.length})`);
+  expect(/The attached analysis code contradicts what the paper states \(K1, K2\)\./.test(r.report?.summary ?? "") && /compared .*with the paper for the test direction and the outlier cutoff \(K1, K2\) and judged nothing else/.test(r.res.answer), "summary and answer name the code findings");
+  expect(/^The analysis code runs the tests in the direction the paper states/.test(v("K1")?.claim ?? ""), "the code claims are worded as claims");
+
+  const say = (from: string, to: string) => ({ ...sample, sections: sample.sections.map((s) => ({ ...s, text: s.text.replace(from, to) })) });
+  const agrees = await run({ ...say("2.5 standard deviations", "2.0 standard deviations"), code: [main] });
+  expect(agrees.verdicts["K2"] === "supported", `the same cutoff in code and text is supported (${agrees.verdicts["K2"]})`);
+  const planned = await run({ ...say("two-tailed", "two-tailed, except the primary test, which was one-tailed as preregistered,"), code: [main] });
+  expect(planned.verdicts["K1"] === "inconclusive", `a paper that also says one-tailed leaves the direction to the reader (${planned.verdicts["K1"]})`);
+  const commented = { ...sample, code: [{ ...main, content: main.content.replace('alternative="greater"', 'alternative="two-sided"').replace("cutoff=2.0", "cutoff=2.5") + '\n# t, p = stats.ttest_ind(a, b, alternative="greater")' }] };
+  const clean = await run(commented);
+  expect(clean.verdicts["K1"] === undefined && clean.verdicts["K2"] === "supported", `a commented-out one-sided call is not read as code (${JSON.stringify([clean.verdicts["K1"], clean.verdicts["K2"]])})`);
+  const r2 = { ...sample, code: [{ path: "models.R", language: "r", content: 'res <- t.test(acc ~ group, data = d, alternative = "less")\nd <- d[abs(scale(d$rt)) < 3, ]' }] };
+  const rr = await run(r2);
+  expect(rr.verdicts["K1"] === "contradicted" && rr.verdicts["K2"] === "contradicted", `R: alternative = "less" and |z| < 3 (${JSON.stringify(rr.verdicts)})`);
+  const noCodeTool = await run({ ...pastedSample, sections: [{ id: "x", heading: "Methods", text: "Two-tailed tests were used." }], code: [main] });
+  expect(noCodeTool.verdicts["K1"] === "contradicted" && !Object.keys(noCodeTool.verdicts).some((k) => k.startsWith("C")), `a paper with only a code finding still gets a report (${JSON.stringify(noCodeTool.verdicts)})`);
+}
+
+// 24. Code that only looks like the compared things gives no verdict, or leaves it to the reader
+// (review cases, 2026-12-21): counts, plots, significance cutoffs, power calls, comments.
+{
+  const codeK = async (content: string, methods = "All tests were two-tailed. Responses more than 2.5 standard deviations from the group mean were excluded.") => {
+    const p = { ...parsePlainTextPaper(`A study\n\nMethods\n${methods}\n\nResults\nIt worked.`), code: [{ path: "a.py", language: "python", content }] };
+    return (await run(p)).verdicts;
+  };
+  const none = (v: Record<string, string>) => v["K1"] === undefined && v["K2"] === undefined;
+  for (const [label, content] of [
+    ["a power calculation", 'n = pwr.t.test(d = .5, power = .8, alternative = "greater")'],
+    ["a statsmodels power call", 'n = tt_ind_solve_power(effect_size=.5, alpha=.05, power=.8, alternative="larger")'],
+    ["a trailing comment", 'res = stats.ttest_ind(a, b)  # alternative="greater"'],
+    ["a docstring", 'def f():\n    """Use stats.ttest_ind(a, b, alternative="less") for directional tests."""\n    return 1'],
+    ["an unused options dict", 'OPTIONS = dict(alternative="greater")'],
+    ["a count of outliers", "n_outliers = 2\noutlier_count = 3"],
+    ["a plotting interval", "ax.errorbar(x, m, yerr=2*sd)\nax.fill_between(x, m - 1*sd, m + 1*sd)"],
+    ["a significance cutoff", "sig = abs(t_stat) > 1.96\nif abs(delta) < 1: pass"],
+    ["random numbers", "x = 2 * std.normal(0, 1)"],
+  ] as const) {
+    const v = await codeK(content);
+    expect(none(v), `${label}: no code verdict (${JSON.stringify([v["K1"], v["K2"]])})`);
+  }
+  expect((await codeK("flags = np.abs(stats.zscore(resid)) > 3"))["K2"] === "inconclusive", "a z-score cutoff on a line that removes nothing is left to the reader");
+  expect((await codeK("CUTOFF = 3\nkeep = d[abs(d.z) < CUTOFF]"))["K2"] === "inconclusive", "a module-level named cutoff is left to the reader");
+  expect((await codeK("d = d[abs(d.z) < 3]\ne = e[abs(e.z) < 2.5]"))["K2"] === "inconclusive", "two cutoffs in code, one matching, are left to the reader");
+  expect((await codeK("d = d[abs(d.z) < 3]", "We did not exclude outliers beyond 3 SD. All tests were two-tailed."))["K2"] === undefined, "a negated exclusion sentence states no cutoff");
+  expect((await codeK('t, p = stats.ttest_ind(a, b, alternative="greater")', "We report two-sided 95% confidence intervals."))["K1"] === undefined, "two-sided confidence intervals are not a statement about tests");
+  for (const [label, methods] of [
+    ["an SD that describes probing", "Simple slopes were probed at ±1 SD of anxiety after outliers were removed. All tests were two-tailed."],
+    ["an SD that describes the excluded", "The excluded participants scored 2 SD below the sample mean. All tests were two-tailed."],
+  ] as const) expect((await codeK("d = d[abs(d.z) < 3]", methods))["K2"] === undefined, `${label} is not a stated cutoff`);
+  expect((await codeK("keep = pars[abs(zeta) < 2]"))["K2"] === undefined, "zeta is not a z-score");
+  expect((await codeK("sig = res[np.abs(res.z) > 1.96]\nsig2 <- res[abs(res$z) > 2.58, ]"))["K2"] === undefined, "selecting significant results at a critical value is not an outlier cutoff");
+  {
+    const p = { ...parsePlainTextPaper("A study\n\nIntroduction\nSmith (2010) reported two-tailed tests of the effect.\n\nMethods\nWe ran the script.\n\nResults\nIt worked."), code: [{ path: "a.py", language: "python", content: 'res = stats.ttest_ind(a, b, alternative="greater")' }] };
+    expect((await run(p)).verdicts["K1"] === undefined, "two-tailed tests described in the introduction are not this paper's");
+  }
+  expect((await codeK('res = stats.ttest_ind(a, b, alternative="greater")'))["K1"] === "contradicted", "a one-sided test call against two-tailed tests is contradicted");
+  expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
 }
 
 // 7. The sample paper itself still runs the scripted demo.

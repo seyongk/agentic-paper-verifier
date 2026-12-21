@@ -1,5 +1,6 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
 import { CORRECTION_EVIDENCE, decimalsOf, ROBUST_F_EVIDENCE, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 /**
@@ -46,19 +47,19 @@ const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten
 const CRITIC_NEEDS_MODEL =
   "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.";
 
-/** The attached code files, quoted and listed ("“a.py” and “b.R”"); "" when the paper has none. The rules never read them. */
+/** The attached code files, quoted and listed ("“a.py” and “b.R”"); "" when the paper has none. */
 const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "conjunction" }).format((paper.code ?? []).map((f) => `“${f.path}”`));
 
 function codeNeedsModel(paper: PaperDocument): string {
   const names = codeNames(paper);
   const why = names
-    ? `Comparing analysis code with the Methods section needs a live model: add an API key in the model bar to have it read ${names}.`
+    ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: add an API key in the model bar to have it read ${names}.`
     : "Comparing analysis code with the Methods section needs a live model, and this paper has no code attached (Paste can attach analysis files).";
   return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, percentages and means and look up its DOI.`;
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key in the model bar to ask anything.";
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -107,6 +108,17 @@ function coverageSentence(cov: ReturnType<typeof coverage>, subject: "I" | "It")
   return `${subject} checked ${cov.checked} of the ${cov.total} numbers ${subject === "I" ? "I" : "it"} found; the other ${rest}${where} ${rest === 1 ? "was" : "were"} not checked.`;
 }
 
+/** What the rules did with the attached code, for the lead's answer. */
+function codeLine(paper: PaperDocument, findings: Finding[]): string {
+  const ids = findings.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
+  return ids.length
+    ? `The rules compared ${codeNames(paper)} with the paper for ${topics(ids)} (${ids.join(", ")}) and judged nothing else in the code.`
+    : `The rules looked in ${codeNames(paper)} only for a one-sided test call or an outlier cutoff they could compare with the paper, and found none.`;
+}
+
+/** "test direction", "outlier cutoff" or both, for the code comparisons that were made. */
+const topics = (ids: string[]) => new Intl.ListFormat("en", { type: "conjunction" }).format(ids.map((i) => CODE_TOPIC[i]!));
+
 export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
   const { input, after } = turnMessages(req);
   const step = stepOf(after);
@@ -123,7 +135,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const claims = parseArray<Claim>(claimsText);
   if (step === 1) {
     if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
-    if (claims.every((c) => c.kind !== "quantitative") && !paper.doi) {
+    if (claims.every((c) => c.kind !== "quantitative") && !paper.doi && !codeFindings(paper, mention).length) {
       return {
         text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key in the model bar to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
@@ -148,8 +160,8 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(by("inconclusive"), "needs a reader's judgement", "need a reader's judgement"),
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
-    paper.code?.length ? `The rules do not read code, so ${codeNames(paper)} ${paper.code.length === 1 ? "was" : "were"} not read.` : "",
-    "Design, causal and code claims need a live model: add an API key in the model bar.",
+    paper.code?.length ? codeLine(paper, findings) : "",
+    `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: add an API key in the model bar.`,
   ];
   return { text: parts.filter(Boolean).join(" ") };
 }
@@ -355,9 +367,13 @@ function titleLines(paper: PaperDocument, recordTitle: string): "first line" | "
   return null;
 }
 
+/** The code comparisons for this paper, when the asking agent can read code to show for them. */
+
 export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
   const { input, after } = turnMessages(req);
   const step = stepOf(after);
+  // The page holds the attached files, so the comparison does not depend on the read below.
+  const code = codeFindings(paper, mention);
   const claims = parseArray<Claim>(input) ?? [];
   const parsed = new Map(claims.flatMap((c) => { const x = c.kind === "quantitative" ? numberOf(c) : undefined; return x ? [[c.id, x] as const] : []; }));
   const etas = [...parsed].filter((e): e is [string, EtaSquared] => e[1].kind === "eta_squared");
@@ -369,6 +385,9 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       calls.push({ id: id("veffect"), name: "effect_size_checker", arguments: { request: `${EFFECT_REQUEST}${JSON.stringify(items)}` } });
     }
     if (paper.doi) calls.push({ id: id("vrecord"), name: "website_lookup_scholarly_record", arguments: { doi: paper.doi } });
+    // The code lines a comparison quotes are read with the site action, so the run shows them.
+    const reads = offers(req, (n) => n === "website_read_code_file") ? [...new Map(code.flatMap((f) => f.reads).map((r) => [`${r.path}\u0000${r.line}`, r])).values()] : [];
+    reads.forEach((r, i) => calls.push({ id: id(`vcode${i}`), name: "website_read_code_file", arguments: { path: r.path, from_line: Math.max(1, r.line - 5) } }));
     if (calls.length) return { toolCalls: calls };
   }
 
@@ -501,6 +520,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
     }
   }
   if (paper.doi) findings.push(recordFinding(result(after, "vrecord"), paper));
+  for (const { reads: _, ...f } of code) findings.push(f);
   return { text: JSON.stringify(findings, null, 2) };
 }
 
@@ -571,7 +591,9 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const contradicted = findings.filter((f) => f.status === "contradicted");
   const record = findings.find((f) => f.claim_id === RECORD_ID);
   const decision = contradicted.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
-  const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !decision.includes(f.claim_id)).map((f) => f.claim_id);
+  const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !(f.claim_id in CODE_CLAIMS) && !decision.includes(f.claim_id)).map((f) => f.claim_id);
+  const codeContradicted = contradicted.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
+  const codeIds = findings.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
   const oneTailed = findings.filter((f) => f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT));
   const oneTailedFlips = oneTailed.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
   const numberFindings = findings.filter((f) => isNumber.has(f.claim_id));
@@ -581,6 +603,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     record?.status === "contradicted" ? "OpenAlex marks this paper's DOI as retracted." : "",
     decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
     other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item contradicts" : "items contradict"} the paper's own numbers (${list(other)}).` : "",
+    codeContradicted.length ? `The attached analysis code contradicts what the paper states (${list(codeContradicted)}).` : "",
     oneTailed.length
       ? `${plural(oneTailed.length, "reported p value")} ${oneTailed.length === 1 ? "fits" : "fit"} only a one-tailed test (${list(oneTailed.map((f) => f.claim_id))})${oneTailedFlips.length ? `; two-tailed, significance changes for ${list(oneTailedFlips)}` : ""}. Check whether ${oneTailed.length === 1 ? "it was" : "they were"} planned one-tailed.`
       : "",
@@ -615,7 +638,12 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     `This check ran without a model: ${found}${paper.doi && !/not looked up/.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
     coverageSentence(coverage(paper, claims), "It"),
     recordLine,
-    `Claims that need reading, such as design, causal or code claims and what the paper says about test direction or corrections, were not judged${paper.code?.length ? `, and the attached code (${codeNames(paper)}) was not read` : ""}; a live model can check them.`,
+    paper.code?.length
+      ? codeIds.length
+        ? `It compared the attached code (${codeNames(paper)}) with the paper for ${topics(codeIds)} and judged nothing else in it.`
+        : `It looked in the attached code (${codeNames(paper)}) only for a one-sided test call or an outlier cutoff it could compare with the paper, and found none.`
+      : "",
+    `Claims that need reading, such as design, causal or ${codeIds.length ? "other " : ""}code claims and what the paper says about ${codeIds.includes("K1") ? "" : "test direction or "}corrections, were not judged; a live model can check them.`,
   ].filter(Boolean);
   return {
     toolCalls: [
@@ -627,7 +655,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           summary: summary.join(" "),
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
-            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"})` : (claimText.get(f.claim_id) ?? f.claim_id),
+            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"})` : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
             ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,
