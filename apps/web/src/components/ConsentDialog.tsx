@@ -1,6 +1,7 @@
 import { useEffect, useRef } from "react";
 import { Globe2, Network, Plug, ShieldAlert } from "lucide-react";
 import type { ConsentKind } from "@apv/core";
+import { shortPurpose } from "../lib/consent-text.ts";
 import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Button, JsonView } from "./ui.tsx";
@@ -12,6 +13,8 @@ const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: stri
   third_party_fetch: { title: "Contact a third-party service?", icon: Globe2, body: "This page's tool sends the request below to that service." },
   action_confirm: { title: "Confirm this action?", icon: ShieldAlert, body: "This action cannot be undone." },
 };
+
+const SELF_AS_PEER = { title: "Load this site's agent network as a caller would?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser on your model, the way another site's page would run them." };
 
 /**
  * The runtime asks before contacting another origin and before irreversible actions. A
@@ -30,10 +33,11 @@ export function ConsentDialog({ session }: { session: Session }) {
 
   if (!current) return <dialog ref={ref} className="hidden" />;
   const { request } = current;
-  const copy = COPY[request.kind];
+  const sameOrigin = request.origin === location.origin;
+  // The Inspector's simulated caller loads this site's own network, as another site's page would.
+  const copy = request.kind === "peer_network" && sameOrigin ? SELF_AS_PEER : COPY[request.kind];
   const Icon = copy.icon;
   const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
-  const sameOrigin = request.origin === location.origin;
 
   return (
     <dialog
@@ -55,7 +59,7 @@ export function ConsentDialog({ session }: { session: Session }) {
               {copy.title}
             </h2>
             <p className="mt-1 text-[12.5px] leading-[18px] text-muted">
-              {humanize(request.agent)} asks to {request.purpose.charAt(0).toLowerCase() + request.purpose.slice(1)}
+              {humanize(request.agent)} asks to {shortPurpose(request.purpose)}
             </p>
           </div>
         </div>
