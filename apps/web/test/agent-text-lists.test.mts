@@ -38,6 +38,7 @@ eq("message is not special", R(null, { message: "hello", items: 3 }), '{"message
 eq("found record", R("lookup_scholarly_record", env({ found: true, title: "A study", year: 2021, venue: "J. X", cited_by_count: 3, is_retracted: true })), "Found “A study”, J. X, 2021, cited 3 times, retracted");
 eq("cited once", R("lookup_scholarly_record", env({ found: true, title: "T", cited_by_count: 1, is_retracted: false })), "Found “T”, cited 1 time, not retracted");
 eq("not retracted", R("lookup_scholarly_record", { found: true, title: "T", year: null, venue: null, cited_by_count: null, is_retracted: false }), "Found “T”, not retracted");
+eq("matched by title", R("lookup_scholarly_record", { found: true, title: "T", is_retracted: null, matched_by: "title", note: "Matched by title only" }), "Found by title only “T”, retraction status unknown, may be another work with this title");
 eq("retraction unknown", R("lookup_scholarly_record", { found: true, title: null, year: 2020, venue: "", cited_by_count: 0, is_retracted: null }), "Found a record, 2020, cited 0 times, retraction status unknown");
 eq("not found bare", R("lookup_scholarly_record", env({ found: false })), "No record found");
 eq("not found note", R("lookup_scholarly_record", env({ found: false, note: "OpenAlex has no record for this DOI." })), "OpenAlex has no record for this DOI.");

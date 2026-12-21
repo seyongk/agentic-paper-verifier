@@ -57,6 +57,11 @@ export interface VerifierEnvironment {
 
 const OPENALEX = "https://api.openalex.org";
 
+/** A title's words in order, case, punctuation and OpenAlex's inline tags (<i>, <sub>) aside. */
+const titleWords = (t: string) => (t.normalize("NFKC").replace(/<\/?[a-z]{1,10}>/gi, " ").replace(/&amp;/gi, "&").replace(/&/g, " and ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+/** A record's title without the retraction marks publishers add to it ("RETRACTED: …", "… (Retracted article)"). */
+const unmarked = (t: string) => t.replace(/^\s*(?:retracted|retraction|withdrawn)\s*[:\u2014\u2013-]\s*/i, "").replace(/\s*[([]\s*retracted\b[^)\]]*[)\]]\s*\.?\s*$/i, "");
+const SEARCH_SIZE = 10;
 const ok = (data: JsonValue, receipt?: string): ActionResult => (receipt ? { outcome: "succeeded", data, receipt } : { outcome: "succeeded", data });
 
 function noPaper(): ActionResult {
@@ -177,10 +182,10 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
     },
     {
       name: "lookup_scholarly_record",
-      description: "Look up the paper's public record on OpenAlex (by DOI or title): publication year, venue, citation count and retraction status.",
+      description: "Look up the paper's public record on OpenAlex (by DOI or by its exact title): publication year, venue, citation count and retraction status. A title finds only a work with the same title, word for word.",
       inputSchema: {
         type: "object",
-        properties: { doi: { type: "string", description: "DOI, e.g. \"10.1234/abcd\"." }, title: { type: "string", description: "Title, used when there is no DOI." } },
+        properties: { doi: { type: "string", description: "DOI, e.g. \"10.1234/abcd\"." }, title: { type: "string", description: "The paper's full title as printed, used when there is no DOI." } },
       },
       effect: "read",
       origin,
@@ -188,15 +193,31 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
       handler: async (args, ctx) => {
         const doi = typeof args["doi"] === "string" && args["doi"].trim() ? args["doi"].trim().replace(/^https?:\/\/doi\.org\//i, "") : "";
         const title = typeof args["title"] === "string" ? args["title"].trim() : "";
-        if (!doi && !title) return { outcome: "failed", data: "Give a DOI or a title." };
+        if (!doi && !titleWords(title)) return { outcome: "failed", data: "Give a DOI or a title." };
         const url = doi
           ? `${OPENALEX}/works/doi:${encodeURIComponent(doi)}`
-          : `${OPENALEX}/works?search=${encodeURIComponent(title)}&per-page=1`;
+          : `${OPENALEX}/works?search=${encodeURIComponent(title)}&per-page=${SEARCH_SIZE}`;
         const res = await doFetch(url, { signal: ctx.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
         if (res.status === 404) return ok({ found: false, note: "OpenAlex has no record for this DOI." });
         if (!res.ok) return { outcome: "failed", data: `OpenAlex returned HTTP ${res.status}.` };
         const body: unknown = await res.json();
-        const work = isPlainObject(body) && Array.isArray(body["results"]) ? body["results"][0] : body;
+        let work: unknown = body;
+        let byTitle: { matches: number } | undefined;
+        if (!doi) {
+          // A search returns the closest works, not this paper, and a title is not an identity:
+          // a trial registration, a dataset or a letter can share it. Take only works whose title
+          // has the same words (retraction marks aside); prefer a retracted one, then an article.
+          const results = isPlainObject(body) && Array.isArray(body["results"]) ? body["results"].filter(isPlainObject) : [];
+          const want = titleWords(title);
+          const matches = results.filter((r) => typeof r["title"] === "string" && titleWords(unmarked(r["title"])) === want);
+          const rank = (r: Record<string, unknown>) => (r["is_retracted"] === true ? 0 : r["type"] === "article" ? 1 : 2);
+          work = [...matches].sort((a, b) => rank(a) - rank(b))[0];
+          if (!work) {
+            const near = results[0]?.["title"];
+            return ok({ found: false, note: `None of OpenAlex's top ${SEARCH_SIZE} search results has this title word for word.${typeof near === "string" ? ` The closest, “${near}”, is another work and says nothing about this paper.` : ""}` });
+          }
+          byTitle = { matches: matches.length };
+        }
         if (!isPlainObject(work)) return ok({ found: false });
         const loc = isPlainObject(work["primary_location"]) ? work["primary_location"] : {};
         const source = isPlainObject(loc["source"]) ? loc["source"] : {};
@@ -206,8 +227,16 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           year: (work["publication_year"] as JsonValue) ?? null,
           venue: (source["display_name"] as JsonValue) ?? null,
           cited_by_count: (work["cited_by_count"] as JsonValue) ?? null,
-          is_retracted: (work["is_retracted"] as JsonValue) ?? null,
+          // By title, "not retracted" may be another work's status (the paper's own retracted copy
+          // can rank lower), so only a retraction is reported.
+          is_retracted: byTitle && work["is_retracted"] !== true ? null : ((work["is_retracted"] as JsonValue) ?? null),
           openalex_id: (work["id"] as JsonValue) ?? null,
+          ...(byTitle
+            ? {
+                matched_by: "title",
+                note: `Matched by title only${byTitle.matches > 1 ? ` (${byTitle.matches} works share it)` : ""}: this may be another work with the same title, and whether the paper was retracted is known only by its DOI.`,
+              }
+            : {}),
         });
       },
     },
