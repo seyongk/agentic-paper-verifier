@@ -38,6 +38,15 @@ function Prose({ text, className }: { text: string; className?: string }) {
 
 const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
 
+/** A verdict that names the numbers it checks (`checks`) is about whether they agree with each other,
+ *  not about the sentence's conclusion: "Gender did not differ, χ2(1) = 2.47, p = .125" can hold
+ *  while its printed χ2 and p disagree. Its status is shown in those words. */
+function statusLabel(v: { status: ReportStatus; checks?: string }): string {
+  if (v.checks && v.status === "contradicted") return "numbers disagree";
+  if (v.checks && v.status === "supported") return "numbers agree";
+  return v.status;
+}
+
 /** Over the answer of a simulated caller site's run, which that site would show on its own page. */
 function ReturnedTo({ caller, failed = false }: { caller: string; failed?: boolean }) {
   return <p className="mb-1 text-[11px] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
@@ -176,7 +185,12 @@ export function ChatPanel({ session, className }: { session: Session; className?
 }
 
 export function ReportCard({ report, paper, onShow }: { report: PublishedReport; paper: PaperDocument | null; onShow: (target: PaperTarget) => void }) {
-  const counts = report.verdicts.reduce<Record<string, number>>((acc, v) => ((acc[v.status] = (acc[v.status] ?? 0) + 1), acc), {});
+  const counts = new Map<string, { tone: (typeof STATUS_TONE)[ReportStatus]; n: number }>();
+  for (const s of Object.keys(STATUS_TONE) as ReportStatus[])
+    for (const v of report.verdicts.filter((x) => x.status === s)) {
+      const label = statusLabel(v);
+      counts.set(label, { tone: STATUS_TONE[s], n: (counts.get(label)?.n ?? 0) + 1 });
+    }
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
@@ -185,13 +199,11 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
         </div>
         <h3 className="mt-0.5 text-[13.5px] leading-5 font-semibold">{report.title}</h3>
         <div className="mt-1.5 flex flex-wrap gap-1">
-          {(Object.keys(STATUS_TONE) as ReportStatus[]).map((s) =>
-            counts[s] ? (
-              <Badge key={s} tone={STATUS_TONE[s]}>
-                {counts[s]} {s}
-              </Badge>
-            ) : null,
-          )}
+          {[...counts].map(([label, { tone, n }]) => (
+            <Badge key={label} tone={tone}>
+              {n} {label}
+            </Badge>
+          ))}
         </div>
       </header>
       <ul className="divide-y divide-line">
@@ -249,7 +261,7 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
           )}
         </span>
         <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
-          {v.status}
+          {statusLabel(v)}
         </Badge>
         <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
       </summary>

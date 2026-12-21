@@ -202,7 +202,7 @@ A fourth gave t(30) = 2.50, p = .000.`);
   expect(find(/1\.8e-2/)?.status === "supported", "p = 1.8e-2 fits t(30) = 2.50");
   expect(find(/2\.0e-3/)?.status === "contradicted", "p = 2.0e-3 does not fit t(30) = 2.50");
   const z = find(/5\.20, p = \.000/);
-  expect(z?.status === "contradicted" && /cannot be exactly 0/.test(z.rationale) && /does round/.test(z.rationale), "p = .000: reporting error, value rounds");
+  expect(z?.status === "contradicted" && /cannot be exactly 0/.test(z.rationale) && /is consistent, allowing for rounding of the printed statistic, with \.000/.test(z.rationale) && /APA style writes p < \.001/.test(z.rationale), "p = .000: reporting error, value rounds");
   const z2 = find(/2\.50, p = \.000/);
   expect(z2?.status === "contradicted" && /changes significance/.test(z2.rationale) === false && /inconsistent/.test(z2.rationale), "p = .000 that is also wrong: explanation kept");
 }

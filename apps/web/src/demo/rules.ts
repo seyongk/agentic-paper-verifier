@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { CORRECTION_EVIDENCE, decimalsOf, ROBUST_F_EVIDENCE, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -150,13 +150,20 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const published = lastToolText(after, "synth");
   const findings = parseArray<Finding>(findingsText) ?? [];
   const by = (s: Finding["status"]) => findings.filter((f) => f.status === s).map((f) => f.claim_id);
-  const contradicted = by("contradicted");
+  // A number finding says whether the printed numbers agree, not whether the sentence's conclusion holds (statusLabel in ChatPanel.tsx).
+  const zeroP = new Set(findings.filter(formatOnly).map((f) => f.claim_id));
+  const isNumber = new Set((claims ?? []).filter((c) => c.kind === "quantitative" && !zeroP.has(c.id)).map((c) => c.id));
+  const split = (ids: string[]) => [ids.filter((x) => isNumber.has(x)), ids.filter((x) => !isNumber.has(x))] as const;
+  const [disagree, contradicted] = split(by("contradicted"));
+  const [agree, consistent] = split(by("supported"));
   const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${ids.join(", ")}).` : "");
   const parts = [
     `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length, "item")}.`,
     coverageSentence(coverage(paper, claims ?? []), "I"),
-    contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : "None is contradicted.",
-    count(by("supported"), "is consistent", "are consistent"),
+    count(disagree, "has printed numbers that disagree with each other", "have printed numbers that disagree with each other"),
+    contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length ? "" : "None is contradicted.",
+    count(agree, "has printed numbers that agree", "have printed numbers that agree"),
+    count(consistent, "is consistent", "are consistent"),
     count(by("inconclusive"), "needs a reader's judgement", "need a reader's judgement"),
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
@@ -324,6 +331,115 @@ function fitsOneTailed(x: Extract<ReportedNumber, { kind: "test" }>, range: [num
  * p's label. Any other wording ("one-tailed tests showed …", "(both
  * one-tailed)", "Smith reported a one-tailed effect") needs reading, so it gives null.
  */
+const P_ZERO = "A p value cannot be exactly 0";
+/** A p printed as 0 whose recomputed p rounds to it: a reporting-style error, while the numbers themselves agree. */
+const ZERO_P_FITS = "is consistent, allowing for rounding of the printed statistic, with";
+const formatOnly = (f: Finding) => f.status === "contradicted" && f.rationale.startsWith(P_ZERO) && f.rationale.includes(ZERO_P_FITS);
+
+const effectWords = (fit: { outcomes: number; effectDf: number }) => `${fit.outcomes} ${fit.outcomes === 1 ? "outcome" : "outcomes"} and an effect with ${fit.effectDf} df`;
+
+/** Where a claim's numbers start in its sentence, at their n-th occurrence: a whole extracted result, so "p = .04" never matches the start of "p = .048". */
+function numbersAt(sentence: string, numbers: string, occurrence = 0): number {
+  const same = findReportedNumbers(sentence).filter((n) => n.text === numbers);
+  return same[occurrence]?.index ?? -1;
+}
+
+/**
+ * The multivariate statistic printed right before an F ("Wilks’ Λ = 0.957, F(4, 436) = …"), so that in a
+ * sentence with several results each F is read with its own statistic, and a univariate F is not.
+ */
+function criterionBefore(sentence: string, at: number, re: RegExp): RegExpExecArray | null {
+  if (at < 0) return null;
+  const before = sentence.slice(Math.max(0, at - 80), at);
+  const m = [...before.matchAll(new RegExp(re.source, `${re.flags}g`))].at(-1);
+  return m && /^\s*(?:=\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?[,;:]?\s*$/.test(before.slice(m.index! + m[0].length)) ? (m as RegExpExecArray) : null;
+}
+
+/**
+ * The printed F's own range after rounding, and whether a Rao F range from Λ overlaps it. Blame goes
+ * to the F only when no split of df1 gives the printed F: otherwise the F may be right and the p wrong.
+ */
+const fRangeOf = (value: string): [number, number] => {
+  const half = 0.5 * 10 ** -decimalsOf(value);
+  return [Number(value) - half, Number(value) + half];
+};
+const overlaps = (a: [number, number], b: [number, number]) => a[0] <= b[1] && b[0] <= a[1];
+
+const SIGNIFICANCE_UNDECIDED = "which F is converted from; which printed number is wrong needs reading, so whether significance changes is not decided here.";
+
+type TestNumber = Extract<ReportedNumber, { kind: "test" }>;
+type EtaNumber = Extract<ReportedNumber, { kind: "eta_squared" }>;
+
+/** The F test and the eta squared printed with it, starting where the claim's numbers start. */
+function resultAt(sentence: string, at: number): { test: TestNumber | undefined; eta: EtaNumber | undefined } {
+  const here = findReportedNumbers(sentence.slice(at)).filter((n) => n.index === 0);
+  return { test: here.find((n): n is TestNumber => n.kind === "test"), eta: here.find((n): n is EtaNumber => n.kind === "eta_squared") };
+}
+
+/**
+ * Whether the Wilks' Λ printed right before an F backs its printed p (and its eta squared, if one is
+ * printed) while giving a different F. Rao's F from Λ is tried for each split of df1 into outcomes ×
+ * effect df. The F is named as the odd one out only when the p is printed with "=" and is not 0, no
+ * split gives the printed F (allowing for rounding of Λ and F), and for one split a single Λ within
+ * the rounding of the printed Λ gives a p and an eta squared that both round to the printed ones, and
+ * all of Λ's rounding range keeps p on the printed side of .05.
+ * Otherwise which number is wrong is left to the reader (fit null).
+ */
+function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; fit: WilksFit | null } | null {
+  const w = criterionBefore(sentence, at, WILKS_LAMBDA);
+  if (!w) return null;
+  const { test: x, eta } = resultAt(sentence, at);
+  const reported = Number(x?.reportedP);
+  if (!x || x.test !== "F" || x.df1 === undefined || x.df2 === undefined || x.comparator !== "=" || !(reported > 0)) return { w, fit: null };
+  // An eta squared the extractor did not pair with this F (after a semicolon, say) could back the F instead.
+  if (!eta && /η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!)) return { w, fit: null };
+  const fits = wilksRaoF(w[1]!, x.df1, x.df2);
+  if (fits.some((f) => overlaps(f.fRange, fRangeOf(x.value)))) return { w, fit: null };
+  const roundsTo = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) + 1e-12;
+  const lam = Number(w[1]);
+  const half = 0.5 * 10 ** -decimalsOf(w[1]!);
+  const df1 = x.df1;
+  const df2 = x.df2;
+  const sig = reported <= 0.05;
+  const fit = fits.find((f) => {
+    // Λ's rounding must also leave p on the printed side of .05, since the finding says significance agrees with Λ.
+    if ((f.pRange[0] <= 0.05) !== sig || (f.pRange[1] <= 0.05) !== sig) return false;
+    for (let k = 0; k <= 400; k++) {
+      const l = lam - half + (2 * half * k) / 400;
+      const root = l ** (1 / f.s);
+      if (roundsTo(pValue("F", ((1 - root) / root) * (df2 / df1), df1, df2), x.reportedP) && (!eta || roundsTo(1 - root, eta.value))) return true;
+    }
+    return false;
+  });
+  return { w, fit: fit ?? null };
+}
+
+/**
+ * An F printed right after the Wilks' Λ (or other multivariate statistic) it is converted from: which
+ * printed number the statistic backs (wilksBlame). Either way the finding must not say significance
+ * changes, as that comes from F alone.
+ */
+function multivariateNote(sentence: string, x: TestNumber, at: number): string | null {
+  if (x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return null;
+  const blame = wilksBlame(sentence, at);
+  if (blame?.fit) {
+    const { w, fit } = blame;
+    return `The sentence also prints ${w[0]}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmtP(fit.p)}; over the rounding of Λ, p runs from ${fmtP(fit.pRange[0])} to ${fmtP(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
+  }
+  if (blame) return `The sentence also prints “${blame.w[0]}”, ${SIGNIFICANCE_UNDECIDED}`;
+  const m = criterionBefore(sentence, at, MULTIVARIATE_EVIDENCE);
+  return m ? `The sentence also prints “${m[0]}”, ${SIGNIFICANCE_UNDECIDED}` : null;
+}
+
+/** An eta squared that disagrees with its F, where the Wilks' Λ printed right before that F backs the p and this eta squared (wilksBlame). */
+function wilksEtaNote(sentence: string, at: number): string | null {
+  const blame = wilksBlame(sentence, at);
+  if (!blame?.fit) return null;
+  const { w, fit } = blame;
+  const s = Number.isInteger(fit.s) ? String(fit.s) : fit.s.toFixed(2);
+  return `It agrees with the sentence's ${w[0]} if the design has ${effectWords(fit)}: 1 − Λ^(1/${s}) = ${fit.etaSquared.toFixed(4)}. If so, the printed F is the number that disagrees.`;
+}
+
 function adjacentLabel(sentence: string, numbers: string, occurrence: number): "one" | "two" | null {
   const r = findReportedTests(sentence).filter((t) => t.text === numbers)[occurrence];
   if (!r) return null;
@@ -401,11 +517,14 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   const effects = new Map((parseArray<{ id: string; status?: string; explanation?: string; error?: string }>(effectText) ?? []).map((e) => [e.id, e]));
   const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
   const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
-  // A sentence can print the same result twice; claims come in text order, so the n-th claim of a sentence and result is its n-th occurrence.
   const seenIn = new Map<string, number>();
   for (const c of claims) {
     const x = parsed.get(c.id);
     if (!x) continue;
+    // A sentence can print the same result twice; claims come in text order, so the n-th claim of a sentence and result is its n-th occurrence.
+    const key = `${c.location}\u0000${c.text}\u0000${c.numbers}`;
+    const occurrence = seenIn.get(key) ?? 0;
+    seenIn.set(key, occurrence + 1);
     if (x.kind === "eta_squared") {
       const e = effects.get(c.id);
       const tool = (text: string) => `check_eta_squared (Effect Size MCP server): ${text}`;
@@ -426,15 +545,14 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         findings.push({
           claim_id: c.id,
           status: e.status === "inconsistent" && !robust ? "contradicted" : "inconclusive",
-          rationale: robust ? `${e.explanation} ${wording}; check whether this F is such a test, whose eta squared comes from the sums of squares rather than from F.` : (e.explanation ?? ""),
+          rationale: robust
+            ? `${e.explanation} ${wording}; check whether this F is such a test, whose eta squared comes from the sums of squares rather than from F.`
+            : [e.explanation ?? "", e.status === "inconsistent" ? wilksEtaNote(c.text, numbersAt(c.text, c.numbers, occurrence)) : null].filter(Boolean).join(" "),
           evidence: [cite(c), tool(e.explanation ?? ""), ...(robust && !own && paperRobustF ? [paperRobustF.cite] : [])],
         });
       }
       continue;
     }
-    const key = `${c.text}\u0000${c.numbers}`;
-    const occurrence = seenIn.get(key) ?? 0;
-    seenIn.set(key, occurrence + 1);
     const r = result(after, `v${c.id}`);
     if (!r?.ok) {
       findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${CHECK_FAILED} ${reason(r?.raw ?? "no result")}`, evidence: [cite(c)] });
@@ -445,12 +563,16 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       const tool = `check_p_value: ${explanation}`;
       const p = num(field(r.data, "recomputedP"));
       if (x.comparator === "=" && Number(x.reportedP) === 0) {
+        const zeroNote = multivariateNote(c.text, x, numbersAt(c.text, c.numbers, occurrence));
+        const fits = field(r.data, "consistent") === true;
+        // Beside the statistic F comes from, significance is not decided from F alone (multivariateNote).
+        const fromF = zeroNote ? explanation.replace(/; this changes significance at α = [\d.]*\d/, "") : explanation;
         // statcheck's default (pZeroError): a p value is never exactly 0.
         findings.push({
           claim_id: c.id,
           status: "contradicted",
-          rationale: `A p value cannot be exactly 0, so p = ${x.reportedP} is a reporting error; APA style writes p < .001. ${field(r.data, "consistent") === true ? `The recomputed p${p !== null ? `, ${fmtP(p)},` : ""} does round to ${x.reportedP}.` : explanation}`,
-          evidence: [cite(c), tool],
+          rationale: `${P_ZERO}, so p = ${x.reportedP} is a reporting error${fits ? `; ${p !== null && p >= 0.001 ? `it needs more decimals, such as p = ${p.toFixed(3)}` : "APA style writes p < .001"}` : ""}. ${fits ? `The recomputed p${p !== null ? `, ${fmtP(p)},` : ""} ${ZERO_P_FITS} ${x.reportedP}.` : fromF}${zeroNote ? ` ${zeroNote}` : ""}`,
+          evidence: [cite(c), `check_p_value: ${fromF}`],
         });
         continue;
       }
@@ -497,6 +619,13 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
           rationale: `${explanation} A sphericity correction (Greenhouse–Geisser or Huynh–Feldt) lowers the df and so gives a larger p than the one recomputed from the printed df. ${wording}; check whether they describe a correction applied to this p.`,
           evidence: [cite(c), tool, ...(!ownSphericity && paperSphericity ? [paperSphericity.cite] : [])],
         });
+        continue;
+      }
+      const mv = multivariateNote(c.text, x, numbersAt(c.text, c.numbers, occurrence));
+      if (mv) {
+        // The tool decides significance from F alone; with the statistic F comes from, that is not settled, so neither line says it.
+        const fromF = explanation.replace(/; this changes significance at α = [\d.]*\d/, "");
+        findings.push({ claim_id: c.id, status: "contradicted", rationale: `${fromF} ${mv}`, evidence: [cite(c), `check_p_value: ${fromF}`] });
         continue;
       }
       const same = field(r.data, "decisionError") === true ? "" : " Whether it is significant at α = .05 does not change.";
@@ -602,15 +731,15 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
       }
     findings = merged;
   }
-  // Claims from one sentence would show the same text, so each names the number it checks.
-  const shared = new Map<string, number>();
-  for (const c of claims) shared.set(c.text, (shared.get(c.text) ?? 0) + 1);
   const checks = (c: Claim) => {
     const x = numberOf(c);
     return x?.kind === "eta_squared" ? `eta squared ${x.value} against F(${x.df1}, ${x.df2}) = ${x.f}` : c.numbers;
   };
   const claimText = new Map(claims.map((c) => [c.id, c.text]));
-  const checksOf = new Map(claims.flatMap((c) => ((shared.get(c.text) ?? 0) > 1 && c.kind === "quantitative" ? [[c.id, checks(c)] as const] : [])));
+  // Every number verdict names its number, so its status reads as "numbers agree/disagree" and not as a verdict on the sentence's conclusion.
+  // A p printed as 0 that its statistic rounds to is not a disagreement, so it keeps the plain status.
+  const zeroP = new Set(findings.filter(formatOnly).map((f) => f.claim_id));
+  const checksOf = new Map(claims.flatMap((c) => (c.kind === "quantitative" && !zeroP.has(c.id) ? [[c.id, checks(c)] as const] : [])));
   const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
@@ -625,7 +754,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const contradicted = findings.filter((f) => f.status === "contradicted");
   const record = findings.find((f) => f.claim_id === RECORD_ID);
   const decision = contradicted.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
-  const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !(f.claim_id in CODE_CLAIMS) && !decision.includes(f.claim_id)).map((f) => f.claim_id);
+  const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !(f.claim_id in CODE_CLAIMS) && !decision.includes(f.claim_id) && !zeroP.has(f.claim_id)).map((f) => f.claim_id);
   const codeContradicted = contradicted.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
   const codeIds = findings.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
   const oneTailed = findings.filter((f) => f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT));
@@ -636,7 +765,8 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const lead = [
     record?.status === "contradicted" ? "OpenAlex marks this paper's DOI as retracted." : "",
     decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
-    other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item contradicts" : "items contradict"} the paper's own numbers (${list(other)}).` : "",
+    other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item has" : "items have"} printed numbers that disagree with each other (${list(other)}).` : "",
+    zeroP.size ? `${plural(zeroP.size, "p value")} ${zeroP.size === 1 ? "is" : "are"} printed as exactly 0, a reporting error, though the printed statistic allows a p that rounds to ${zeroP.size === 1 ? "it" : "them"} (${list([...zeroP])}).` : "",
     codeContradicted.length ? `The attached analysis code contradicts what the paper states (${list(codeContradicted)}).` : "",
     oneTailed.length
       ? `${plural(oneTailed.length, "reported p value")} ${oneTailed.length === 1 ? "fits" : "fit"} only a one-tailed test (${list(oneTailed.map((f) => f.claim_id))})${oneTailedFlips.length ? `; two-tailed, significance changes for ${list(oneTailedFlips)}` : ""}. Check whether ${oneTailed.length === 1 ? "it was" : "they were"} planned one-tailed.`

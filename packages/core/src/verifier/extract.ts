@@ -167,6 +167,10 @@ export function findMeans(text: string): ReportedMean[] {
 // Multivariate wording (MANOVA, Wilks, Pillai, Hotelling, Roy) does not belong here: for the F each of those
 // criteria is converted to, F·df1/(F·df1 + df2) equals its partial η² (1 − Λ^(1/s), V/s, …), so a mismatch
 // means the printed F and the statistic disagree (a test in mcp-effect-size.test.mts holds this).
+/** A printed Wilks' Λ and its value: "Wilks’ Λ = 0.957", "Wilks' lambda = .91", "Wilk's Λ = .88". */
+export const WILKS_LAMBDA = /(?<![A-Za-z])wilks?(?:['’]s?|s['’]?)?\s{0,3}(?:Λ|λ|lambda)\s{0,3}=\s{0,3}(0?\.\d{1,4})(?!\d)/i;
+/** The other multivariate criteria a printed F can be converted from. */
+export const MULTIVARIATE_EVIDENCE = /(?<![A-Za-z])(?:pillai['’]?s?(?:[\s\-‐‑–]{1,3}(?:bartlett))?[\s\-‐‑–]{1,3}trace|hotelling['’]?s?(?:[\s\-‐‑–]{1,3}lawley)?[\s\-‐‑–]{1,3}trace|roy['’]?s?[\s\-‐‑–]{1,3}(?:largest[\s\-‐‑–]{1,3})?root|wilks?['’]?s?[\s\-‐‑–]{1,3}(?:Λ|λ|lambda))(?![A-Za-z])/i;
 export const ROBUST_F_EVIDENCE = /(?<![A-Za-z])(?:welch|brown[\s\-‐‑–]{1,3}forsythe|satterthwaite|kenward[\s\-‐‑–]{1,3}roger|mixed[\s\-‐‑–]{1,3}(?:effects?[\s\-‐‑–]{1,3})?models?|linear[\s\-‐‑–]{1,3}mixed|robust[\s\-‐‑–]{1,3}anova)(?![A-Za-z])/i;
 const ETA_AFTER = new RegExp(String.raw`^${S},${S}(?:partial${S})?(?:η|eta)${S}(?:p${S})?(?:2|²|\^2|-?squared)${S}(?:p${S})?=${S}(0?\.\d{1,4})(?!\d|\.\d)`, "i");
 
