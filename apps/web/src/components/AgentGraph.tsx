@@ -17,7 +17,9 @@ const IDLE: NodeState = { status: "idle", calls: 0, active: 0, preview: "" };
 const LANE = 30;
 const LANE_STEP = 10;
 /** React Flow 13 reads a bare number as pixels, not as a share of the pane. */
-const FIT = { padding: "16px" } as const;
+// The bottom keeps room for the note on agents a run has not called.
+const LIST = new Intl.ListFormat("en", { type: "conjunction" });
+const FIT = { padding: { top: "16px", right: "16px", left: "16px", bottom: "32px" } } as const;
 const HANDLE = "!size-1.5 !min-h-0 !min-w-0 !border-0 !bg-transparent";
 /** Side handles sit level with the label row, so a side edge stays straight whatever the nodes' heights. */
 const SIDE = { top: 20 };
@@ -83,7 +85,7 @@ function Lane({ id, sourceX, sourceY, targetX, targetY, sourcePosition, targetPo
 const nodeTypes = { apv: ApvNode };
 const edgeTypes = { lane: Lane };
 
-function buildGraph(network: LoadedNetwork, links: Record<string, string>, session: Session): { nodes: GraphNode[]; edges: (BuiltInEdge | LaneEdge)[] } {
+function buildGraph(network: LoadedNetwork, links: Record<string, string>, session: Session): { nodes: GraphNode[]; edges: (BuiltInEdge | LaneEdge)[]; waiting: string[] } {
   const trace = deriveTrace(session.events, network);
   const nodes: GraphNode[] = [];
   const edges: (BuiltInEdge | LaneEdge)[] = [];
@@ -99,6 +101,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   // Agents without a fixed place (a helper such as effect_size_checker) join, like other sites,
   // only once a run calls them, so the resting graph keeps its size.
   const late: Array<[string, Omit<Data, "state">]> = [];
+  const waiting: string[] = [];
   for (const spec of network.definition.tools) {
     if (!isLlmAgent(spec)) continue;
     const info = AGENT_INFO[spec.name];
@@ -106,6 +109,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
     const fixed = STATIC_POS[`agent:${spec.name}`];
     if (fixed) addNode(`agent:${spec.name}`, fixed, data);
     else if (stateOf(`agent:${spec.name}`).status !== "idle") late.push([`agent:${spec.name}`, data]);
+    else waiting.push(data.label);
     for (const ref of spec.tools ?? []) {
       if (typeof ref !== "string") continue;
       const from = `agent:${spec.name}`;
@@ -196,13 +200,13 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
       markerEnd: { type: MarkerType.ArrowClosed, color: STROKE[status], width: 14, height: 14 },
     });
   }
-  return { nodes, edges };
+  return { nodes, edges, waiting };
 }
 
 function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }) {
   const { network, userLinks, eventsVersion } = session;
   const links = useMemo(() => ({ ...(network?.links ?? {}), ...userLinks }), [network, userLinks]);
-  const graph = useMemo(() => (network ? buildGraph(network, links, session) : { nodes: [], edges: [] }), [network, links, eventsVersion]);
+  const graph = useMemo(() => (network ? buildGraph(network, links, session) : { nodes: [], edges: [], waiting: [] }), [network, links, eventsVersion]);
   const flow = useReactFlow();
   // React Flow hides a node until it has measured it, and a new node object starts unmeasured:
   // rebuilt on every run event, the whole graph blanked for seconds while events streamed in.
@@ -230,7 +234,13 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
   }, [flow]);
 
   return (
-    <div ref={box} className="h-full w-full">
+    <div ref={box} className="relative h-full w-full">
+      {/* The activity log counts every agent this site's network loaded; name the ones the graph does not show. */}
+      {graph.waiting.length > 0 && (
+        <p className="pointer-events-none absolute bottom-2 left-3 z-10 max-w-[calc(100%-7rem)] truncate text-[11px] text-muted">
+          {LIST.format(graph.waiting)} {graph.waiting.length === 1 ? "appears" : "appear"} here only when a run calls {graph.waiting.length === 1 ? "it" : "them"}
+        </p>
+      )}
       <ReactFlow
         nodes={nodes}
         edges={graph.edges}
