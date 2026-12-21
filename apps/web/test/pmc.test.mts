@@ -120,6 +120,20 @@ test("openArticle resolves a DOI through Europe PMC, then reads PubMed Central, 
     assert.match(calls[0]!.url, /^https:\/\/www\.ebi\.ac\.uk\/europepmc\/webservices\/rest\/search\?query=DOI%3A%2210\.5555%2FMADE\.UP\.1%22/);
     assert.match(calls[1]!.url, /^https:\/\/eutils\.ncbi\.nlm\.nih\.gov\/entrez\/eutils\/efetch\.fcgi\?db=pmc&id=1234567&/);
     for (const c of calls) assert.equal(c.init?.credentials, "omit");
+    // A refused request ("Failed to fetch", or 429) is tried once more; a second failure says which host.
+    let n = 0;
+    globalThis.fetch = (async (url: string) => {
+      n++;
+      if (n === 1) throw new TypeError("Failed to fetch");
+      if (n === 3) return new Response("", { status: 429 });
+      return String(url).includes("europepmc") ? new Response(JSON.stringify({ resultList: { result: [{ doi: "10.5555/made.up.1", pmcid: "PMC1234567" }] } })) : new Response(JATS);
+    }) as typeof fetch;
+    assert.equal((await openArticle({ doi: "10.5555/made.up.1" }, undefined, 1)).paper.title, "Practice & memory: a test");
+    assert.equal(n, 4);
+    globalThis.fetch = (async () => {
+      throw new TypeError("Failed to fetch");
+    }) as typeof fetch;
+    await assert.rejects(openArticle({ pmcid: "PMC1" }, undefined, 1), /^Error: eutils\.ncbi\.nlm\.nih\.gov could not be reached\. Try again in a moment\.$/);
     globalThis.fetch = (async () => new Response(JSON.stringify({ resultList: { result: [] } }))) as typeof fetch;
     await assert.rejects(openArticle({ doi: "10.5555/none" }), /not in PubMed Central's open-access collection/);
     globalThis.fetch = (async () => new Response(JATS.replace(/<body>[\s\S]*<\/body>/, ""))) as typeof fetch;
