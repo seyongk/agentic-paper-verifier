@@ -16,7 +16,7 @@ the two disagree, fix both in the same commit.
 | - | - | - |
 | `packages/core` | Claude Code | `@apv/core`: the browser runtime (validation, agent loop, routers, consent, limits, peers, MCP) and the verifier domain (`@apv/core/verifier`) |
 | `apps/web` | Claude Code | The site: published agent files in `public/`, the React UI in `src/` |
-| `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network |
+| `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network. Its `/caller/` page, Reviewer Desk, is a caller: the specification's reference runtime, copied unmodified (`public/caller/runtime/SOURCE.md`), runs our published `paper_verifier` after consent. Only the model is a script in the page (`scripted-model.js`). Test it with its real headers: `npx wrangler@4.173.1 pages dev apps/peer-methods-critic/dist` |
 | `apps/mcp-effect-size` | Claude Code | The Effect Size MCP server: a stateless Streamable HTTP endpoint at `/mcp` on a Cloudflare Worker, serving `check_effect_size`, `check_eta_squared`, `check_cramers_v` and `power_t_test` from `packages/core/src/verifier/effect.ts` |
 | `apps/web/test` | Claude Code | Whole-run tests of the site (runtime, agents and tools together), run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
 | `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files (planned; not created yet) |
