@@ -15,6 +15,16 @@ export function ModelBar({ session }: { session: Session }) {
   const [model, setModel] = useState(settings.model);
   const [baseUrl, setBaseUrl] = useState(settings.baseUrl);
   const [key, setKey] = useState("");
+  // After this mode's own run (not a simulated caller's) the key-free explanation shrinks to one
+  // line, so the report stays in view; a new mode shows its explanation in full first.
+  const [moreFor, setMoreFor] = useState<string | null>(null);
+  const ran = mode !== "live" && session.chat.some((c) => c.role === "assistant" && c.mode === mode && !c.caller);
+  const brief = ran && moreFor !== mode;
+  const toggle = ran && (
+    <button type="button" aria-expanded={!brief} aria-label={brief ? "More about this key-free mode" : "Less about this key-free mode"} className="shrink-0 self-end underline underline-offset-2" onClick={() => setMoreFor(brief ? mode : null)}>
+      {brief ? "More" : "Less"}
+    </button>
+  );
 
   const choose = (id: ProviderId) => {
     setProvider(id);
@@ -110,6 +120,11 @@ export function ModelBar({ session }: { session: Session }) {
           <span>
             Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. Your key stays in this browser and goes only to the provider.
           </span>
+        ) : brief ? (
+          <span>
+            {mode === "rules" ? "Rule-based check: no key, so the agents follow fixed rules." : "Zero-Key Demo: every model answer, the partner's included, is a scripted replay; tools and consent prompts run for real."}{" "}
+           
+          </span>
         ) : mode === "rules" ? (
           <span>
             Rule-based check: with no key, the agents follow fixed rules on a pasted paper. They recompute APA-style test results, percentages and means, check an eta squared after an F test on the Effect Size MCP server if you allow it, and look up a DOI printed at the top. Save a key to have a live model read it.
@@ -119,6 +134,7 @@ export function ModelBar({ session }: { session: Session }) {
             Zero-Key Demo: a scripted replay of the model's part on the demo paper. The tools, consent prompts and limits run for real, and the partner's network is really loaded from its own site; the partner's answer is scripted too. Paste a paper to check it by fixed rules, or save a key to use a live model.
           </span>
         )}
+        {toggle}
       </p>
     </div>
   );
