@@ -1,5 +1,6 @@
 import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
 import type { Tone } from "../lib/trace.ts";
+import { jsonParts } from "../lib/json-highlight.ts";
 
 export const TONE: Record<Tone, { text: string; soft: string; dot: string; border: string }> = {
   accent: { text: "text-accent", soft: "bg-accent-soft", dot: "bg-accent", border: "border-accent" },
@@ -60,7 +61,7 @@ export function Panel({ title, icon, actions, children, className, bodyClassName
 /** JSON with light syntax colouring; text stays selectable and copyable. */
 export function JsonView({ value, className }: { value: unknown; className?: string }) {
   const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
-  const parts = text.split(/("(?:\\.|[^"\\])*"(?=\s*:)|"(?:\\.|[^"\\])*"|\b-?\d+(?:\.\d+)?(?:[eE][+-]?\d+)?\b|\btrue\b|\bfalse\b|\bnull\b)/g);
+  const parts = jsonParts(text);
   return (
     <pre className={cx("overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap break-words", className)}>
       {parts.map((p, i) => {
