@@ -276,7 +276,9 @@ function readData(d: JsonValue, tool: string | null): string {
         const cited = typeof d["cited_by_count"] === "number" ? `cited ${plural(d["cited_by_count"], "time")}` : null;
         const retracted = d["is_retracted"] === true ? "retracted" : d["is_retracted"] === false ? "not retracted" : "retraction status unknown";
         const fields = [d["venue"], d["year"]].filter((x) => typeof x === "number" || hasText(x));
-        return [hasText(d["title"]) ? `Found “${flat(d["title"])}”` : "Found a record", ...fields, cited, retracted].filter((x) => x !== null).join(", ");
+        const byTitle = d["matched_by"] === "title";
+        const head = hasText(d["title"]) ? `${byTitle ? "Found by title only" : "Found"} “${flat(d["title"])}”` : byTitle ? "Found by title only, a record" : "Found a record";
+        return [head, ...fields, cited, retracted, byTitle ? "may be another work with this title" : null].filter((x) => x !== null).join(", ");
       }
       break;
     case "read_code_file":
