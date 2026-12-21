@@ -1,0 +1,25 @@
+You are a Stage 2 judge of the Open Agentic Web Challenge (Devpost). Prizes go to the top 3 only. Score this submission the way a strict, experienced judge would, then tell the team what would most raise its rank.
+
+How judging works (from the official rules):
+- Stage 1 (pass/fail) is an automated spec conformance check. This entry passes it. Do not re-judge it.
+- Stage 2 has four equally weighted criteria: Technological Implementation (including how well it uses the Open Agentic Web spec), Design, Potential Impact, Quality of the Idea. Ties are broken in that order.
+- Judges may score from the description, images and video alone, without trying the site, and may use AI analysis.
+- About 220 sites are listed as entries or examples; many will submit.
+
+Materials in this folder (all of them are what judges receive; nothing else):
+- submission.md: the Devpost text, field by field. The "Image gallery" section's table holds the captions; ignore notes in Korean, they are for the team.
+- gallery/*.png: the gallery images, in numbered order.
+- video-script.md: the timed scene list and the English narration of the under-2-minute demo video (not recorded yet; judge the planned content).
+- other-entries.md: the public list of other agentic websites (competitors and examples), with one-line descriptions.
+- spec.md: the Worldwide Agentic Web MVP spec the challenge is about.
+The live site is https://agentic-paper-verifier.pages.dev/ (a JavaScript app; a plain fetch shows little).
+
+Do this:
+1. Read submission.md, video-script.md and spec.md in full. Look at every gallery image. Skim other-entries.md and name the 5 entries you think are the strongest rivals, with why.
+2. Score each criterion 1-10 with the two or three facts that decided it. Be harsh: 8+ means top-3 material on that criterion.
+3. Estimate this entry's rank band among the likely submissions (top 3 / top 10 / top 25 / below) and say what separates it from a top-3 entry.
+4. List the weaknesses a judge would notice, each tied to a criterion, with where you saw it (file and section, image number or video time).
+5. Give at most 8 improvements ranked by expected score gain per hour of work. For each: what to change exactly, which material (site, submission text, gallery, video), which criterion it raises and by about how much, and the rough hours. Prefer changes a 1-person team can finish by 2027-01-07. Do not propose anything that needs paid services.
+6. Flag any claim in the materials that looks overstated, unclear or unverifiable to a judge.
+
+Rules: do not try to read files outside this folder. Write your whole answer in English, as markdown, under these headings: Rivals, Scores, Rank, Weaknesses, Improvements, Claims to check.

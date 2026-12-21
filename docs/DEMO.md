@@ -23,43 +23,43 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 ## 장면 순서
 
-내레이션은 약 270단어로, 분당 140단어 안팎으로 읽으면 1분 55초에 맞는다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽는다. 리허설에서 2분에 가까우면 마지막 장면의 "Bring your own key …" 문장을 뺀다(약 6초).
+내레이션은 약 250단어로, 분당 140단어 안팎으로 읽으면 1분 50초 안팎이다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽는다.
 
 | 시간 | 화면에서 할 일 | 내레이션(영어로 읽는다) |
 | - | - | - |
-| 0:00-0:18 | 첫 화면을 그대로 보여 준다. 왼쪽 논문 제목에 커서를 잠깐 둔다. | "In eight major psychology journals, half the papers that use significance tests print a p value that doesn't match its own test statistic. Paper & Pipeline Verifier is an open agentic website: its agents check a paper against its own numbers, its analysis code and its public record." |
-| 0:18-0:44 | 오른쪽 추천 질문 `Verify the key claims of this paper.`를 누른다. 실행 6초쯤에 동의 대화상자가 뜬다. OpenAlex 문장을 말할 때까지 열어 두고, 목적지(`https://api.openalex.org`)를 커서로 가리킨 뒤 `Allow`를 누른다. | "With no API key, the site replays the model's choices from a script, the partner's answer included, while the tools, consent prompts and limits run for real. Claim Extractor reads the paper; Evidence and Code Verifier recomputes the reported tests, a mean and a percentage, and reads the analysis code. Before any third-party contact, here OpenAlex, the page asks me." |
+| 0:00-0:18 | 첫 화면을 그대로 보여 준다. 왼쪽 논문 제목에 커서를 잠깐 둔다. | "From 1985 to 2013, in eight major psychology journals, half the papers that used significance tests printed a p value that didn't match its own test statistic. On this open agentic website, agents check a paper against its own numbers, code and public record." |
+| 0:18-0:44 | 오른쪽 추천 질문 `Verify the key claims of this paper.`를 누른다. 실행 6초쯤에 동의 대화상자가 뜬다. OpenAlex 문장을 말할 때까지 열어 두고, 목적지(`https://api.openalex.org`)를 커서로 가리킨 뒤 `Allow`를 누른다. | "This sample paper is fictional, with planted errors. With no key, the model's choices are replayed from a script; the tools and consent prompts run for real. Claim Extractor reads the paper; Evidence and Code Verifier recomputes its statistics and reads its code. Before any third-party contact, here OpenAlex, the page asks me." |
 | 0:44-1:02 | 보고서가 나오면 `C1`을 펼친다. "line sixteen"을 말하면서 근거 `analysis/main.py line 16: alternative="greater"`를 눌러 왼쪽 코드 16번째 줄이 강조되는 것을 보여 준다(강조는 다른 근거를 누를 때까지 남는다). 이어서 `C6`을 펼치고 `Methods: two-tailed t tests…` 근거를 눌러 Methods 절을 보여 준다. | "Five of eight claims are contradicted. The headline result reports p equals .02, but the recomputed two-tailed p is .04. The evidence shows why: line sixteen runs a one-tailed test, while the Methods section says two-tailed." |
 | 1:02-1:18 | 아래 입력창에 `Ask the methods critic whether the study design supports the causal claim.`를 붙여 넣고 `Send`를 누른다. 동의 대화상자에서 `apv-methods-critic.pages.dev`를 가리킨 뒤 `Allow`를 누른다. 그래프의 Methods Critic 노드가 점선 테두리(다른 사이트)로 동작하는 것을 보여 준다. | "Agents can call agents on other sites. The lead hands the design question to Methods Critic, a separate agent website. It loads into my browser only after I agree; in this demo its answer is replayed." |
-| 1:18-1:40 | 오른쪽 위 `Agent Inspector`를 연다. `paper_verifier.network.json` 탭의 `Valid` 표시를 보여 준다. `Call simulator` 탭에서 `Run simulated call`을 누르고 동의 대화상자에서 `Allow`를 누른다. 대화 칸에 "Returned to https://caller.example" 아래 "inconsistent with reported p = .02"가 나오는 것을 보여 준다. | "Everything is published as open JSON: the manifest, the agent network and its links. Any agentic site can use this network as a tool. Here a simulated caller site asks about a p value, and our statistics tool runs right in the browser, in a sandboxed worker." |
-| 1:40-1:55 | 모델 바의 공급자 목록을 펼쳐 Otari, OpenAI, Anthropic, Google Gemini, OpenRouter, Other (OpenAI-compatible)를 보여 주고 닫는다. 주소창이 보이지 않으면 주소를 말로 읽는다. | "Bring your own key from five providers or any OpenAI-compatible endpoint; it goes only to the one you pick. With no model at all, its rules found six mismatched p values in the 34 open-access papers we developed them on. Try it at agentic-paper-verifier.pages.dev." |
+| 1:18-1:40 | 오른쪽 위 `Agent Inspector`를 연다. `paper_verifier.network.json` 탭의 `Valid` 표시를 보여 준다. `Call simulator` 탭에서 `Run simulated call`을 누르고 동의 대화상자에서 `Allow`를 누른다. 대화 칸에 "Returned to https://caller.example" 아래 "inconsistent with reported p = .02"가 나오는 것을 보여 준다. | "The manifest, the agent network and its links are public JSON, so other agentic sites can use this network as a tool. Here a simulated caller site asks about a p value, and our statistics tool runs right in the browser, in a sandboxed worker." |
+| 1:40-1:55 | Inspector를 닫고 위쪽의 `Found in real papers`를 누른다. 새 탭에 열린 표(규칙을 만들 때 쓰지 않은 40편, 11행)를 보여 주고 "changes" 표시가 있는 행을 커서로 가리킨다. 주소창이 보이지 않으면 주소를 말로 읽는다. | "With no model at all, on forty papers it had never seen, its rules found eleven printed p values that don't match their own statistics; three change significance. Try it at agentic-paper-verifier.pages.dev." |
 
 ## 내레이션 전문
 
-녹화 전에 소리 내어 두세 번 읽어 본다. 빈 줄은 장면이 바뀌는 곳이다. 숫자는 이렇게 읽는다: "p equals point oh two"(p = .02), "point oh four"(.04), "thirty-four"(34).
+녹화 전에 소리 내어 두세 번 읽어 본다. 빈 줄은 장면이 바뀌는 곳이다. 숫자는 이렇게 읽는다: "p equals point oh two"(p = .02), "point oh four"(.04), "forty"(40), "eleven"(11).
 
-> In eight major psychology journals, half the papers that use significance tests print a p value that doesn't match its own test statistic. Paper & Pipeline Verifier is an open agentic website: its agents check a paper against its own numbers, its analysis code and its public record.
+> From 1985 to 2013, in eight major psychology journals, half the papers that used significance tests printed a p value that didn't match its own test statistic. On this open agentic website, agents check a paper against its own numbers, code and public record.
 >
-> With no API key, the site replays the model's choices from a script, the partner's answer included, while the tools, consent prompts and limits run for real. Claim Extractor reads the paper; Evidence and Code Verifier recomputes the reported tests, a mean and a percentage, and reads the analysis code. Before any third-party contact, here OpenAlex, the page asks me.
+> This sample paper is fictional, with planted errors. With no key, the model's choices are replayed from a script; the tools and consent prompts run for real. Claim Extractor reads the paper; Evidence and Code Verifier recomputes its statistics and reads its code. Before any third-party contact, here OpenAlex, the page asks me.
 >
 > Five of eight claims are contradicted. The headline result reports p equals .02, but the recomputed two-tailed p is .04. The evidence shows why: line sixteen runs a one-tailed test, while the Methods section says two-tailed.
 >
 > Agents can call agents on other sites. The lead hands the design question to Methods Critic, a separate agent website. It loads into my browser only after I agree; in this demo its answer is replayed.
 >
-> Everything is published as open JSON: the manifest, the agent network and its links. Any agentic site can use this network as a tool. Here a simulated caller site asks about a p value, and our statistics tool runs right in the browser, in a sandboxed worker.
+> The manifest, the agent network and its links are public JSON, so other agentic sites can use this network as a tool. Here a simulated caller site asks about a p value, and our statistics tool runs right in the browser, in a sandboxed worker.
 >
-> Bring your own key from five providers or any OpenAI-compatible endpoint; it goes only to the one you pick. With no model at all, its rules found six mismatched p values in the 34 open-access papers we developed them on. Try it at agentic-paper-verifier.pages.dev.
+> With no model at all, on forty papers it had never seen, its rules found eleven printed p values that don't match their own statistics; three change significance. Try it at agentic-paper-verifier.pages.dev.
 
 ## 내레이션 뜻(한국어)
 
 읽는 사람이 뜻을 확인하는 용도다. 영상에서는 위 영어 문장만 읽는다.
 
-1. 주요 심리학 학술지 여덟 곳에서 유의성 검정을 쓰는 논문의 절반이 자기 검정 통계량과 맞지 않는 p 값을 적고 있다. 이 사이트는 열린 에이전트 웹사이트로, 에이전트가 논문을 그 논문 자신의 숫자, 분석 코드, 공개 기록과 견준다.
-2. 키가 없으면 모델의 선택을 대본으로 재생하고(파트너의 답도), 도구·동의 요청·한도는 실제로 돈다. Claim Extractor가 논문을 읽고, Evidence and Code Verifier가 보고된 검정·평균·비율을 다시 계산하고 분석 코드를 읽는다. OpenAlex 같은 제3자에 연락하기 전에는 페이지가 나에게 묻는다.
+1. 1985년부터 2013년까지 주요 심리학 학술지 여덟 곳에서 유의성 검정을 쓰는 논문의 절반이 자기 검정 통계량과 맞지 않는 p 값을 적었다. 이 열린 에이전트 웹사이트에서는 에이전트가 논문을 그 논문 자신의 숫자, 코드, 공개 기록과 견준다.
+2. 이 예제 논문은 오류를 일부러 심은 가상의 논문이다. 키가 없으면 모델의 선택을 대본으로 재생하고, 도구와 동의 요청은 실제로 돈다. Claim Extractor가 논문을 읽고, Evidence and Code Verifier가 통계를 다시 계산하고 코드를 읽는다. 제3자(여기서는 OpenAlex)에 연락하기 전에는 페이지가 나에게 묻는다.
 3. 주장 8개 중 5개가 반박됐다. 대표 결과는 p = .02라고 적었지만 양측으로 다시 계산하면 .04다. 근거가 이유를 보여 준다. 16번째 줄은 단측 검정을 돌리는데, Methods 절은 양측이라고 쓴다.
 4. 에이전트는 다른 사이트의 에이전트를 부를 수 있다. 리드가 설계 질문을 별도 에이전트 웹사이트인 Methods Critic에 넘긴다. 그것은 내가 동의한 뒤에만 내 브라우저로 불려 온다. 이 데모에서 그 답은 대본 재생이다.
-5. 매니페스트, 에이전트 네트워크, 연결 정보가 모두 열린 JSON으로 공개돼 있다. 어떤 에이전트 사이트든 이 네트워크를 도구로 쓸 수 있다. 여기서는 가상의 호출 사이트가 p 값을 묻고, 우리 통계 도구가 브라우저 안의 격리된 워커에서 바로 돈다.
-6. 공급자 다섯 곳이나 OpenAI 호환 주소에 자기 키를 쓸 수 있고, 키는 고른 곳에만 간다. 모델 없이 규칙만으로, 규칙을 만들 때 쓴 오픈 액세스 논문 34편에서 맞지 않는 p 값 6개를 찾았다. agentic-paper-verifier.pages.dev에서 써 보라.
+5. 매니페스트, 에이전트 네트워크, 연결 정보가 공개 JSON이라 다른 에이전트 사이트가 이 네트워크를 도구로 쓸 수 있다. 여기서는 가상의 호출 사이트가 p 값을 묻고, 우리 통계 도구가 브라우저 안의 격리된 워커에서 바로 돈다.
+6. 모델 없이 규칙만으로, 한 번도 본 적 없는 논문 40편에서 자기 통계량과 맞지 않게 인쇄된 p 값 11개를 찾았고, 그중 셋은 유의성이 바뀐다. agentic-paper-verifier.pages.dev에서 써 보라.
 
 시간이 남으면 넣을 수 있는 장면: 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 부른다. 매번 `Allow`로 답하면 동의 창이 세 번(서버 연결 1번, 도구 호출 2번) 뜨고, `Allow for this visit`을 고르면 줄어든다. 동의를 바로 누르면 약 7초 걸린다(로컬 측정). 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
 
