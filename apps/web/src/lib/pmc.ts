@@ -33,23 +33,46 @@ export function parseArticleRef(input: string): ArticleRef | null {
   return null;
 }
 
-const get = (url: string, signal?: AbortSignal) => fetch(url, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+/**
+ * One GET, tried a second time after a pause when the network fails or the host answers 429
+ * or 5xx: both hosts now and then refuse a request (an NCBI refusal comes without CORS headers,
+ * so the browser reports only "Failed to fetch"), and the next one usually goes through.
+ */
+async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<Response> {
+  const once = () => fetch(url, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+  const host = new URL(url).host;
+  let res: Response | undefined;
+  try {
+    res = await once();
+    if (res.status !== 429 && res.status < 500) return res;
+  } catch (err) {
+    if (signal?.aborted) throw err;
+  }
+  await new Promise((ok) => setTimeout(ok, pauseMs));
+  signal?.throwIfAborted();
+  try {
+    return await once();
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    throw new Error(`${host} could not be reached${res ? ` (it answered ${res.status})` : ""}. Try again in a moment.`);
+  }
+}
 
 /** The PMCID Europe PMC lists for a DOI, or null when the article is not in PubMed Central. */
-async function pmcidForDoi(doi: string, signal?: AbortSignal): Promise<string | null> {
+async function pmcidForDoi(doi: string, signal?: AbortSignal, pauseMs?: number): Promise<string | null> {
   const q = new URLSearchParams({ query: `DOI:"${doi}"`, format: "json", resultType: "lite", pageSize: "5" });
-  const res = await get(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${q}`, signal);
+  const res = await get(`https://www.ebi.ac.uk/europepmc/webservices/rest/search?${q}`, signal, pauseMs);
   if (!res.ok) throw new Error(`Europe PMC answered ${res.status}`);
   const data = (await res.json()) as { resultList?: { result?: Array<{ doi?: string; pmcid?: string }> } };
   const hit = data.resultList?.result?.find((r) => r.pmcid && r.doi?.toLowerCase() === doi.toLowerCase());
   return hit?.pmcid ?? null;
 }
 
-export async function openArticle(ref: ArticleRef, signal?: AbortSignal): Promise<JatsPaper> {
-  const pmcid = "pmcid" in ref ? ref.pmcid : await pmcidForDoi(ref.doi, signal);
+export async function openArticle(ref: ArticleRef, signal?: AbortSignal, pauseMs?: number): Promise<JatsPaper> {
+  const pmcid = "pmcid" in ref ? ref.pmcid : await pmcidForDoi(ref.doi, signal, pauseMs);
   if (!pmcid) throw new Error("This DOI is not in PubMed Central's open-access collection, so its full text cannot be read here. Paste its text or open its PDF instead.");
   const q = new URLSearchParams({ db: "pmc", id: pmcid.replace(/^PMC/i, ""), rettype: "xml", tool: "agentic-paper-verifier" });
-  const res = await get(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${q}`, signal);
+  const res = await get(`https://eutils.ncbi.nlm.nih.gov/entrez/eutils/efetch.fcgi?${q}`, signal, pauseMs);
   if (!res.ok) throw new Error(`PubMed Central answered ${res.status}`);
   const xml = await res.text();
   if (xml.length > MAX_BYTES) throw new Error("The article's XML is larger than 5 MB.");
