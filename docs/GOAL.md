@@ -259,6 +259,20 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 관찰 검정력 대신 민감도(2026-12-21, `6499817`, 패널 2회차 Opus 지적). MCP `power_t_test`가 `detectable_d_80`(80% 검정력으로 잡는 가장 작은 d)을 돌려주고 설명을 그것으로 시작하며, 관찰 효과에서의 검정력은 p 값에서 따라 나온다고 밝힌다. 예제 질문을 "what effect could the study reliably detect?"로 바꿨다(사이트, 매니페스트, 네트워크 파일). 값은 R로 대조(n = 64 → 0.4991, n = 30 → 0.7356). Codex 검토: P1 2개(d 10까지 80%에 못 미치는 경우, 표시 반올림이 검정력을 과장) 고침, 시험 추가. MCP 워커와 사이트 배포, 공개 적합성 0 FAIL / PASS, 갤러리 8번 다시 찍음
 - [x] 첫 화면 밀도(2026-12-21, `a123e99`, 패널 2회차 Fable·Astra 지적). 공급자 선택을 좁혀 키 칸과 "Save key"를 한 줄에 두고, 키 없는 모드 설명을 처음부터 한 줄+"More"로 접고, 빈 대화에 "Or check a real published paper, no key needed"를 더했다. 키 칸은 그대로 보이므로 검사 표시는 바뀌지 않는다. 로컬 `--local-site` 적합성과 공개 적합성 모두 0 FAIL / PASS. 1920x1280 라이트·다크 확인, 갤러리 1·2·4·5·6·8번을 새 화면으로 다시 찍었다
 - [x] 영상 대본 재구성(2026-12-21, 패널 2회차 셋 모두 1-3순위). 실제 논문(키·각본 없음, MANOVA의 F 오인쇄를 Wilks' Λ로 짚는 장면)으로 시작하고, 예제 논문 코드 16번째 줄, 파트너 사이트, Inspector `Valid`, 실제 논문 표 순서로 바꿨다. 가상 호출자 장면은 뺐다. 내레이션 237단어. 실제 모델 실행 녹화가 생기면 넣을 자리를 적었다
+- [x] 실제 논문의 코드 대 Methods 후보 모으기(2026-12-21). Europe PMC로 2025년 오픈 액세스(PLOS ONE, Front Psychol, R Soc Open Sci) 중 osf.io와 분석 스크립트를 언급한 48편을 찾고, NCBI E-utilities로 전문을, OSF API로 스크립트(.R, .Rmd, .py, .m)를 받았다. 13편에 스크립트가 있다. 키 없는 규칙(단측 검정 호출, 이상치 기준)은 13편 모두에서 비교할 것을 찾지 못했다. 그래서 실제 비교는 실제 모델로 해야 한다(2026-12-22 09:00 뒤 무료 모델). 규칙 실행에서 인쇄된 수 불일치가 2편(PMC12457027 1건, PMC12497583 2건) 나왔지만 읽어 확인하지 않았고 공개 승인도 없다. 작업 파일은 scratchpad `codepapers/`(osf.json, osffiles.json, txt/, osfdl/, run.log). 후보:
+  - PMC11813106 doi:10.1371/journal.pone.0313239 (EUB_PRIMING_Script_frequentist.R, EUB_PRIMING_Script_bayesian.R)
+  - PMC11893589 doi:10.3389/fpsyg.2025.1548676 (Study2.R, Study1_Add Health .R)
+  - PMC11897253 doi:10.3389/fpsyg.2025.1532333 (wrqol.R)
+  - PMC12074587 doi:10.1371/journal.pone.0322341 (plotting and new avg file PLOS.m, postprocess RR script.m, threshold testing.m, …)
+  - PMC12208418 doi:10.1371/journal.pone.0326750 (S3.R)
+  - PMC12308356 doi:10.3389/fpsyg.2025.1634152 (Demo1.R, Demo2.R)
+  - PMC12318981 doi:10.3389/fpsyg.2025.1587405 (general_network.R, invariance_analyses.R, network_comparison.R)
+  - PMC12457027 doi:10.1098/rsos.250590 (paramssigtransform.m, params1_to_100.m, Model1.m, …)
+  - PMC12497583 doi:10.3389/fpsyg.2025.1635677 (traj_24022022.R)
+  - PMC12530602 doi:10.1371/journal.pone.0334702 (behavioral_analysis.R, eeg_alpha_erds_analysis.R, eeg_gravity_iaf_analysis.R, …)
+  - PMC12531069 doi:10.3389/fpsyg.2025.1528172 (analysis.R)
+  - PMC12533867 doi:10.1371/journal.pone.0326446 (EMT_Analysis.R)
+  - PMC12606167 doi:10.1098/rsos.250917 (Parker_MS_R_Script_21.03.25.R)
 
 ## 열린 결정
 
