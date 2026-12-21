@@ -1,10 +1,11 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, FileText, FlaskConical, Paperclip, ScrollText, X } from "lucide-react";
+import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, Paperclip, ScrollText, X } from "lucide-react";
 import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
+import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -49,6 +50,9 @@ export function PaperPanel({ session, className }: { session: Session; className
   const pdfPicker = useRef<HTMLInputElement>(null);
   const [pdfNote, setPdfNote] = useState<{ text: string; warn: boolean } | null>(null);
   const [readingPdf, setReadingPdf] = useState(false);
+  const [articleRef, setArticleRef] = useState("");
+  const [fetching, setFetching] = useState(false);
+  const [fetchNote, setFetchNote] = useState<{ text: string; warn: boolean } | null>(null);
   const pdfAbort = useRef<AbortController | null>(null);
   const reads = useReadings(session);
   const body = useRef<HTMLDivElement>(null);
@@ -117,6 +121,26 @@ export function PaperPanel({ session, className }: { session: Session; className
     }
   };
 
+  const openByRef = async () => {
+    const ref = parseArticleRef(articleRef);
+    if (!ref) {
+      setFetchNote({ text: "Enter a PMCID such as PMC12345678, or a DOI such as 10.3389/fpsyg.2025.1612768.", warn: true });
+      return;
+    }
+    setFetching(true);
+    setFetchNote({ text: "Reading the article from PubMed Central…", warn: false });
+    try {
+      const { paper: doc } = await openArticle(ref);
+      session.setPaper(doc);
+      setFetchNote(null);
+      setPasting(false);
+    } catch (err) {
+      setFetchNote({ text: err instanceof Error ? err.message : String(err), warn: true });
+    } finally {
+      setFetching(false);
+    }
+  };
+
   const attach = async (files: FileList | null) => {
     if (!files?.length) return;
     const read = await readCodeFiles(Array.from(files), code);
@@ -147,6 +171,27 @@ export function PaperPanel({ session, className }: { session: Session; className
         {pasting ? (
           <div className="space-y-2 p-3">
             <p className="text-[12px] leading-[18px] text-muted">Open a PDF or paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
+            <form
+              className="flex items-center gap-1.5"
+              onSubmit={(e) => {
+                e.preventDefault();
+                void openByRef();
+              }}
+            >
+              <input
+                value={articleRef}
+                onChange={(e) => setArticleRef(e.target.value)}
+                placeholder="PMCID or DOI of an open-access paper"
+                aria-label="PMCID or DOI of an open-access paper"
+                className="h-7 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-[12px] placeholder:text-faint focus:border-accent focus:outline-none"
+              />
+              <Button size="sm" type="submit" disabled={session.running || fetching || !articleRef.trim()}>
+                <Download className="size-3.5" aria-hidden /> Open from PubMed Central
+              </Button>
+            </form>
+            <p role="status" className={cx("text-[11.5px] leading-[17px]", fetchNote?.warn ? "text-warn" : "text-muted")}>
+              {fetchNote?.text ?? "Your browser reads the full text from Europe PMC (www.ebi.ac.uk) and NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}
+            </p>
             <div className="flex flex-wrap items-center gap-1.5">
               <Button size="sm" onClick={() => pdfPicker.current?.click()} disabled={session.running || readingPdf}>
                 <FileText className="size-3.5" aria-hidden /> Open PDF
@@ -213,6 +258,12 @@ export function PaperPanel({ session, className }: { session: Session; className
         ) : paper ? (
           <article className="px-4 py-3">
             {paper.source.kind === "demo" && <Badge tone="warn">Fictional sample paper with planted errors</Badge>}
+            {paper.source.kind === "fetched" && (
+              <>
+                <Badge tone="info">Open-access paper · full text from PubMed Central</Badge>
+                {paper.source.note && <p className="mt-1.5 text-[11.5px] leading-[17px] text-muted">{paper.source.note}</p>}
+              </>
+            )}
             {paper.source.kind === "excerpt" && (
               <>
                 <Badge tone="info">Real published paper · excerpt · CC BY 4.0</Badge>
@@ -226,7 +277,7 @@ export function PaperPanel({ session, className }: { session: Session; className
               </p>
             )}
             {paper.doi &&
-              (paper.source.kind === "excerpt" ? (
+              (paper.source.kind === "excerpt" || paper.source.kind === "fetched" ? (
                 <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 block font-mono text-[11px] text-accent underline-offset-2 hover:underline">
                   doi:{paper.doi}
                 </a>
