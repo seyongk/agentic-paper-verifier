@@ -289,6 +289,7 @@ export function useSession() {
     consents,
     answerConsent,
     report,
+    codedTools: codedToolSandbox,
   };
 }
 
