@@ -1,11 +1,12 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, ChevronDown, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { evidenceQuoteFound, evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
+import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -298,6 +299,8 @@ function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdic
 /** One verdict, closed to its claim and status; open, its rationale and evidence. Under a shared
  *  claim sentence (`grouped`) the row names the check instead of repeating the sentence. */
 function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void; grouped?: boolean }) {
+  const plain = plainMeaning(v);
+  const question = authorQuestion(v, paper);
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
   return (
     <details className={cx("group px-3", grouped ? "py-1" : "py-2")}>
@@ -312,6 +315,7 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
               {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">checks {v.checks}</span>}
             </>
           )}
+          {plain && <span className="mt-1 block text-[12px] leading-[17px] text-muted">{plain}</span>}
         </span>
         {unquoted && (
           <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[10.5px] text-warn">
@@ -350,7 +354,30 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
             })}
           </ul>
         )}
+        {question && <CopyQuestion text={question} />}
       </div>
     </details>
+  );
+}
+
+/** Copies a neutral question about this result, for a reader who wants to write to the authors. */
+function CopyQuestion({ text }: { text: string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text); // undefined outside a secure context
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div>
+      <Button size="sm" onClick={() => void copy()}>
+        {state === "copied" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+        <span aria-live="polite">{state === "copied" ? "Copied" : "Copy a question for the authors"}</span>
+      </Button>
+      {state === "failed" && <p className="mt-1.5 rounded bg-surface-2 p-2 text-[11.5px] select-all">{text}</p>}
+    </div>
   );
 }

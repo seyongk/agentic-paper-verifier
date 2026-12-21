@@ -25,12 +25,12 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 ## 장면 순서
 
-발견으로 시작한다. 심사위원 패널(2026-12-21 3회차)이 빈 첫 화면 12초, 숫자가 많은 내레이션, JSON 화면 16초를 약점으로 꼽았다. 그래서 첫 장면은 실제 논문에서 찾은 불일치 표이고, 숫자는 화면 자막으로 보여 주고 소리로는 몇 개만 읽는다. 내레이션은 약 220단어로, 분당 125단어 안팎으로 천천히 읽으면 1분 45초 안팎이다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽는다. 동의 대화상자는 MCP 서버만 `Allow this site for this visit`로, 나머지는 `Allow`로 답한다(MCP 서버는 그 한 번으로 도구 호출까지 허락된다).
+발견으로 시작한다. 심사위원 패널(2026-12-21 3회차)이 빈 첫 화면 12초, 숫자가 많은 내레이션, JSON 화면 16초를 약점으로 꼽았다. 그래서 첫 장면은 실제 논문에서 찾은 불일치 표이고, 숫자는 화면 자막으로 보여 주고 소리로는 몇 개만 읽는다. 내레이션은 약 231단어로, 분당 130단어 안팎으로 읽으면 1분 45초 안팎이다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽는다. 동의 대화상자는 MCP 서버만 `Allow this site for this visit`로, 나머지는 `Allow`로 답한다(MCP 서버는 그 한 번으로 도구 호출까지 허락된다).
 
 | 시간 | 화면에서 할 일 | 자막(편집 때 넣는다) | 내레이션(영어로 읽는다) |
 | - | - | - | - |
-| 0:00-0:10 | 미리 열어 둔 둘째 탭의 `Found in real papers` 표를 보여 주고, 첫 행 `t (149) = 1.301, p= 0.044`와 `0.1953`, `Changes`를 커서로 가리킨다. | `printed p = .044 → recomputed p = .195` | "This published paper prints a p value of .044. Its own test statistic gives .195. In forty papers our keyless rules had never seen, they found eleven mismatches like it, each with its DOI." |
-| 0:10-0:40 | 첫 탭으로 돌아가 왼쪽 위 `Real paper`, 오른쪽 `Verify the key claims of this paper.`를 누른다. 동의 대화상자 두 개: MCP 서버 연결에 `Allow this site for this visit`, OpenAlex에 `Allow`. 보고서가 나오면 대화 칸 머리의 `Wide report`를 누르고 `C2`를 펼쳐 "If so, the printed F"로 끝나는 문장을 커서로 따라간다. | `F gives p = .058 · Wilks' Λ gives p = .048` | "Here is one, live. A published paper, quoted under CC BY, with no key and no script: fixed rules recompute the printed results they recognize. The MANOVA's F disagrees with its p. But the Wilks' lambda printed beside it agrees with the p, so the F is the likely misprint, and recomputing from Wilks' lambda still gives a significant result." |
+| 0:00-0:10 | 미리 열어 둔 둘째 탭의 `Found in real papers` 표를 보여 주고, 첫 행 `t (149) = 1.301, p= 0.044`와 `0.1953`, `Changes`를 커서로 가리킨다. | `printed p = .044 → recomputed p = .195` | "This published paper prints a p value of .044. Its own statistic gives .195. In forty papers we had not used to build them, our rules found eleven p values that don't fit." |
+| 0:10-0:40 | 첫 탭으로 돌아가 왼쪽 위 `Real paper`, 오른쪽 `Verify the key claims of this paper.`를 누른다. 동의 대화상자 두 개: MCP 서버 연결에 `Allow this site for this visit`, OpenAlex에 `Allow`. 보고서가 나오면 대화 칸 머리의 `Wide report`를 누르고 `C2`의 쉬운 말 한 줄("The printed F and p do not fit each other…")을 가리킨 뒤 `C2`를 펼쳐 `Copy a question for the authors`를 누른다. | `F gives p = .058 · Wilks' Λ gives p = .048` | "Here is one, live, with no key: fixed rules recompute the printed results they recognize. The report says what a mismatch means in plain words. Here the F and the p do not fit each other, and another number in the sentence suggests the F is the misprint. One click copies a neutral question for the authors." |
 | 0:40-1:03 | `Show agents`를 누르고 왼쪽 위 `Sample`을 누른다. 대화 끝에 "A different paper is on the left now" 아래 예시 질문이 나오면 `Verify the key claims of this paper.`를 누른다. OpenAlex 동의에 `Allow`. 보고서에서 `C1`을 펼치고 근거 `analysis/main.py line 16: alternative="greater"`를 눌러 왼쪽 코드 16번째 줄 강조를 보여 준다. | `Methods: two-tailed · code line 16: one-tailed` | "Statistics checkers stop at the numbers. These agents also read the code. On a fictional paper with planted errors, where the model's part is replayed, line sixteen runs a one-tailed test while the Methods section says two-tailed, so the headline p of .02 is really .04." |
 | 1:03-1:20 | 입력창에 `Ask the methods critic whether the study design supports the causal claim.`를 붙여 넣고 `Send`. 동의 대화상자의 `apv-methods-critic.pages.dev`를 가리킨 뒤 `Allow`. 그래프의 점선 Methods Critic 노드를 가리킨다. | `apv-methods-critic.pages.dev · loaded after consent` | "Agents call agents on other sites. The lead asks Methods Critic, a separate agent website, which loads into my browser only after I agree." |
 | 1:20-1:40 | 셋째 탭(`Reviewer Desk`)으로 옮겨 주소창의 `apv-methods-critic.pages.dev/caller`를 가리키고 `Ask the verifier`를 누른다. 동의 대화상자에 `Allow`. 답과 `What ran in this browser`의 세 단계를 커서로 짚는다. | `another origin · the specification's reference runtime · scripted model` | "It works the other way too. Reviewer Desk, our demo page on another origin, runs the specification's reference runtime, not ours. After I agree, it loads our network, and our tool recomputes the p value right there." |
@@ -42,9 +42,9 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 녹화 전에 소리 내어 두세 번 읽어 본다. 빈 줄은 장면이 바뀌는 곳이다. 숫자는 이렇게 읽는다: "point oh four four"(.044), "point one nine five"(.195), "forty"(40), "eleven"(11), "p of point oh two"(.02), "point oh four"(.04).
 
-> This published paper prints a p value of .044. Its own test statistic gives .195. In forty papers our keyless rules had never seen, they found eleven mismatches like it, each with its DOI.
+> This published paper prints a p value of .044. Its own statistic gives .195. In forty papers we had not used to build them, our rules found eleven p values that don't fit.
 >
-> Here is one, live. A published paper, quoted under CC BY, with no key and no script: fixed rules recompute the printed results they recognize. The MANOVA's F disagrees with its p. But the Wilks' lambda printed beside it agrees with the p, so the F is the likely misprint, and recomputing from Wilks' lambda still gives a significant result.
+> Here is one, live, with no key: fixed rules recompute the printed results they recognize. The report says what a mismatch means in plain words. Here the F and the p do not fit each other, and another number in the sentence suggests the F is the misprint. One click copies a neutral question for the authors.
 >
 > Statistics checkers stop at the numbers. These agents also read the code. On a fictional paper with planted errors, where the model's part is replayed, line sixteen runs a one-tailed test while the Methods section says two-tailed, so the headline p of .02 is really .04.
 >
@@ -58,8 +58,8 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 읽는 사람이 뜻을 확인하는 용도다. 영상에서는 위 영어 문장만 읽는다.
 
-1. 이 출판 논문은 p = .044라고 적었다. 그런데 자기 검정 통계량은 .195를 준다. 우리 규칙은 한 번도 본 적 없는 논문 40편에서 이런 불일치 11개를 DOI와 함께 찾았다.
-2. 그중 하나를 직접 돌려 본다. CC BY로 인용한 출판 논문이고, 키도 각본도 없다. 정해진 규칙이 알아보는 인쇄된 결과를 다시 계산한다. MANOVA의 F가 p와 맞지 않는다. 그런데 옆에 적힌 Wilks' Λ는 p와 맞으므로, F가 오인쇄로 보이고 Wilks' Λ로 다시 계산해도 결과는 유의하다.
+1. 이 출판 논문은 p = .044라고 적었다. 그런데 자기 검정 통계량은 .195를 준다. 규칙을 만들 때 쓰지 않은 논문 40편에서 우리 규칙은 맞지 않는 p값 11개를 찾았다.
+2. 그중 하나를 키 없이 직접 돌려 본다. 정해진 규칙이 알아보는 인쇄된 결과를 다시 계산한다. 보고서는 불일치가 무슨 뜻인지 쉬운 말로 적는다. 여기서는 F와 p가 서로 맞지 않고, 같은 문장의 다른 숫자를 보면 F가 오인쇄인 듯하다. 한 번 누르면 저자에게 보낼 중립적인 질문이 복사된다.
 3. 통계 검사기는 숫자에서 멈춘다. 이 에이전트들은 코드도 읽는다. 오류를 심은 가상 논문(모델 부분은 재생)에서 16번째 줄은 단측 검정을 돌리는데 Methods 절은 양측이라고 써서, 대표 p = .02는 실제로 .04다.
 4. 에이전트는 다른 사이트의 에이전트를 부른다. 리드가 별도 에이전트 웹사이트인 Methods Critic에 묻고, 그것은 내가 동의한 뒤에만 내 브라우저로 불려 온다.
 5. 반대 방향도 된다. 다른 출처에 있는 우리 시연 페이지 Reviewer Desk는 우리 런타임이 아니라 규격의 참조 런타임으로 돈다. 내가 동의하면 우리 네트워크를 불러오고, 우리 도구가 바로 그 자리에서 p값을 다시 계산한다.

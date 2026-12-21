@@ -20,10 +20,10 @@ Paper & Pipeline Verifier
 
 ## Elevator pitch
 
-200자 제한 안이다(공백 포함 191자).
+200자 제한 안이다(공백 포함 194자).
 
 ```text
-Agents in your browser check a paper against itself: they recompute its statistics and compare its analysis code with its Methods. On 40 unseen papers, our rules found 11 mismatched p values.
+Browser agents check a paper against its own numbers and code. On 40 papers they were not built on, our keyless rules found 11 p values, in 4 papers, that do not match their own test statistics.
 ```
 
 ## About the project
@@ -33,55 +33,54 @@ Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣�
 ```markdown
 ## In short
 
-- **The problem:** in eight major psychology journals from 1985 to 2013, half of the papers that used significance tests printed at least one p value that does not match its own test statistic (Nuijten et al., 2016).
-- **What it does:** agents in your browser recompute a paper's statistics, compare its analysis code with its Methods section and check its public record. Evidence that names a code line or section links to it.
-- **What it found:** on 40 open-access papers from 2025, held out while we built the rules that counted these mismatches, its rules, run without a model, found 11 printed p values that do not match their own test statistics, in 4 papers. For 3 the recomputed p crosses .05: two study results, and one model-fit test. For one study result the Wilks' Λ printed beside the F suggests the F is the misprint. We read each one in its paper. The list, with DOIs: agentic-paper-verifier.pages.dev/real-papers, where each row reopens its paper in the checker so anyone can rerun the rules on it.
-- **What sets it apart:** statcheck and GRIM tools check numbers; these agents also read the code and ask whether it did what the Methods say. The rules are tested on held-out papers, with DOIs and a statcheck comparison. Sites on a runtime that supports coded-tool bundles (the specification's reference runtime does) can call the statistics checks, while our agents call a partner site and an MCP server only with the visitor's consent.
-- **Try it with no key:** press "Real paper" for three paragraphs of one of the 40 published papers (CC BY 4.0). The check finds its mismatches and, from the Wilks' Λ printed beside one, points to the F as the likely misprint. Or press "Sample" for a fictional paper with planted errors and attached code.
+A paper published in 2025 prints t(149) = 1.301 with p = .044, a significant result. That statistic gives p = .195, which is not.
+
+- **What we found:** fixed rules, with no model, read 40 open-access papers we had not used to build them. 11 of the papers printed test results the rules could recompute, and 4 of those 11 contain p values that do not match their own statistics, 11 in total. Every one is listed with its DOI and a link that opens its paper in the checker, so you can rerun it: agentic-paper-verifier.pages.dev/real-papers.
+- **What agents add:** a statistics checker stops at the numbers. With your own model key, our agents also read the analysis code and ask whether it did what the Methods section says.
+- **Try it with no key:** press "Real paper" to check three paragraphs of one of those papers (CC BY 4.0). Press "Sample" to see the full agent workflow on a fictional paper with planted errors, with the model's part replayed.
+- **Other sites can call it:** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
 
 ## Inspiration
 
-Tools like statcheck catch a p value that disagrees with its statistic, but they cannot ask whether the analysis code did what the Methods section says. We wanted agents that recompute the numbers, read the code, show their evidence, and that any other site on the open agentic web can use.
+In eight major psychology journals from 1985 to 2013, half of the papers that used significance tests printed at least one p value that does not match its test statistic (Nuijten et al., 2016). Tools such as statcheck find these, but they cannot ask whether the analysis code did what the paper says. We wanted agents that check both, show their evidence, and can be used by other sites.
 
 ## What it does
 
 It is for reviewers, editors and readers who want a paper's arithmetic and code checked before they trust a result.
 
-- **Agents divide the work.** A lead agent delegates to Claim Extractor (lists checkable claims), Evidence & Code Verifier (tests them) and Synthesis (writes one verdict per claim: supported, contradicted, inconclusive or unverifiable). A verdict on printed numbers reads "numbers agree" or "numbers disagree", since a claim can hold while its printed numbers do not.
-- **Statistics are recomputed, not trusted.** p values from t, F, r, z and chi-square statistics (the statcheck method), means by GRIM, percentages against their counts, and the paper's OpenAlex record, retractions included. A helper agent sends effect sizes to an MCP server we run on another origin: it checks Cohen's d, eta squared and Cramér's V against their tests, and gives the smallest effect a t test's sample detects with 80% power.
-- **Evidence you can follow.** Click a cited code line or section and the paper scrolls to it. If a model quotes a passage that is not in the place it cites, the page marks it "quote not found". On the sample paper the headline p = .02 is the one-tailed value: line 16 of its script runs a one-tailed test, while the Methods section says two-tailed.
-- **Composition both ways.** For design questions the lead calls Methods Critic, a second agent website we built on another origin; its network loads only after you agree. Other sites can list our network as a tool, and its statistics checks then run in their visitor's browser as a sandboxed coded-tool bundle. Try it on [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), a demo page on another origin that runs the specification's reference runtime, unmodified, instead of ours.
-- **Every step on one screen.** Paper, live agent graph and conversation side by side, a streaming activity log, consent dialogs that name each destination an agent contacts, light and dark themes. The Agent Inspector shows our published JSON with its validation, checks any network on the web, and goes through the specification's §6 interoperability items, running the checks it can in the page.
-- **Three ways to run.** The Zero-Key Demo replays only the model's part on the sample paper, while tools, consent prompts and limits run for real. Any other paper, pasted, opened as a PDF, or opened by PMCID or DOI from PubMed Central's open-access full text, gets a labelled rule-based check with no model; "Check a list of papers" runs it on up to 20 open-access papers at once and exports the mismatches as CSV. With your own key (Otari, OpenAI, Anthropic, Gemini or OpenRouter; we have run it end to end with OpenRouter), a live model checks the paper and the code you attach. The key stays in your browser and goes only to that provider, which also receives what the agents read.
+- **Agents divide the work.** A lead agent delegates to Claim Extractor, Evidence & Code Verifier and Synthesis, which writes one verdict per claim. You watch them on a live graph and log.
+- **It recomputes the statistics.** p values from t, F, r, z and chi-square tests, means by GRIM, percentages, and, through our MCP server on another origin, effect sizes. It also looks up the paper's public record, retractions included.
+- **It says what a mismatch means.** In the keyless check, a p value that does not fit its statistic gets the full recomputation, usually a plain sentence, and a neutral question you can copy to the authors.
+- **You can follow the evidence.** Click a citation and the paper scrolls to that section or code line. On the sample paper, line 16 of the script runs a one-tailed test while the Methods section says two-tailed. If a model quotes a passage that is not where it says, the page marks it "quote not found".
+- **It works on your papers.** Paste text, open a PDF, or open an open-access paper from PubMed Central by DOI. "Check a list of papers" checks up to 20 and exports a CSV.
+- **It asks first.** The lead can consult Methods Critic, a second agent website we built. Its network, like every other site an agent contacts, loads only after you agree.
 
 ## How we built it
 
-- **On the Worldwide Agentic Web MVP Profile 0.3.** The site publishes `agent-manifest.json`, a Neuro SAN network definition (§2), `links.json` and a coded-tool bundle, all readable cross-origin (§3.3), and passes the specification's Stage 1 conformance check at its public URL.
-- **Our own TypeScript browser runtime.** It validates every network before any model call, enforces depth, step and remote-call limits (§3.1), loads peer sites only after consent and without credentials or referrer (§3.2, §3.4), streams agent loops with parallel tool calls through OpenAI-compatible or Anthropic routers (§4), and keeps private context (`sly_data`) from other networks unless a rule names the field (§5).
-- **Sandboxed code from other sites (§5).** A coded-tool bundle is checked against its Subresource Integrity digest when its site publishes one (ours does), then runs in its own module Web Worker whose Content-Security-Policy blocks network access and code generation, with storage and messaging APIs removed first.
-- **Static site, one small MCP server.** React 19, Vite, Tailwind CSS and React Flow on Cloudflare Pages. Our only server code is the stateless Effect Size MCP server, a Cloudflare Worker built with the official MCP SDK; it stores nothing and never sees a key.
-- **Checked numbers.** Tests hold the p value functions to closed-form results within 1e-9, and power and sensitivity to R's pwr package.
+- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3 and passes the specification's Stage 1 conformance check at its public URL. The manifest, network definition and tool bundle are public JSON and JavaScript that any origin can read.
+- **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, sends peers no credentials, and keeps private context from other networks unless a rule names the field.
+- **Sandboxed code from other sites.** A tool bundle is checked against its published integrity digest, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and code generation.
+- **Almost no server.** React, Vite and React Flow on Cloudflare Pages. The only server code is the stateless MCP server, a Cloudflare Worker.
 
 ## Challenges we ran into
 
-- **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own worker, and we closed the storage and code-generation paths a CSP alone leaves open.
-- **Working with sites we did not write.** Our validator first rejected 10 sites listed in the specification's repository that fill open-ended fields their own way. It now reads them in the strictest safe way and warns. On 2026-12-20, 195 of the 198 listed sites served a readable manifest; it accepted 193, and the specification's own checker fails the other two.
-- **Saying which number is wrong.** A recomputed p shows that printed numbers disagree, not which one is the typo. Where a sentence also prints the Wilks' Λ an F was converted from, the check recomputes F from it and points to the number that disagrees; otherwise it leaves that to the reader.
+- **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own.
+- **Working with sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 2026-12-20, 195 of the 198 listed sites served a readable manifest and it accepted 193; the specification's own checker fails the other two.
+- **Saying which number is wrong.** A recomputed p shows that printed numbers disagree, not which one is the typo. Where a sentence also prints the Wilks' Λ behind an F, the check uses it to point to the likely misprint; otherwise it leaves that to the reader.
 
 ## Accomplishments that we're proud of
 
-- **Held-out results on real papers.** 40 papers drawn at random (seed 20261221) from the first 200 PubMed Central hits for 2025 open-access papers mentioning a t test or ANOVA in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology: 75 test results recomputed in 11 papers, 11 mismatches in 4. We read each in its paper: as printed, each p disagrees with its statistic. Three of them, in one paper, are hierarchical regression steps whose printed p is consistent, allowing for the rounding of R², with the test of the R² change rather than with the printed F; none of the three changes significance. The 11 were counted with the rules as they stood before the run (commit 814e7e2); the Wilks' Λ check below, which names the likely misprinted number, was added afterwards, after we saw that paper, and changes no count. Three change significance at .05 when recomputed from the printed statistic, such as t(149) = 1.301 printed with p = .044, where the statistic gives p = .195; in another, the Wilks' Λ printed beside the F suggests the F, not the p, is the misprint; the third is a model-fit χ² from a factor analysis, so what changes is whether the exact-fit test rejects the model. statcheck 1.6.1 flags 7 of the 11; the other 4 are χ² values with a superscript two, which it does not read.
-- **The papers we built it on.** On 34 development papers from ten journals the rules recomputed 229 results in 23 of them (the others print no degrees of freedom) and found 6 mismatches. statcheck, which reads some formats ours skips and the reverse, extracts 281 results and flags 20: our 6; 10 our rules leave to the reader with a reason (8 in papers that name a multiple-comparison correction, 2 that fit a one-tailed test); 1 past our 40-number limit; and 3 it misreads, such as a decimal comma. The MCP server agreed with 31 of 33 eta squared values; for the other 2 rounding could explain the gap, so it leaves them to the reader.
-- **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super via OpenRouter) ran all four agents on the sample paper on the public site in 265 seconds; in that one run it found all five planted problems (see Limits for what it got wrong).
-- **A boundary that holds.** Peer code runs sandboxed, the visitor's key goes only to the chosen provider, and partner sites load only after the visitor agrees.
+- **A test on papers we had not seen.** We drew 40 papers at random (seed 20261221) from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals, and froze the counting rules first (commit 814e7e2). We then read every mismatch in its paper. Of the 11, recomputing moves 3 across .05: a study result, t(149) above; a study result whose F is probably the misprint, so its significance likely stands; and a model-fit test. The other 8 stay on the same side of .05, and 3 of those are regression steps whose p fits a different test, of the change between models.
+- **A comparison with statcheck.** It flags 7 of the 11. The other 4 are written χ², which it does not read.
+- **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter) ran all four agents on the sample paper on the public site and found all five planted problems. It was one run, took 265 seconds, and also supported two claims it should have left open.
 
 ## Limits
 
-- On the sample paper the model's part is a scripted replay, and so is Methods Critic's answer; the page labels both. Reviewer Desk, the page that calls our network from another origin, is ours, and its model is a script: no other team's site calls our network yet.
-- The rule-based check reads standard reporting formats only. A mismatch says printed numbers disagree, not which one is wrong or that the conclusion is. Results in a paper that names a multiple-comparison correction are left to the reader (19 in the 40 held-out papers, 8 in the 34).
-- A live model's verdicts need the reader's eye: in the run above it also supported the paper's causal and preregistration claims, which the scripted demo leaves open.
-- We ran the conformance check without a model key, so its one step that calls a real model (P2) reported INFO instead of running.
-- The runtime does not follow redirects for a peer's files: §3.2 allows ordinary redirects, but §5 treats a cross-origin redirect as a new destination, so a peer must serve its files at the addresses it publishes.
+- Code against Methods has been shown on our fictional sample paper only, not yet on a published one.
+- On the sample paper the model's part is a scripted replay, as is Methods Critic's answer; the page labels both. Reviewer Desk is ours and its model is a script: no other team's site calls our network yet.
+- The rules read standard reporting formats only: 29 of the 40 papers printed nothing they could recompute. Results in papers that name a multiple-comparison correction are left to the reader (19 in the 40).
+- The Wilks' Λ check was added after we saw that paper. It changes no count.
+- We ran the conformance check without a model key, so its one step that calls a real model (P2) reported INFO. The end-to-end live run described above used OpenRouter; we have not reported one through the other providers.
 
 ## What we learned
 
@@ -89,8 +88,8 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 
 ## What's next for Paper & Pipeline Verifier
 
-- A live-model comparison of code and Methods on published papers that share their scripts: we have collected 13 such papers with OSF code.
-- Analysis code fetched from a paper's repository, so code checks need no files attached by hand.
+- Code against Methods on published papers that share their scripts: we have collected 13 with code on OSF.
+- Analysis code fetched from a paper's repository, so no files need attaching by hand.
 - More checks: degrees of freedom against sample sizes, and χ² recomputed from printed counts.
 ```
 
@@ -123,7 +122,15 @@ https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp
 ```
 
 ```text
-Two agent websites and an MCP server other agentic sites can use, all public and readable from any origin. (1) Our network, paper_verifier: another site can list it as a tool, and in a runtime that supports the specification's optional coded-tool bundles (ours and the specification's reference runtime do), its statistics checks then run in that site's visitor's browser (the effect-size check calls our MCP server). Outside our page there is no paper or code to read, so it checks the statistics the caller sends: check_p_value recomputes a p value from a reported t, F, r, z or chi-square statistic (the statcheck method), grim_check tests whether a reported mean of integer data is possible for its sample size, and check_percentage checks a percentage against its count and total. Those checks are a coded-tool bundle (verifier-tools.js) published with a Subresource Integrity digest, so the caller's runtime can confirm what it runs. (2) Methods Critic, a second agent website whose one-agent network reviews a described study design for threats to validity; any site can link it as a partner. (3) The Effect Size MCP server (Streamable HTTP, no sign-in): check_effect_size says whether a reported Cohen's d agrees with its t test and group sizes, allowing for rounding, Hedges' g, the 2t/√df formula and Welch's t; check_eta_squared checks a partial eta squared against its ANOVA F test, allowing for rounding and corrected (fractional) df, and calls a smaller reported value unclear rather than wrong, since eta squared and generalized eta squared are never larger; check_cramers_v checks a Cramér's V or phi against its Pearson chi-square test, table size and N, allowing for Cohen's w, bias-corrected V and Yates' correction; and power_t_test gives the smallest d a t test's sample sizes detect with 80% power (its sensitivity, which unlike power at the observed effect does not just restate the p value), the power for a given d and the sample size for 80% power, matching R's pwr package to four decimals for Cohen's (1988) 80%-power cases, d = 0.5 with 64 per group and d = 0.8 with 26 per group. (4) A network checker anyone can link to: https://agentic-paper-verifier.pages.dev/?check=<network address> opens our Agent Inspector with that address filled in, and one click fetches the site's manifest, links file and network definition and validates them with the rules our runtime applies before a run. We ran those rules over the 198 sites listed in the specification's repository on 2026-12-20 (see Challenges).
+Four things other agentic sites can use, all public, free and readable from any origin.
+
+1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?) and check_percentage. They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Working example: https://apv-methods-critic.pages.dev/caller/
+
+2. Methods Critic, a one-agent network that reviews a study design you describe for threats to validity: https://apv-methods-critic.pages.dev/methods_critic
+
+3. Effect Size MCP server (Streamable HTTP, no sign-in, stores nothing). check_effect_size, check_eta_squared and check_cramers_v say whether a reported effect size fits its test, allowing for rounding and common variants. power_t_test gives the smallest effect a sample detects with 80% power, matching R's pwr package.
+
+4. A network checker you can link to: https://agentic-paper-verifier.pages.dev/?check=<network address> opens our Agent Inspector with that address filled in; one click on Check fetches the site's agent files and validates them with the rules our runtime applies before a run.
 ```
 
 ## Otari feedback
@@ -146,6 +153,6 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `4-boundaries.png` | `What crosses between sites: the partner, MCP server and OpenAlex wait for consent, peer code runs sandboxed, and the key reaches only the chosen provider.` |
 | `5-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
 | `6-partner-site.png` | `The lead asks Methods Critic, an agent website on another origin; its network loads only after consent, and in this demo its answer is replayed.` |
-| `7-held-out.png` | `Held out from the rules: 40 papers drawn from the first 200 search hits, 75 results recomputed, 11 mismatches in 4, 3 changing significance; statcheck flags 7 of the 11.` |
+| `7-held-out.png` | `Held out from the rules: 40 papers drawn from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of the 11.` |
 | `8-effect-size-mcp.png` | `Effect sizes go to our MCP server on another origin after consent: d = 0.541–0.544 fits t(58) = 2.10; 30 per group detect d ≥ 0.736.` |
 | `9-caller-site.png` | `Reviewer Desk, our demo page on another origin, runs the spec's reference runtime: after consent it loads our network and our tool recomputes p there (scripted model).` |

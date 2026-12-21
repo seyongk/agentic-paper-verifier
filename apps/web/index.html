@@ -5,12 +5,28 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Paper &amp; Pipeline Verifier · open agentic website</title>
     <meta name="description" content="An open agentic website whose agents check a research paper's claims against its own numbers, its analysis code and public records, in your browser." />
+    <meta property="og:title" content="Paper &amp; Pipeline Verifier" />
+    <meta property="og:description" content="Browser agents that check a paper against its own numbers and analysis code. No key needed to try it." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://agentic-paper-verifier.pages.dev/" />
     <link rel="agent-manifest" href="/agent-manifest.json" />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='8' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' fill='none' stroke='white' stroke-width='3' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <script src="/theme.js"></script>
   </head>
   <body>
     <div id="root"></div>
+    <noscript>
+      <h1>Paper &amp; Pipeline Verifier</h1>
+      <p>
+        An open agentic website that checks a research paper against its own numbers, its analysis code and public
+        records. The agents run in the browser, so the page needs JavaScript; without it you can still read:
+      </p>
+      <ul>
+        <li><a href="/real-papers">What the rules found in 40 published papers they were not built on</a>, with DOIs</li>
+        <li><a href="/agent-manifest.json">agent-manifest.json</a> and <a href="/paper_verifier.network.json">paper_verifier.network.json</a>, the public agent files</li>
+        <li><a href="https://apv-methods-critic.pages.dev/caller/">Reviewer Desk</a>, a page on another origin that calls this network</li>
+      </ul>
+    </noscript>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
