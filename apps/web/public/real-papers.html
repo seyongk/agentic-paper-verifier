@@ -21,11 +21,13 @@
         check leaves results that a named multiple-comparison correction or a one-tailed test could explain to the reader, and they are not listed here.
       </p>
 
-      <h2>40 papers we did not use to build the rules</h2>
+      <h2>40 papers we did not use to build the mismatch rules</h2>
       <p>
         Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
-        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. statcheck 1.6.1, the standard tool for this check, flags the seven that are not
-        written as χ² with a superscript two; it does not read those four. Rows whose recomputed p crosses .05 come first.
+        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read
+        the other 4, which are written as χ² with a superscript two. Rows whose recomputed p crosses .05 come first.
+        The rules that found these 11 were fixed before the run. The Wilks’ Λ check, which names the likely
+        misprinted number below, was added after the run, after we saw that paper.
       </p>
       <div class="table">
         <table>
@@ -72,21 +74,21 @@
               <td>Results</td>
               <td><code>F(4,235) = 4.215, p = 0.006</code></td>
               <td>0.0026</td>
-              <td>Unchanged</td>
+              <td>Unchanged<span class="why">A hierarchical regression step. The printed p fits the test of its R² change (ΔR² = .031: F(1, 235) = 7.58, p = .006); the printed F matches neither that test nor the whole model (R² = .039: F = 2.38).</span></td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a><a class="open" href="/?paper=10.1186/s40359-025-03531-0">Open in the checker</a></td>
               <td>Results</td>
               <td><code>F(6,233) = 1.719, p = 0.703</code></td>
               <td>0.1173</td>
-              <td>Unchanged</td>
+              <td>Unchanged<span class="why">The next step. The printed F is close to the whole model’s (R² = .042: F = 1.70, p = .12) and the printed p to its R² change’s (ΔR² = .003: F(2, 233) = 0.37, p = .70), allowing for the rounding of R², so they likely come from different tests.</span></td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03531-0" rel="noreferrer noopener">doi:10.1186/s40359-025-03531-0</a><a class="open" href="/?paper=10.1186/s40359-025-03531-0">Open in the checker</a></td>
               <td>Results</td>
               <td><code>F(8,231) = 6.76, p = 0.009</code></td>
               <td>5.8 × 10⁻⁸</td>
-              <td>Unchanged</td>
+              <td>Unchanged<span class="why">The last step. The printed p is close to both its R² change test (F(2, 231) = 4.90, p = .008) and the whole model (R² = .081: F = 2.55, p = .011); the printed F matches neither.</span></td>
             </tr>
             <tr>
               <td><a href="https://doi.org/10.1186/s40359-025-03719-4" rel="noreferrer noopener">doi:10.1186/s40359-025-03719-4</a><a class="open" href="/?paper=10.1186/s40359-025-03719-4">Open in the checker</a></td>
