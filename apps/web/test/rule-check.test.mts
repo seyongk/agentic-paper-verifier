@@ -613,6 +613,22 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     ["an SD that describes the excluded", "The excluded participants scored 2 SD below the sample mean. All tests were two-tailed."],
   ] as const) expect((await codeK("d = d[abs(d.z) < 3]", methods))["K2"] === undefined, `${label} is not a stated cutoff`);
   expect((await codeK("keep = pars[abs(zeta) < 2]"))["K2"] === undefined, "zeta is not a z-score");
+  {
+    const m = async (content: string) => {
+      const p = { ...parsePlainTextPaper("A study\n\nMethods\nAll tests were two-tailed.\n\nResults\nIt worked."), code: [{ path: "analysis.m", language: "matlab", content }] };
+      return (await run(p)).verdicts["K1"];
+    };
+    expect((await m("[h,p] = ttest(x, y); % 'Tail','right' for H2")) === undefined, "a MATLAB % comment is not code");
+    expect((await m("[h,p] = ttest(x', y'); % 'Tail','right' for H2")) === undefined, "a transpose before a % comment is not a quote");
+    expect((await m("[h,p] = ttest(x', y', 'Tail', 'right');")) === "contradicted", "a one-sided MATLAB test after a transpose is still read");
+    expect((await m("[h,p] = ttest(x, y, 'Tail', 'right'); % 100% sure")) === "contradicted", "a one-sided MATLAB test before a comment is still read");
+    expect((await m("[h,p] = ttest(x, y);  # 'Tail','right' for H2")) === undefined, "an Octave # comment is not code");
+    expect((await m("[h,p] = ttest(x, y, ... 'Tail','right' was the old call")) === undefined, "text after a ... continuation is a comment");
+    expect((await m("%{\n[h,p] = ttest(x, y, 'Tail', 'right');\n%}\n[h,p] = ttest(x, y);")) === undefined, "a %{ %} block is a comment");
+    expect((await m("%{\n%{\n%}\n[h,p] = ttest(x, y, 'Tail', 'right');\n%}")) === undefined, "nested %{ %} blocks are one comment");
+    expect((await m("parts = strsplit(f, '\\'); [h,p] = ttest(x, y); % 'Tail','right'")) === undefined, "a backslash does not escape a MATLAB quote");
+    expect((await m("fprintf('it''s 50% done\\n'); [h,p] = ttest(x,y,'Tail','right');")) === "contradicted", "a '' escape keeps the char array open");
+  }
   expect((await codeK("sig = res[np.abs(res.z) > 1.96]\nsig2 <- res[abs(res$z) > 2.58, ]"))["K2"] === undefined, "selecting significant results at a critical value is not an outlier cutoff");
   {
     const p = { ...parsePlainTextPaper("A study\n\nIntroduction\nSmith (2010) reported two-tailed tests of the effect.\n\nMethods\nWe ran the script.\n\nResults\nIt worked."), code: [{ path: "a.py", language: "python", content: 'res = stats.ttest_ind(a, b, alternative="greater")' }] };
