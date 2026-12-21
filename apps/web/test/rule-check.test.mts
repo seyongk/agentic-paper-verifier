@@ -717,6 +717,25 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
     expect(both["K1"] === "contradicted", `a reported kind among unreported ones is contradicted (${both["K1"]})`);
   }
   expect((await codeK("d = d[abs(d.z) < 3]"))["K2"] === "contradicted", "a z-score filter at 3 against 2.5 SD is contradicted");
+  // A cutoff on a measure the sentence does not name may be another rule (2026-12-21 review).
+  const rtSentence = "All tests were two-tailed. Response times more than 2.5 standard deviations from the mean were excluded.";
+  for (const [label, content] of [
+    ["an accuracy z-score against an RT sentence", "d = d[abs(d.z_acc) < 3]"],
+    ["zscore of accuracy against an RT sentence", 'd = d[np.abs(stats.zscore(d["accuracy"])) < 3]'],
+    ["an R scale of a questionnaire score", "d <- d[abs(scale(d$anxiety)) < 3, ]"],
+    ["an R k * sd of accuracy", "d <- d[abs(d$acc - mean(d$acc)) < 3 * sd(d$acc), ]"],
+    ["zscore of accuracy values", 'd = d[np.abs(stats.zscore(d["acc"].values)) < 3]'],
+    ["a compound accuracy name", "d = d[abs(d.z_mean_acc) < 3]"],
+  ] as const) expect((await codeK(content, rtSentence))["K2"] === "inconclusive", `${label} is left to the reader (${(await codeK(content, rtSentence))["K2"]})`);
+  for (const [label, content] of [
+    ["an RT z-score", "d = d[abs(d.z_rt) < 3]"],
+    ["zscore of log RT", 'd = d[np.abs(stats.zscore(d["log_rt"])) < 3]'],
+    ["a generic z", "d = d[abs(d.z) < 3]"],
+    ["sd of rt", "d = d[d.rt < d.rt.mean() + 3 * sd]"],
+    ["a log RT z-score", "d = d[abs(d.z_rt_log) < 3]"],
+    ["zscore of RT with an option", 'd = d[np.abs(stats.zscore(d.rt, nan_policy="omit")) < 3]'],
+  ] as const) expect((await codeK(content, rtSentence))["K2"] === "contradicted", `${label} is still contradicted (${(await codeK(content, rtSentence))["K2"]})`);
+  expect((await codeK("d = d[abs(d.z_rt) < 3]", "All tests were two-tailed. Trials more than 2.5 standard deviations from the mean were excluded."))["K2"] === "contradicted", "an RT cutoff against a sentence about trials is still contradicted");
 }
 
 // 25. Only an abstract repeating a body result is joined to it (review cases, 2026-12-21): two

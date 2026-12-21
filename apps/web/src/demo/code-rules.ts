@@ -101,6 +101,50 @@ const NOT_EXCLUSION_CODE = /errorbar|yerr|fill_between|ribbon|geom_|ylim|xlim|\b
 const EXCLUDING_CODE = /outlier|exclu|\bdrop|\btrim|filter|subset|\bkeep|remov|clean|\[/i;
 /** A cutoff compared with a z-score, abs(z) <= cutoff: its name then counts when it is given a number. */
 const Z_AGAINST_NAME = new RegExp(`\\babs\\(\\s*${Z_EXPR}\\s*\\)\\s*[<>]=?\\s*([A-Za-z_]\\w{0,30})\\b`, "i");
+/**
+ * The words naming what a cutoff line applies to: z_acc, d.z_rt_log, zscore(d$accuracy),
+ * scale(df["rt"]), 3 * sd(d$acc), d.rt.std() * 3. Generic words (data, values, mean, log) are
+ * dropped; none left means the line names no measure.
+ */
+function measureWords(match: string, line: string): string[] {
+  let subject = /\bz_(\w+)/i.exec(match)?.[1] ?? "";
+  if (!subject) {
+    const call = /\b(?:zscore|scale|sd|std|stdev|nanstd)\s*\(/i.exec(line);
+    if (call) {
+      let depth = 0;
+      for (let i = call.index + call[0].length; i < line.length; i++) {
+        const c = line[i]!;
+        if (c === "(" || c === "[") depth++;
+        else if ((c === ")" || c === "]") && depth) depth--;
+        else if ((c === ")" || c === ",") && !depth) break;
+        subject += c;
+      }
+      if (!subject.trim()) subject = /([\w.$[\]'"]+)\.(?:std|sd)\(\s*\)/i.exec(line)?.[1] ?? "";
+    }
+  }
+  return subject
+    .toLowerCase()
+    .split(/[^a-z0-9]+|_/)
+    .filter((w) => /^[a-z]/.test(w) && w.length >= 2 && !GENERIC_WORDS.has(w));
+}
+const GENERIC_WORDS = new Set(
+  "df dat data values vals value var vec col loc iloc np pd stats scipy mean avg log ln ms sec raw clean all trial trials resid resids residual residuals res score scores zscore zscores dv the by group grp cond condition subj subject participant id correct".split(" "),
+);
+const RT_WORD = /^(?:(?:log)?rts?|latenc\w*|reaction|response|resp|times?|duration|speed)$/;
+const ACC_WORD = /^(?:acc|accs|accuracy|pc|propcorrect|errors?|err)$/;
+const RT_TEXT = /\bRTs?\b|\b(?:reaction|response) times?\b|\blatenc|\bresponses\b/i;
+const ACC_TEXT = /\baccura|\bproportion correct\b|\berror rates?\b/i;
+/** What a sentence excludes when it names no measure: trials or data points, which an RT cutoff removes. */
+const ANY_SUBJECT = /\b(?:trials?|observations?|data points?|outliers?|values?)\b/i;
+
+/** Whether the paper's sentence (its quoted words, not the section heading) names the measure. */
+function namesMeasure(cite: string, words: string[]): boolean {
+  const sentence = /“([\s\S]*)”\s*$/.exec(cite)?.[1] ?? cite;
+  if (words.some((w) => ACC_WORD.test(w))) return ACC_TEXT.test(sentence);
+  if (words.some((w) => RT_WORD.test(w))) return RT_TEXT.test(sentence) || (ANY_SUBJECT.test(sentence) && !ACC_TEXT.test(sentence));
+  return words.some((w) => new RegExp(w.length >= 5 ? `\\b${w.slice(0, 5)}` : `\\b${w}\\b`, "i").test(sentence));
+}
+
 /** A whole-line comment in Python, R, Stata, SPSS, SAS, MATLAB, Julia or Stan. */
 const COMMENT = /^\s*(?:#|\/\/|%|\*|\/\*)/;
 
@@ -342,11 +386,11 @@ export function codeFindings(paper: PaperDocument, mention: Mention): CodeFindin
     if (NOT_EXCLUSION_CODE.test(l.code)) return [];
     for (const re of SD_CODE) {
       const m = re.exec(l.code);
-      if (m) return CRITICAL.has(Number(m[1])) ? [] : [{ ...l, value: m[1]! }];
+      if (m) return CRITICAL.has(Number(m[1])) ? [] : [{ ...l, value: m[1]!, measure: measureWords(m[0], l.code) }];
     }
     for (const name of named) {
       const m = new RegExp(`\\b${name}\\s*(?:=(?!=)|<-)\\s*${NUM}${END}`).exec(l.code);
-      if (m) return CRITICAL.has(Number(m[1])) ? [] : [{ ...l, value: m[1]! }];
+      if (m) return CRITICAL.has(Number(m[1])) ? [] : [{ ...l, value: m[1]!, measure: [] as string[] }];
     }
     return [];
   });
@@ -357,9 +401,20 @@ export function codeFindings(paper: PaperDocument, mention: Mention): CodeFindin
     const values = [...new Set(cutoffs.map((h) => Number(h.value)))];
     const differ = cutoffs.filter((h) => !same(h.value, value));
     const match = cutoffs.filter((h) => same(h.value, value));
+    // A cutoff on a measure the sentence does not name may be another exclusion rule (accuracy
+    // beyond 3 SD while the sentence is about RTs beyond 2.5 SD).
+    const elsewhere = differ.find((h) => h.measure.length && !namesMeasure(cite, h.measure));
     out.push(
       !differ.length
         ? { claim_id: CODE_CUTOFF_ID, status: "supported", rationale: `The paper states ${value} SD, and ${match[0]!.path} line ${match[0]!.line} uses ${match[0]!.value}.`, evidence: [codeCite(match[0]!), cite], reads: read([match[0]!]) }
+        : elsewhere && !match.length
+          ? {
+              claim_id: CODE_CUTOFF_ID,
+              status: "inconclusive",
+              rationale: `The paper states ${value} SD, and ${elsewhere.path} line ${elsewhere.line} uses ${elsewhere.value} on a measure named “${elsewhere.measure.join(" ")}”, which the sentence does not name. Check whether it is the same exclusion.`,
+              evidence: [codeCite(elsewhere), cite],
+              reads: read([elsewhere]),
+            }
         : !match.length && values.length === 1 && differ.every((h) => EXCLUDING_CODE.test(h.code))
           ? {
               claim_id: CODE_CUTOFF_ID,
