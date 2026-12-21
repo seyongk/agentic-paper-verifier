@@ -555,9 +555,10 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   for (const c of claims) shared.set(c.text, (shared.get(c.text) ?? 0) + 1);
   const checks = (c: Claim) => {
     const x = numberOf(c);
-    return x?.kind === "eta_squared" ? `the eta squared ${x.value} against F(${x.df1}, ${x.df2}) = ${x.f}` : `“${c.numbers}”`;
+    return x?.kind === "eta_squared" ? `eta squared ${x.value} against F(${x.df1}, ${x.df2}) = ${x.f}` : c.numbers;
   };
-  const claimText = new Map(claims.map((c) => [c.id, (shared.get(c.text) ?? 0) > 1 && c.kind === "quantitative" ? `${c.text} [checks ${checks(c)}]` : c.text]));
+  const claimText = new Map(claims.map((c) => [c.id, c.text]));
+  const checksOf = new Map(claims.flatMap((c) => ((shared.get(c.text) ?? 0) > 1 && c.kind === "quantitative" ? [[c.id, checks(c)] as const] : [])));
   const isNumber = new Set(claims.filter((c) => c.kind === "quantitative").map((c) => c.id));
   // Numbers whose check ran; a failed tool call is listed with the open items, not as recomputed.
   const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
@@ -627,6 +628,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
             claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"})` : (claimText.get(f.claim_id) ?? f.claim_id),
+            ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,
             evidence: f.evidence.length ? f.evidence : [f.rationale],

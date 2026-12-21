@@ -44,7 +44,7 @@ function codePart(lines: string[], from: number): { rows: string[]; next: number
 export interface PublishedReport {
   title: string;
   summary: string;
-  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; rationale: string; evidence: string[] }>;
+  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; rationale: string; evidence: string[]; checks?: string }>;
 }
 
 export interface VerifierEnvironment {
@@ -226,6 +226,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
               properties: {
                 claim_id: { type: "string" },
                 claim: { type: "string" },
+                checks: { type: "string", description: "Optional: the number this verdict checks, such as \"t(58) = 2.10, p = .02\", when several claims quote the same sentence." },
                 status: { type: "string", enum: ["supported", "contradicted", "inconclusive", "unverifiable"] },
                 rationale: { type: "string" },
                 evidence: {
@@ -252,6 +253,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
             status: (["supported", "contradicted", "inconclusive", "unverifiable"].includes(String(o["status"])) ? o["status"] : "inconclusive") as ReportStatus,
             rationale: String(o["rationale"] ?? ""),
             evidence: Array.isArray(o["evidence"]) ? o["evidence"].map(String) : [],
+            ...(typeof o["checks"] === "string" && o["checks"].trim() ? { checks: o["checks"].trim() } : {}),
           };
         });
         env.onReport({ title: String(args["title"] ?? "Verification report"), summary: String(args["summary"] ?? ""), verdicts });
