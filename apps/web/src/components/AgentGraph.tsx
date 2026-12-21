@@ -204,6 +204,17 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
   const links = useMemo(() => ({ ...(network?.links ?? {}), ...userLinks }), [network, userLinks]);
   const graph = useMemo(() => (network ? buildGraph(network, links, session) : { nodes: [], edges: [] }), [network, links, eventsVersion]);
   const flow = useReactFlow();
+  // React Flow hides a node until it has measured it, and a new node object starts unmeasured:
+  // rebuilt on every run event, the whole graph blanked for seconds while events streamed in.
+  // Each node keeps the size last measured, which React Flow updates when the node resizes.
+  const nodes = useMemo(
+    () =>
+      graph.nodes.map((n) => {
+        const m = flow.getInternalNode(n.id)?.measured;
+        return m?.width && m.height ? { ...n, measured: { width: m.width, height: m.height } } : n;
+      }),
+    [graph, flow],
+  );
   const box = useRef<HTMLDivElement>(null);
   const nodeCount = graph.nodes.length;
 
@@ -221,7 +232,7 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
   return (
     <div ref={box} className="h-full w-full">
       <ReactFlow
-        nodes={graph.nodes}
+        nodes={nodes}
         edges={graph.edges}
         nodeTypes={nodeTypes}
         edgeTypes={edgeTypes}
