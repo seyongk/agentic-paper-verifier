@@ -75,6 +75,13 @@ console.log("coded tool runs:", codedRuns, "bundle:", network.codedTools);
 // The sample paper's planted errors, found by the scripted demo; then the partner call.
 assert.deepEqual(runs.map((r) => r.status), ["completed", "completed"]);
 assert.equal((report as any)?.verdicts?.map((v: any) => `${v.claim_id}:${v.status}`).join(" "), "C1:contradicted C2:contradicted C3:supported C4:contradicted C5:contradicted C6:contradicted C7:inconclusive C8:unverifiable");
+// The demo quotes the paper word for word, so the page flags none of its evidence (it once paraphrased C6-C8).
+{
+  const { evidenceQuoteFound } = await import("../src/lib/evidence.ts");
+  const flagged = (report as any).verdicts.flatMap((v: any) => v.evidence.filter((ev: string) => evidenceQuoteFound(ev, DEMO_PAPER) === false));
+  assert.deepEqual(flagged, []);
+  assert.ok((report as any).verdicts.flatMap((v: any) => v.evidence).filter((ev: string) => evidenceQuoteFound(ev, DEMO_PAPER) === true).length >= 3, "the Methods, waiting-list and availability quotes are checked");
+}
 assert.equal(codedRuns, 5, "coded tool runs");
 // The Zero-Key demo has no AI model; the partner consent once said "with your current AI model" (judge-view review 7).
 const peerPurpose = purposes.find((p) => p.includes("methods_critic"));

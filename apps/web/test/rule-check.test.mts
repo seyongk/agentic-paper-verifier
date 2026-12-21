@@ -7,6 +7,7 @@ import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
 import { RULE_MODEL } from "../../../apps/web/src/lib/providers.ts";
 import { logRows, readingLabel } from "../../../apps/web/src/lib/trace.ts";
+import { evidenceQuoteFound } from "../../../apps/web/src/lib/evidence.ts";
 
 const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
 const files: Record<string, string> = {
@@ -63,6 +64,8 @@ async function run(paper: PaperDocument, input = "Verify the key claims of this 
   const res = await runtime.run({ network, input });
   const verdicts: Record<string, string> = {};
   for (const v of report?.verdicts ?? []) verdicts[v.claim_id] = v.status;
+  // Every passage the rules quote must be where they cite it: the page flags any that is not.
+  for (const v of report?.verdicts ?? []) for (const ev of v.evidence) if (evidenceQuoteFound(ev, paper) === false) expect(false, `${v.claim_id} quotes its cited place (${ev.slice(0, 120)})`);
   if (process.env.SHOW) {
     console.log(res.answer);
     if (report) {

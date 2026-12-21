@@ -228,13 +228,13 @@ function verifier(req: ModelRequest): ScriptedTurn {
       rationale: code?.ok
         ? `The code excludes responses beyond 2.0 SD (line ${cutoffLine}), not 2.5 SD, and runs a one-tailed test (line ${oneTailedLine}), not the two-tailed test Methods describes.`
         : "The analysis code could not be read.",
-      evidence: [`analysis/main.py line ${cutoffLine}: cutoff=2.0`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: two-tailed t tests, exclusion beyond 2.5 SD"],
+      evidence: [`analysis/main.py line ${cutoffLine}: cutoff=2.0`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: “… tested with two-tailed independent-samples t tests (α = .05). Responses more than 2.5 standard deviations from the group mean were excluded …”"],
     },
     {
       claim_id: "C7",
       status: "inconclusive",
       rationale: "A waiting-list control with no activity cannot separate the training from expectancy or engagement effects, and the primary tests behind the claim are misreported (C1, C2).",
-      evidence: ["Methods: control group received no activity", "C1 and C2 findings"],
+      evidence: ["Methods: “the control group was placed on a waiting list and received no activity”", "C1 and C2 findings"],
     },
     {
       claim_id: "C8",
@@ -245,7 +245,7 @@ function verifier(req: ModelRequest): ScriptedTurn {
           : record?.ok
             ? "The paper gives no registry or identifier for the preregistration."
             : "The paper gives no registry or identifier for the preregistration, and its public record could not be checked.",
-      evidence: ["Data and code availability: preregistration 'available from the authors on request'", record?.ok ? `lookup_scholarly_record: found = ${String(recordFound)}` : "lookup_scholarly_record: not run"],
+      evidence: ["Data and code availability: “The preregistration and data are available from the authors on request.”", record?.ok ? `lookup_scholarly_record: found = ${String(recordFound)}` : "lookup_scholarly_record: not run"],
     },
   ];
   return { text: JSON.stringify(findings, null, 2) };
