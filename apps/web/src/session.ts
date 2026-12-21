@@ -41,7 +41,7 @@ export interface ChatEntry {
   /** Origin of the simulated caller site whose call this message belongs to. */
   caller?: string;
   report?: PublishedReport;
-  /** Id of the paper the run checked; evidence links work only while that paper is loaded. */
+  /** Id of the paper the run checked (on a question, the paper it asked about); evidence links work only while that paper is loaded. */
   paperId?: string;
   mode?: RunMode;
   elapsedMs?: number;
@@ -205,7 +205,7 @@ export function useSession() {
       const paperId = paperRef.current?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
       const history = chatHistory(chat, caller.caller);
-      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...caller }]);
+      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...(paperId ? { paperId } : {}), ...caller }]);
       buffer.reset();
       reportRef.current = null;
       setReport(null);

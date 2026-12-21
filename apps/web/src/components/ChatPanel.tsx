@@ -5,6 +5,7 @@ import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
+import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
 import { humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -82,6 +83,14 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
     box.scrollTo({ top, behavior: "smooth" });
   }, [chat.length, live, running]);
 
+  // Switching papers after a run puts the suggested questions for the new one at the end; bring them into view.
+  const paperId = session.paper?.id;
+  useEffect(() => {
+    const box = scroller.current;
+    if (box && askedAboutAnotherPaper(chat, paperId)) box.scrollTo({ top: box.scrollHeight, behavior: "smooth" });
+    // Only a change of paper moves the view; a new message has its own scroll above.
+  }, [paperId]);
+
   const submit = () => {
     if (!draft.trim() || running) return;
     session.send(draft);
@@ -156,6 +165,24 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
               {m.report && <ReportCard report={m.report} paper={session.paper?.id === m.paperId ? session.paper : null} onShow={session.showInPaper} />}
             </div>
           ),
+        )}
+        {!running && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
+          <div className="rounded-xl border border-dashed border-line p-3">
+            <p className="text-[12.5px] leading-5 text-muted">A different paper is on the left now. Ask about it:</p>
+            <div className="mt-2 flex flex-wrap gap-1.5">
+              {samples.map((q, i) => (
+                <button
+                  key={q}
+                  type="button"
+                  onClick={() => session.send(q)}
+                  disabled={!network}
+                  className={`rounded-full border px-2.5 py-1 text-left text-[12px] disabled:opacity-50 ${i === 0 ? "border-accent bg-accent font-medium text-accent-fg hover:opacity-90" : "border-line bg-surface text-fg hover:border-accent hover:text-accent"}`}
+                >
+                  {q}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
         {running && (
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
