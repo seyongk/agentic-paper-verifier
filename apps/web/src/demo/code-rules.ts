@@ -73,15 +73,21 @@ const Z_AGAINST_NAME = new RegExp(`\\babs\\(\\s*${Z_EXPR}\\s*\\)\\s*[<>]=?\\s*([
 /** A whole-line comment in Python, R, Stata, SPSS, SAS, MATLAB, Julia or Stan. */
 const COMMENT = /^\s*(?:#|\/\/|%|\*|\/\*)/;
 
-/** The line without a trailing # or // comment outside quotes. */
-function stripComment(text: string): string {
+const MATLAB = /\.m$/i;
+
+/** The line without a trailing comment outside quotes: # or //; in a .m file also % and the text
+ *  after a ... continuation. There a ' right after a name, a number, a closing bracket or another '
+ *  is a transpose and not a quote, '' inside a char array is a quote, and \ escapes nothing. */
+function stripComment(text: string, matlab: boolean): string {
   let quote = "";
   for (let i = 0; i < text.length; i++) {
     const c = text[i]!;
     if (quote) {
-      if (c === quote && text[i - 1] !== "\\") quote = "";
-    } else if (c === '"' || c === "'") quote = c;
-    else if (c === "#" || (c === "/" && text[i + 1] === "/")) return text.slice(0, i);
+      if (c !== quote || (text[i - 1] === "\\" && !(matlab && quote === "'"))) continue;
+      if (matlab && text[i + 1] === quote) i++;
+      else quote = "";
+    } else if (c === '"' || (c === "'" && !(matlab && /[\w)\]}.']/.test(text[i - 1] ?? "")))) quote = c;
+    else if (c === "#" || (c === "/" && text[i + 1] === "/") || (matlab && (c === "%" || text.startsWith("...", i)))) return text.slice(0, i);
   }
   return text;
 }
@@ -90,13 +96,21 @@ function stripComment(text: string): string {
 function codeLines(paper: PaperDocument): Line[] {
   const out: Line[] = [];
   for (const file of paper.code ?? []) {
+    const matlab = MATLAB.test(file.path) || /^(?:matlab|octave)$/i.test(file.language ?? "");
     let docstring = false;
+    let block = 0;
     file.content.split("\n").forEach((text, i) => {
+      // MATLAB and Octave block comments, which nest: %{ … %} or #{ … #}, each marker alone on its line.
+      if (matlab && /^\s*[%#]\{\s*$/.test(text)) block++;
+      if (block) {
+        if (/^\s*[%#]\}\s*$/.test(text)) block--;
+        return;
+      }
       const triple = (text.match(/"""|'''/g) ?? []).length;
       const inDoc = docstring;
       if (triple % 2 === 1) docstring = !docstring;
       if (inDoc || triple || COMMENT.test(text)) return;
-      out.push({ path: file.path, line: i + 1, code: stripComment(text), text: text.trim().slice(0, 160) });
+      out.push({ path: file.path, line: i + 1, code: stripComment(text, matlab), text: text.trim().slice(0, 160) });
     });
   }
   return out;
