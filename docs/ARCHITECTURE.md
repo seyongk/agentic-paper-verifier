@@ -64,11 +64,11 @@ The network's agents:
 | - | - | - |
 | `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic` |
 | `claim_extractor` | LLM | paper outline, section reading, passage search |
-| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`; code reading, passage search, OpenAlex lookup, `effect_size_checker` |
+| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci`; code reading, passage search, OpenAlex lookup, `effect_size_checker` |
 | `effect_size_checker` | LLM | the tools of the Effect Size MCP server (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), after `mcp_discovery` and `mcp_call` consent |
 | `synthesis_agent` | LLM | `website_publish_report` |
 | `website_*` (6) | toolbox entries naming site actions | none |
-| `check_p_value`, `grim_check`, `check_percentage` | coded tools (`class` `verifier_tools.*`) | none |
+| `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci` | coded tools (`class` `verifier_tools.*`) | none |
 
 A `website_<name>` tool is a site action the page registers. A peer site that loads this
 network gets no site actions, so its runtime tells the model those tools are unavailable
@@ -197,7 +197,7 @@ which the UI builds the call graph: a node per `(network, agent)`, an edge per
 
 Site actions from `createVerifierActions` (effects are published in the manifest's
 `actions.effects`) and the coded tools in `verifier-tools.js` (`check_p_value`,
-`grim_check`, `check_percentage`, pure functions of their arguments).
+`grim_check`, `check_percentage`, `check_ratio_ci`, pure functions of their arguments).
 
 | Tool | Effect | Does |
 | - | - | - |
@@ -207,6 +207,7 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `check_p_value` | coded tool | Recomputes a p value from a t, F, r, z or chi-square statistic, as statcheck does (Nuijten et al., 2016); flags inconsistency and decision errors |
 | `grim_check` | coded tool | GRIM test of a reported mean (Brown & Heathers, 2017) |
 | `check_percentage` | coded tool | Whether a reported percentage matches count and total |
+| `check_ratio_ci` | coded tool | Whether an odds, hazard or risk ratio fits its confidence interval, and p the interval (Altman & Bland, 2011) |
 | `read_code_file` | read | One analysis code file, line-numbered; a file whose numbered lines pass 16,000 characters comes in parts of whole lines (`from_line` in; `first_line`, `last_line`, `total_lines`, `next_line` and `part_starts` out, and `line_cut_short` when one line alone is longer and was cut). `part_starts` lists every part's `from_line`, so a reader can ask for the rest in one step. A file that fits comes whole, without these fields |
 | `lookup_scholarly_record` | read | OpenAlex record by DOI, or by a title only when a result has the same words (then marked `matched_by: "title"`, and only a retraction is reported, since "not retracted" may be another work's, and only when no unretracted research work shares the title, in which case neither record is reported; flagged records, copies whose title carries the retraction mark and retraction notices count as evidence, letters and editorials count for nothing; a title under six words with no `year` reports no retraction; an optional `year` keeps works from within a year of it), after `third_party_fetch` consent for `https://api.openalex.org` |
 | `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report. The page looks for each linked quote in that section, or within two lines of that code line, and marks one that is not there "quote not found" (`apps/web/src/lib/evidence.ts`); the verdict stays as the agent gave it. A p mismatch from the rules also gets one plain sentence and a question to copy for the authors, both read from the rationale (`apps/web/src/lib/plain.ts`). An optional `checks` names the printed numbers a verdict checks, shown under the claim; its status is then only whether those numbers agree, and the page shows supported and contradicted as "numbers agree" and "numbers disagree". The rule-based check sets it on every number verdict except a p printed as 0 that its statistic allows |

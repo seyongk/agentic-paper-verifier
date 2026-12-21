@@ -311,6 +311,8 @@ function toolArguments(x: Exclude<ReportedNumber, EtaSquared>): { name: string; 
   }
 }
 
+/** How `check_ratio_ci` words an interval printed on the log scale beside a ratio. */
+const LOG_SCALE_INTERVAL = /looks like the interval of the log ratio/;
 const CHECK_FAILED = "The check could not run:";
 /** Sections that repeat results from the body rather than report them. */
 const ABSTRACT_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:(?:structured )?abstract|(?:lay |plain language )?summary|highlights|significance statement)\s*$/i;
@@ -650,12 +652,14 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       const evidence = [cite(c), `check_ratio_ci: ${explanation}`];
       if (status === "consistent") {
         findings.push({ claim_id: c.id, status: "supported", rationale: `${explanation} This checks the reported numbers, not the conclusion drawn from them.`, evidence });
-      } else if ((status === "outside" || status === "inconsistent") && Number(x.lower) < Number(x.upper) && (OTHER_INTERVAL_EVIDENCE.test(c.text) || paperOtherInterval)) {
+      } else if ((status === "outside" || status === "inconsistent") && (OTHER_INTERVAL_EVIDENCE.test(c.text) || paperOtherInterval)) {
         const own = OTHER_INTERVAL_EVIDENCE.exec(c.text);
         const wording = own ? `Its sentence has the words “${own[0]}”` : `The paper has the words “${paperOtherInterval!.words}” (${paperOtherInterval!.cite})`;
         findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} This check assumes an interval from a normal approximation on the log scale. ${wording}; check whether this interval was built another way.`, evidence: [...evidence, ...(own ? [] : [paperOtherInterval!.cite])] });
       } else if (status === "outside") {
-        findings.push({ claim_id: c.id, status: "contradicted", rationale: `${explanation} At least one of the three numbers is wrong.`, evidence });
+        findings.push({ claim_id: c.id, status: "contradicted", rationale: LOG_SCALE_INTERVAL.test(explanation) ? explanation : `${explanation} At least one of the three numbers is wrong.`, evidence });
+      } else if (status === "reversed") {
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} Some papers print every interval that way; check whether this one does or a limit is misprinted.`, evidence });
       } else if (status === "asymmetric") {
         findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} A misprinted number does this, and so can an interval from another method, such as a bootstrap; check the paper's table.`, evidence });
       } else {

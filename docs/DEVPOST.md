@@ -36,6 +36,7 @@ Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣�
 A paper published in 2025 prints t(149) = 1.301 with p = .044, a significant result. That statistic gives p = .195, which is not.
 
 - **What we found:** fixed rules, with no model, read 40 open-access papers we had not used to build them. 11 of the papers printed test results the rules could recompute, and 4 of those 11 contain p values that do not match their own statistics, 11 in total. Every one is listed with its DOI and a link that opens its paper in the checker, so you can rerun it: agentic-paper-verifier.pages.dev/real-papers.
+- **It works on medical papers too:** a second rule checks odds, hazard and risk ratios against their confidence intervals, which statcheck does not. On 60 medical papers drawn after we built it, it read 468 ratios in 44 papers and found 3 that lie outside their own interval.
 - **What agents add:** a statistics checker stops at the numbers. With your own model key, our agents also read the analysis code and ask whether it did what the Methods section says.
 - **Try it with no key:** press "Real paper" to check three paragraphs of one of those papers (CC BY 4.0). Press "Sample" to see the full agent workflow on a fictional paper with planted errors, with the model's part replayed.
 - **Other sites can call it:** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
@@ -49,7 +50,7 @@ In eight major psychology journals from 1985 to 2013, half of the papers that us
 It is for reviewers, editors and readers who want a paper's arithmetic and code checked before they trust a result.
 
 - **Agents divide the work.** A lead agent delegates to Claim Extractor, Evidence & Code Verifier and Synthesis, which writes one verdict per claim. You watch them on a live graph and log.
-- **It recomputes the statistics.** p values from t, F, r, z and chi-square tests, means by GRIM, percentages, and, through our MCP server on another origin, effect sizes. It also looks up the paper's public record, retractions included.
+- **It recomputes the statistics.** p values from t, F, r, z and chi-square tests, odds and hazard ratios against their confidence intervals, means by GRIM, percentages, and, through our MCP server on another origin, effect sizes. It also looks up the paper's public record, retractions included.
 - **It says what a mismatch means.** In the keyless check, a p value that does not fit its statistic gets the full recomputation, usually a plain sentence, and a neutral question you can copy to the authors.
 - **You can follow the evidence.** Click a citation and the paper scrolls to that section or code line. On the sample paper, line 16 of the script runs a one-tailed test while the Methods section says two-tailed. If a model quotes a passage that is not where it says, the page marks it "quote not found".
 - **It works on your papers.** Paste text, open a PDF, or open an open-access paper from PubMed Central by DOI. "Check a list of papers" checks up to 20 and exports a CSV.
@@ -72,13 +73,14 @@ It is for reviewers, editors and readers who want a paper's arithmetic and code 
 
 - **A test on papers we had not seen.** We drew 40 papers at random (seed 20261221) from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals, and froze the counting rules first (commit 814e7e2). We then read every mismatch in its paper. Of the 11, recomputing moves 3 across .05: a study result, t(149) above; a study result whose F is probably the misprint, so its significance likely stands; and a model-fit test. The other 8 stay on the same side of .05, and 3 of those are regression steps whose p fits a different test, of the change between models.
 - **A comparison with statcheck.** It flags 7 of the 11. The other 4 are written χ², which it does not read.
+- **A second test, on ratios.** We fixed the interval rule on 50 medical papers, then drew 60 others. Of 468 ratios, 448 fit their interval, 17 are left to the reader and 3 lie outside it. We read those 3: in one, the paper's own table prints a different limit; the other two look like intervals of the log ratio, and after this run we taught the rule to say so.
 - **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter) ran all four agents on the sample paper on the public site and found all five planted problems. It was one run, took 265 seconds, and also supported two claims it should have left open.
 
 ## Limits
 
 - Code against Methods has been shown on our fictional sample paper only, not yet on a published one.
 - On the sample paper the model's part is a scripted replay, as is Methods Critic's answer; the page labels both. Reviewer Desk is ours and its model is a script: no other team's site calls our network yet.
-- The rules read standard reporting formats only: 29 of the 40 papers printed nothing they could recompute. Results in papers that name a multiple-comparison correction are left to the reader (19 in the 40).
+- The rules read standard reporting formats only: in 29 of the 40 papers they recomputed nothing, mostly because the text prints no t, F or χ² test. They do not read tables. Results in papers that name a multiple-comparison correction are left to the reader (19 in the 40).
 - The Wilks' Λ check was added after we saw that paper. It changes no count.
 - We ran the conformance check without a model key, so its one step that calls a real model (P2) reported INFO. The end-to-end live run described above used OpenRouter; we have not reported one through the other providers.
 
@@ -124,7 +126,7 @@ https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp
 ```text
 Four things other agentic sites can use, all public, free and readable from any origin.
 
-1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?) and check_percentage. They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Working example: https://apv-methods-critic.pages.dev/caller/
+1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?), check_percentage and check_ratio_ci (does this odds or hazard ratio fit its confidence interval and p?). They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Working example: https://apv-methods-critic.pages.dev/caller/
 
 2. Methods Critic, a one-agent network that reviews a study design you describe for threats to validity: https://apv-methods-critic.pages.dev/methods_critic
 
