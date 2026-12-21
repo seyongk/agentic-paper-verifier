@@ -119,8 +119,37 @@ const handler = createMcpHandler(createServer, {
   allowedOriginHostnames: "*",
 });
 
+/** What a person who opens the server's address in a browser sees, instead of the JSON-RPC
+ *  "Method not allowed" an MCP client gets for a plain GET. Static: nothing from the request. */
+const ABOUT = `<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Effect Size MCP server</title>
+<style>body{font:16px/1.5 system-ui,sans-serif;max-width:46rem;margin:2rem auto;padding:0 1rem;color:#1f2328}code,pre{font:14px ui-monospace,monospace;background:#f3f4f6;border-radius:4px}pre{padding:.75rem;overflow-x:auto}li{margin:.4rem 0}</style></head>
+<body>
+<h1>Effect Size MCP server</h1>
+<p>An <a href="https://modelcontextprotocol.io/">MCP</a> server for agents that check research papers. It recomputes effect sizes and power from the numbers a paper prints. It keeps no state, needs no key and stores nothing.</p>
+<p>MCP endpoint (Streamable HTTP, POST): <code>https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp</code></p>
+<h2>Tools</h2>
+<ul>
+<li><code>check_effect_size</code>: whether a reported Cohen's d agrees with its t test and sample sizes, allowing for rounding.</li>
+<li><code>check_eta_squared</code>: whether a reported partial eta squared agrees with its ANOVA F test.</li>
+<li><code>check_cramers_v</code>: whether a reported Cramér's V agrees with its Pearson chi-square test.</li>
+<li><code>power_t_test</code>: the power of a t test for a given d and sample sizes.</li>
+</ul>
+<h2>Try it</h2>
+<pre>curl -s https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp \\
+  -H 'Content-Type: application/json' -H 'Accept: application/json, text/event-stream' \\
+  -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}'</pre>
+<p>In use: <a href="https://agentic-paper-verifier.pages.dev/">Paper &amp; Pipeline Verifier</a>, whose Effect Size Checker agent calls these tools from the visitor's browser after the visitor agrees.</p>
+</body></html>`;
+
+const wantsPage = (request: Request) =>
+  request.method === "GET" && (request.headers.get("Accept") ?? "").includes("text/html") && ["/", "/mcp"].includes(new URL(request.url).pathname);
+
 export default {
   fetch(request: Request, env: unknown, ctx: Parameters<typeof handler>[2]): Promise<Response> | Response {
+    if (wantsPage(request))
+      return new Response(ABOUT, { headers: { "Content-Type": "text/html; charset=utf-8", "Content-Security-Policy": "default-src 'none'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'", "X-Content-Type-Options": "nosniff" } });
     const origin = request.headers.get("Origin");
     if (origin !== null) {
       let ok = false;

@@ -177,6 +177,18 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(body, /consistent with the reported \.13/, body);
     assert.doesNotMatch(body, /isError/, body);
   }],
+  ["a browser opening the server's address gets a page, an MCP client still gets JSON-RPC", async () => {
+    for (const path of ["/", "/mcp"]) {
+      const res = await worker.fetch(new Request(new URL(path, MCP_ORIGIN), { headers: { Accept: "text/html,application/xhtml+xml" } }), {}, ctx);
+      assert.equal(res.status, 200);
+      assert.match(res.headers.get("Content-Type")!, /^text\/html/);
+      assert.match(res.headers.get("Content-Security-Policy")!, /default-src 'none'/);
+      const html = await res.text();
+      for (const tool of ["check_effect_size", "check_eta_squared", "check_cramers_v", "power_t_test"]) assert.ok(html.includes(tool), tool);
+    }
+    const rpc = await worker.fetch(new Request(MCP_URL, { headers: { Host: new URL(MCP_URL).host, Accept: "text/event-stream" } }), {}, ctx);
+    assert.doesNotMatch(rpc.headers.get("Content-Type") ?? "", /text\/html/);
+  }],
 ];
 let failed = 0;
 for (const [name, fn] of cases) {
