@@ -578,7 +578,7 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     const two = j < 0 ? null : idsIn(after[j]!, true);
     const tail = after.slice(j + 1);
     // The printed line starts with its number, which a reader may copy; "D2 > 12" is code. "none" can be the value of an option.
-    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^none$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)\*?:?\s/, (all, id: string) => (ids.includes(id) ? "" : all)));
+    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^(?:none|n\/a)$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)(?:\*:?\s|:\s|\s(?![<>=!]))/, (all, id: string) => (ids.includes(id) ? "" : all)));
     // Without a second id: the words, then the description.
     const [first, second, note] =
       j < 0 ? [words(after.slice(0, -1), one.ids), "", after.at(-1) ?? ""]
@@ -652,8 +652,8 @@ function closed(s: string): boolean {
   }
   return !open.length;
 }
-/** Code, then a remark of several words in brackets; after a name the brackets would hold its arguments. */
-const REMARK = /^(.*(?:[)\]"'`]|(?<![\w.])\d[\d.]*))\s\([\p{L}\p{N}'’,.;-]+(?:\s[\p{L}\p{N}'’,.;-]+)+\)$/u;
+/** Code, then a remark in brackets. Two words with only a space between them tell it from the arguments of a call. */
+const REMARK = /^(.*[^\w.\s].*)\s\((?=[^()]*[\p{L}\p{N}]\s\p{L})[\p{L}\p{N}'’,.;\s-]+\)$/u;
 interface Pieces {
   pieces: string[];
   /** Whether each piece must stand in a line of its own: "sum(a) / sum(b)" is a division, "a = 1; / b = 2" is two lines. */
@@ -666,12 +666,16 @@ interface Pieces {
  */
 function piecesOf(cell: string): Pieces[] {
   const spans = [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
+  const statements = (x: string) => x.split(/;\s+(?:\/\s+)?/);
   const lines = (x: string) => x.split(/;?\s+\/\s+|;\s+/);
   const any = () => true;
+  const isLine = (x: string) => /[=(<]/.test(x);
   const ways: Array<[string[], boolean, (x: string) => boolean]> = [
     [spans, false, any],
-    [lines(cell), true, any],
-    [spans.flatMap(lines), true, any],
+    [statements(cell), false, any],
+    [spans.flatMap(statements), false, any],
+    [lines(cell), true, isLine],
+    [spans.flatMap(lines), true, isLine],
     [cell.split(/[;,]\s+/), false, (x) => /[^\w.]/.test(x) && closed(x)],
     [[REMARK.exec(cell)?.[1] ?? ""], false, any],
   ];
@@ -847,7 +851,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
     const named = [...numbersIn(b)];
     if (named.some((n) => !numbers.has(n))) return true;
     // "alpha is 2, not 1" and "beta is 2, not 1" about one call are two facts.
-    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)\s*(?:=(?!=)|<-)/gu)].map((m) => m[1]!);
+    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1]!);
     const [inA, inB] = [a, b].map((note) => options.filter((o) => holds(note.toLowerCase(), o.toLowerCase())));
     if (inA!.length && inB!.some((o) => !inA!.includes(o))) return true;
     return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);

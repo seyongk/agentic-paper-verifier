@@ -140,7 +140,7 @@ function score(g, paper) {
 
   const onPlace = (row, k) => row.lines.length > 0 && [...statements(row)].some((s) => k.at.has(s));
   // The checks turn "A5" in a description into "line 5", which names no 5.
-  const ownWords = (note) => note.replace(/\blines? \d+(?:(?:, | and |-)\d+)*/gi, "");
+  const ownWords = (note) => note.replace(/\blines? \d+(?:(?:, | and |-|–)(?:line )?\d+)*/gi, "");
   const names = (row, k) => k.names.some((n) => mentions(`${row.codeWords} | ${row.paperWords} | ${ownWords(row.note)}`, n));
   const matches = (row, k) => DIFFERS.includes(row.verdict) && onPlace(row, k) && names(row, k);
   const sentence = new Map(pack.sentences.map((s) => [s.id, s.text]));

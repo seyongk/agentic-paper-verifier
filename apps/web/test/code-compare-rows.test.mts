@@ -293,23 +293,28 @@ test("part of a word, or one side alone, proves no difference", () => {
 
 test("a quotation in several pieces holds when every piece does", () => {
   const sure = (words: string, lines = "A5-A6, A7") => checked(`${lines} | ${words} | S3 | Wilcoxon rank-sum test | another test runs | DIFFERENT`)!;
-  for (const words of ["`var.equal = TRUE`; `d$night`", "`var.equal = TRUE` and later `d$night`", "var.equal = TRUE); / pairwise.t.test(d$mass", "data = d; var.equal = TRUE", "d$night, data = d", "p.adjust.method = \"none\" (no correction at all)"]) assert.deepEqual(sure(words).doubts, [], words);
+  for (const words of ["`var.equal = TRUE`; `d$night`", "`var.equal = TRUE` and later `d$night`", "var.equal = TRUE); / pairwise.t.test(d$mass", "data = d; var.equal = TRUE", "t.test(mass; data = d", "var.equal = TRUE) (equal variances assumed)", "d$night, data = d", "p.adjust.method = \"none\" (no correction at all)"]) assert.deepEqual(sure(words).doubts, [], words);
   assert.deepEqual(sure("`p.adjust.method`; `var.equal`").lines[0], "A7", "the line of the first piece is shown");
   for (const words of ["`var.equal = FALSE`; `d$night`", "`var.equal = TRUE`; `d$wing`", "pairwise.t.test(d$night, d$mass", "d$night / d$mass", "t.test (town, mass)", "var.equal = FALSE (no correction at all)", "`a`; `d`", "d$mass / d$night", "t.test(mass ~ town / data = d", "data = d, var.equal = FALSE", "mass ~ town (d, d$mass)"]) assert.equal(sure(words).doubts.length, 1, words);
 });
 
 test("a quotation does not lose what makes it wrong", () => {
-  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nWe added the two sums and set alpha and beta to 1 in every fit."), code: [{ path: "a.R", language: "r", content: "x = sum(a) + sum(b)\ny = mean(a, b)\nz = d[age > 18]\nfit(alpha = 2, beta = 2)\np = adjust(p, method = none)" }] };
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nWe added the two sums and set alpha and beta to 1 in every fit."), code: [{ path: "a.R", language: "r", content: "x = sum(a) + sum(b)\ny = mean(a, b)\nz = d[age > 18]\nfit(alpha = 2, beta = 2)\np = adjust(p, method = none)\nw = cases +\n  controls\nr = functions[0](a, b)\nkeep = (age > 18) & (score > 18)" }] };
   const pack = buildPack(paper);
   const doubts = (r: string) => checkRow(row(r), pack)!.doubts.length;
   assert.equal(doubts("A1 | x = sum(a) / sum(b) | S1 | added the two sums | the code divides | DIFFERENT"), 1, "a division is no list of two lines");
   assert.equal(doubts("A2 | y = mean (c, d) | S1 | added the two sums | the code takes a mean | DIFFERENT"), 1, "invented arguments are no remark");
   assert.equal(doubts("A3 | S1 > 18 | S1 | added the two sums | the code filters by another variable | DIFFERENT"), 1, "the sentence's number is no label of a line");
+  assert.equal(doubts("A6-A7 | cases / controls | S1 | added the two sums | the code divides | DIFFERENT"), 1, "nor when its operands stand in two lines");
+  assert.equal(doubts("A8 | r = functions[0] (c, d) | S1 | added the two sums | another call | DIFFERENT"), 1);
+  assert.equal(doubts("A3 | A3 > 18 | S1 | added the two sums | the code filters by another variable | DIFFERENT"), 1, "a variable that is spelled like the line's number");
   assert.equal(doubts("A3 | A3 z = d[age | S1 | added the two sums | the code filters | DIFFERENT"), 0);
   assert.equal(doubts("A5 | none | S1 | added the two sums | the p values are not adjusted | DIFFERENT"), 0, "\"none\" is the value of an option here");
   assert.equal(doubts("A5 | method = none | - | none | no sentence says so | NOT_IN_PAPER"), 0, "and stands for nothing where no sentence is named");
   const both = compareTexts({ code_to_paper: "A4 | fit(alpha = 2, beta = 2) | S1 | set alpha and beta to 1 | alpha is 2 instead of 1 | DIFFERENT", paper_to_code: "S1 | set alpha and beta to 1 | A4 | fit(alpha = 2, beta = 2) | beta is 2 instead of 1 | DIFFERENT" }, pack);
   assert.match(both.answer, /alpha is 2 instead of 1\. Also: beta is 2 instead of 1\./);
+  const filters = compareTexts({ code_to_paper: "A9 | keep = (age > 18) & (score > 18) | S1 | added the two sums | age cutoff is 18 instead of 1 | DIFFERENT", paper_to_code: "S1 | added the two sums | A9 | keep = (age > 18) & (score > 18) | score cutoff is 18 instead of 1 | DIFFERENT" }, pack);
+  assert.match(filters.answer, /Also: score cutoff is 18/);
 });
 
 test("of two alike rows of one reader the confirmed one stays, whichever comes first", () => {
