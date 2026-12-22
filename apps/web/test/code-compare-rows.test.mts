@@ -291,6 +291,13 @@ test("part of a word, or one side alone, proves no difference", () => {
   assert.deepEqual(doubts("A5 | t.test(mass | S1 | - | a t test is run | DIFFERENT"), ["the model quoted no words of the sentence"]);
 });
 
+test("a quotation in several pieces holds when every piece does", () => {
+  const sure = (words: string, lines = "A5-A6, A7") => checked(`${lines} | ${words} | S3 | Wilcoxon rank-sum test | another test runs | DIFFERENT`)!;
+  for (const words of ["`var.equal = TRUE`; `d$night`", "`var.equal = TRUE` and later `d$night`", "var.equal = TRUE); / pairwise.t.test(d$mass", "data = d; var.equal = TRUE", "d$night, data = d", "p.adjust.method = \"none\" (no correction at all)"]) assert.deepEqual(sure(words).doubts, [], words);
+  assert.deepEqual(sure("`p.adjust.method`; `var.equal`").lines[0], "A7", "the line of the first piece is shown");
+  for (const words of ["`var.equal = FALSE`; `d$night`", "`var.equal = TRUE`; `d$wing`", "pairwise.t.test(d$night, d$mass", "d$night / d$mass", "t.test (town, mass)", "var.equal = FALSE (no correction at all)", "`a`; `d`"]) assert.equal(sure(words).doubts.length, 1, words);
+});
+
 test("a truncated number is no quotation", () => {
   const paper = { ...PAPER, ...parsePlainTextPaper("Methods\nWe caught 1,000 moths in two towns with traps."), code: PAPER.code! };
   assert.match(checkRow(row("A3 | > 12 | S1 | caught 1 | other counts | DIFFERENT"), buildPack(paper))!.doubts[0]!, /not in this sentence/);
