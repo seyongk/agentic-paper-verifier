@@ -183,7 +183,9 @@ export function selectSentences(paper: PaperDocument): { kept: Sentence[]; left:
     const push = (text: string, under: string, prose = false) =>
       all.push({ id: "", heading: s.heading, sub: under, text, part: part !== "front" ? part : prose ? "on" : "off", body: part !== "front" && s.heading !== "Abstract" });
     const flush = () => {
-      if (unused && !(isKnown(unused) && unnumbered(unused).split(" ").length < 4)) push(unused, "");
+      // "Participants fasted overnight." is a sentence, "Statistical analysis." a heading with nothing under it.
+      const words = unnumbered(unused).split(" ").length;
+      if (unused && (!isKnown(unused) || words > 3 || (words === 3 && unused.endsWith(".")))) push(unused, "");
       unused = "";
     };
     for (const t of blocksOf(s.text, width)) {
@@ -216,8 +218,8 @@ interface Syntax {
   comment: string[];
   /** Signs around a comment that can run over lines. */
   block?: [string, string];
-  /** `*` opens a comment where a statement could start. */
-  star?: true;
+  /** `*` opens a comment where a statement could start: up to the line's end, or to this sign in a later line. */
+  star?: true | ";";
   quotes: string;
   /** Triple quotes: a value, or a comment where nothing waits for one. */
   triple?: string[];
@@ -231,7 +233,7 @@ const PYTHON: Syntax = { comment: ["#"], quotes: "\"'", triple: ['"""', "'''"], 
 const JULIA: Syntax = { comment: ["#"], block: ["#=", "=#"], quotes: '"', triple: ['"""'], goesOn: /[-+*/~,&|=^<>]$/ };
 const MATLAB: Syntax = { comment: ["%"], block: ["%{", "%}"], quotes: "\"'", goesOn: /\.\.\.$/ };
 const STATA: Syntax = { comment: ["//"], block: ["/*", "*/"], star: true, quotes: '"', goesOn: /\/\/\/$/, blocks: true };
-const SAS: Syntax = { comment: [], block: ["/*", "*/"], star: true, quotes: "\"'", goesOn: /[^;]$/ };
+const SAS: Syntax = { comment: [], block: ["/*", "*/"], star: ";", quotes: "\"'", goesOn: /[^;]$/ };
 const SPSS: Syntax = { comment: [], block: ["/*", "*/"], star: true, quotes: "\"'", goesOn: /[^.]$/ };
 const STAN: Syntax = { comment: ["//", "#"], block: ["/*", "*/"], quotes: '"', goesOn: /[^;{}]$/, blocks: true };
 /** By file extension, else by the name a paper gives the language. */
@@ -293,12 +295,13 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
       const goesOn = syntax === STATA ? "///" : "...";
       // MATLAB's block signs stand alone on their line.
       if (block && s.startsWith(block[0], p) && (syntax !== MATLAB || s.trim() === block[0]) && closes(block[1], i, p + 2)) skip(block[1], false, p, p + 2);
+      else if (c === "*" && p === lead && !waits && syntax.star === ";" && closes(";", i, p)) skip(";", false, p, p);
       else if (triple && closes(triple, i, p + 3)) skip(triple, p !== lead || waits, p, p + 3);
       else if ((syntax === STATA || syntax === MATLAB) && s.startsWith(goesOn, p)) {
         code += goesOn;
         bare += goesOn;
         break;
-      } else if (syntax.comment.some((x) => s.startsWith(x, p)) || (c === "*" && p === lead && syntax.star)) break;
+      } else if (syntax.comment.some((x) => s.startsWith(x, p)) || (c === "*" && p === lead && syntax.star && !(syntax.star === ";" && waits))) break;
       // In MATLAB a quote mark right after a value transposes it.
       else if (syntax.quotes.includes(c) && !(syntax === MATLAB && c === "'" && /[\w)\]}'.]/.test(s[p - 1] ?? ""))) {
         let q = p + 1;
@@ -312,7 +315,7 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
         p++;
       }
     }
-    if (code.trim()) waits = /[([{,=+\\]$/.test(bare.trimEnd());
+    if (code.trim()) waits = (syntax.star === ";" ? /[^;]$/ : /[([{,=+\\]$/).test(bare.trimEnd());
     return { code, bare, open: until !== "" && isText };
   });
 }
@@ -565,7 +568,9 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     if (j < 0) j = after.findIndex(isDash);
     const two = j < 0 ? null : idsIn(after[j]!, true);
     const tail = after.slice(j + 1);
-    const words = (c: string[]) => (c.every(isDash) ? "" : c.join(" | ").replace(/^[A-S]\d+\*?:?\s/, ""));
+    // The printed line starts with its number, which a reader may copy; "D2 > 12" is code.
+    const cited = [...one.ids, ...(two?.ids ?? [])];
+    const words = (c: string[]) => (c.every(isDash) ? "" : c.join(" | ").replace(/^([A-S]\d+)\*?:?\s/, (all, id: string) => (cited.includes(id) ? "" : all)));
     // Without a second id: the words, then the description.
     const [first, second, note] =
       j < 0 ? [words(after.slice(0, -1)), "", after.at(-1) ?? ""]
@@ -600,6 +605,9 @@ const plain = (s: string) =>
 /** Code for matching: quote marks and spaces aside, except a space between two names. */
 const squeeze = (s: string) => s.replace(/\\+\|/g, "|").replace(/["'`]/g, "").replace(/\s+/g, " ").replace(/ ?([^\w ]) ?/g, "$1").trim();
 
+/** "" for a quotation without a letter or a number, such as "...". */
+const quoted = (s: string) => (/[\p{L}\p{N}]/u.test(s) ? s : "");
+
 /** Part of a word; not in a script that puts no spaces between words. */
 const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.test(c) && !/[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Thai}]/u.test(c);
 /**
@@ -616,6 +624,7 @@ function holds(text: string, words: string, sentence = false): boolean {
       const [before, after] = [text[at - 1], text[at + w.length]];
       if (/[\d.]/.test(w[0]!) && /[\d.]/.test(before ?? "")) continue;
       if (/[\d.]/.test(w.at(-1)!) && (/\d/.test(after ?? "") || (after === "." && /\d/.test(text[at + w.length + 1] ?? "")))) continue;
+      if (sentence && /\d$/.test(w) && /^,\d{3}(?!\d)/.test(text.slice(at + w.length, at + w.length + 5))) continue; // "1" is not in "1,000"
       if ((isWord(w[0]) && isWord(before)) || (isWord(w.at(-1)) && isWord(after) && !(sentence && /\d/.test(after!)))) continue;
       break;
     }
@@ -663,7 +672,7 @@ export function checkRow(row: Row, pack: Pack): Row | null {
   r.lines = row.lines.filter((x) => at.line.get(x)?.text.trim());
   r.sentences = row.sentences.filter((x) => at.sentence.has(x));
 
-  const words = squeeze(row.codeWords);
+  const words = quoted(squeeze(row.codeWords));
   if (words) {
     const stmts = new Set(r.lines.map((x) => at.line.get(x)!.stmt));
     const cited = pack.lines.filter((l) => stmts.has(l.stmt));
@@ -681,7 +690,7 @@ export function checkRow(row: Row, pack: Pack): Row | null {
     }
   }
 
-  const said = plain(row.paperWords).replace(/[.,;:]$/, "");
+  const said = quoted(plain(row.paperWords).replace(/[.,;:]$/, ""));
   const stated = said ? r.sentences.find((x) => holds(at.said.get(x)!, said, true)) : undefined;
   // As for the lines, the sentence that holds the words comes first.
   if (stated) r.sentences = [stated, ...r.sentences.filter((x) => x !== stated)];
@@ -719,9 +728,9 @@ function checkNote(row: Row, r: Row, pack: Pack): string {
   const own = new Set(r.lines.map((x) => at.line.get(x)!.line));
   const rest = note.replace(/\blines? \d+(?:(?:, | and |-|–)(?:line )?\d+)*/gi, (m) => (m.match(/\d+/g)!.every((n) => own.has(Number(n))) ? "" : m));
   // A share can be printed as a percentage on the other side.
-  const known = (n: number) => [n, n / 100, n * 100].some((x) => pack.numbers.has(tidy(x)));
-  const numbers = [...rest.matchAll(/(?<![\w.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e-?\d+)?/gi)].map((m) => readings(m[0]));
-  if (!numbers.every(([one, several]) => known(one) || several.every(known))) r.doubts.push("the description names a number that is in neither the code nor the paper's text");
+  const known = (n: number, share: boolean) => [n, ...(share ? [n / 100] : []), ...(n <= 1 ? [n * 100] : [])].some((x) => pack.numbers.has(tidy(x)));
+  const numbers = [...rest.matchAll(/(?<![\w.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e-?\d+)?(\s?%|\s?per ?cent)?/gi)].map((m) => ({ read: readings(m[0].slice(0, m[0].length - (m[1]?.length ?? 0))), share: m[1] !== undefined }));
+  if (!numbers.every(({ read: [one, several], share }) => known(one, share) || several.every((n) => known(n, share)))) r.doubts.push("the description names a number that is in neither the code nor the paper's text");
 
   let unreal = false;
   const text = note.replace(/(?:\b(?:lines?|(?:the )?sentences?) )?\b([A-S]\d+)\b(?!\.\w)/g, (whole, id: string) => {
@@ -742,7 +751,9 @@ function checkNote(row: Row, r: Row, pack: Pack): string {
 // ── Joining the two readings ───────────────────────────────────────────────────
 
 const sentenceEnd = (s: string) => (/[.!?]$/.test(s) ? s : `${s}.`);
-const noteWords = (s: string) => new Set(s.toLowerCase().match(/[\p{L}\p{N}_.]{3,}/gu) ?? []);
+/** The words that tell one description from another; every one says that the code does this and the paper says that. */
+const FRAME = /^(?:the|and|but|while|whereas|with|that|this|code|script|paper|sentence|says?|states?|names?|uses?|runs?|does|not|instead|from)$/;
+const noteWords = (s: string) => new Set((s.toLowerCase().match(/[\p{L}\p{N}_.]*[\p{L}\p{N}_]/gu) ?? []).filter((w) => w.length > 2 && !FRAME.test(w)));
 
 /**
  * The union of both readings. Rows of the two about the same statement, with the same verdict and
@@ -773,17 +784,19 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
   };
   const sameQuotes = (a: Row, b: Row) => sameWords(squeeze(a.codeWords), squeeze(b.codeWords)) && sameWords(plain(a.paperWords), plain(b.paperWords));
   /**
-   * Two descriptions of one finding. The second is left out only when it adds nothing: both quote the
-   * same words, it names no other number, and most of its words are there already. The two ends of a
-   * range are described alike, so words alone do not tell one fact from another.
+   * Two descriptions of one finding. The second is left out only when it names no other number and,
+   * if both name the same or quote the same words, most of its words are there already; nearly all
+   * of them when the two quote different words, since the two ends of a range are described alike.
    */
-  const adds = (a: string, b: string) => {
+  const adds = (a: string, b: string, sameFact = true) => {
     const had = noteWords(a);
     const words = [...noteWords(b)];
     const numbers = numbersIn(a);
-    return words.filter((w) => !had.has(w)).length > words.length / 2 || [...numbersIn(b)].some((n) => !numbers.has(n));
+    const named = [...numbersIn(b)];
+    if (named.some((n) => !numbers.has(n))) return true;
+    return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);
   };
-  const withNote = (a: string, b: string, sameFact: boolean) => (!a || !b || a === b ? a || b : !sameFact || adds(a, b) ? `${sentenceEnd(a)} Also: ${b}` : a);
+  const withNote = (a: string, b: string, sameFact: boolean) => (!a || !b || a === b ? a || b : adds(a, b, sameFact) ? `${sentenceEnd(a)} Also: ${b}` : a);
   const alikeSure = (a: Row, b: Row) => !a.doubts.length === !b.doubts.length;
 
   let findings: Finding[] = [];
@@ -810,10 +823,11 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
       if (m) join(m, r);
       return m !== undefined;
     };
-    for (const r of differing.filter((x) => x.from === from)) if (!place(r, (f) => oneFact(f, r))) later.push(r);
+    // An uncertain description that differs from a confirmed one is listed apart, as uncertain.
+    const fitting = (f: Finding, r: Row) => alikeSure(f, r) || !(f.doubts.length ? adds(r.note, f.note) : adds(f.note, r.note));
+    for (const r of differing.filter((x) => x.from === from)) if (!place(r, (f) => oneFact(f, r) && fitting(f, r))) later.push(r);
     for (const r of later) {
-      // An uncertain description that differs from a confirmed one is listed apart, as uncertain.
-      if (place(r, (f) => alikeSure(f, r) || !(f.doubts.length ? adds(r.note, f.note) : adds(f.note, r.note)))) continue;
+      if (place(r, (f) => fitting(f, r))) continue;
       const twin = findings.some((f) => f.by.includes(from) && onePlace(f, r) && oneFact(f, r) && plain(f.note) === plain(r.note));
       if (!twin) findings.push({ ...r, by: [from], near: [] });
     }
@@ -821,12 +835,12 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
 
   // "The code does something else" and "no code does this" about the same words of a sentence are one
   // finding, and so are "the code does something else" and "no sentence says this" about the same code.
-  const quoted = (a: string, b: string) => a !== "" && b !== "" && alike(a, b);
+  const sameQuote = (a: string, b: string) => a !== "" && b !== "" && alike(a, b);
   findings = findings.filter((f) => {
     const twin = (x: Finding) =>
       x.verdict === "DIFFERENT" &&
       !x.by.includes(f.from) &&
-      (f.verdict === "NOT_IN_CODE" ? share(f, x) && quoted(plain(f.paperWords), plain(x.paperWords)) : f.verdict === "NOT_IN_PAPER" && meet(f, x) && quoted(squeeze(f.codeWords), squeeze(x.codeWords)));
+      (f.verdict === "NOT_IN_CODE" ? share(f, x) && sameQuote(plain(f.paperWords), plain(x.paperWords)) : f.verdict === "NOT_IN_PAPER" && meet(f, x) && sameQuote(squeeze(f.codeWords), squeeze(x.codeWords)));
     const d = f.verdict === "DIFFERENT" || f.doubts.length ? undefined : findings.find((x) => twin(x) && !x.doubts.length);
     if (d) d.note = withNote(d.note, f.note, true);
     return !d;
@@ -965,6 +979,8 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
     ].join("\n");
   };
   const g = groupsOf(merged.findings);
+  // Several facts of one sentence can be missing from the code; the sentence is printed once.
+  const gone = [...new Set(g.gone.map((f) => f.sentences[0]!))];
   const part = (title: string, all: Finding[]) => (all.length ? [`**${title}**`, all.map(item).join("\n")] : []);
   const listedStmts = new Set<number>();
   const open = merged.open.filter((l) => !listedStmts.has(l.stmt) && listedStmts.add(l.stmt));
@@ -980,7 +996,7 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
     ...part("The code differs from the paper", g.different),
     ...part("In the code, not described in the paper", g.extra),
     ...part("Less certain, check these yourself", g.check),
-    ...(g.gone.length ? [`**Described, but not in the attached code** (it may have been done elsewhere): ${g.gone.slice(0, MAX_LISTED).map((f) => `“${start(byId.get(f.sentences[0]!)!.text, 120)}”`).join("; ")}${more(g.gone)}`] : []),
+    ...(gone.length ? [`**Described, but not in the attached code** (it may have been done elsewhere): ${gone.slice(0, MAX_LISTED).map((x) => `“${start(byId.get(x)!.text, 120)}”`).join("; ")}${more(gone)}`] : []),
     last.join(" "),
   ].join("\n\n");
 }

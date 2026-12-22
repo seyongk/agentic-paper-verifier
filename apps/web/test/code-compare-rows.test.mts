@@ -188,6 +188,7 @@ test("a description states no quote or number the files do not hold", () => {
   assert.equal(note("the code runs \"no correction\" at all").note, "the code runs no correction at all");
   assert.deepEqual(note("the code compares 4 nights at .03").doubts, []);
   assert.deepEqual(note("3% of the moths").doubts, [], "a share as a percentage");
+  assert.match(note("the code uses 1200 nights").doubts[0]!, /names a number/, "12 is in the code, 1200 is not");
   assert.match(note("the code uses 17 nights").doubts[0]!, /names a number/);
   assert.match(note("line 312 shows no correction").doubts[0]!, /names a number/);
   assert.equal(note("A7 and S4 disagree").note, "line 7 and the sentence disagree");
@@ -234,6 +235,17 @@ test("a second fact on the same line and sentence is kept, even when it is descr
   assert.match(note("> 12 | S1 | 10 mm | the limit in the code is 12", "10 mm | A3 | > 12 | the limit in the code is 12, not 10"), /Also: .*not 10/, "another number is named");
 });
 
+test("a second description that says the same in other words is not printed", () => {
+  const { findings } = compareTexts({ code_to_paper: "A5 | t.test(mass | S3 | a Wilcoxon rank-sum test | the code runs a t test on mass, while the paper names a Wilcoxon test | DIFFERENT", paper_to_code: "S3 | two towns were compared | A5 | mass ~ town | paper says a Wilcoxon test; code runs t test on mass | DIFFERENT" }, PACK);
+  assert.deepEqual(findings.map((f) => f.note), ["the code runs a t test on mass, while the paper names a Wilcoxon test"]);
+});
+
+test("a sentence with several facts that no code does is printed once", () => {
+  const { answer, report } = compareTexts({ paper_to_code: "S6 | Two raters | - | - | no raters | NOT_IN_CODE\nS6 | scored each photograph | - | - | no scores | NOT_IN_CODE\nS5 | A8 | SAME" }, PACK);
+  assert.equal(answer.split("Two raters scored each photograph").length, 2);
+  assert.equal(report.verdicts.length, 2);
+});
+
 test("two facts on one line and one sentence stay two findings", () => {
   const rows = (d: Direction) => (d === "code_to_paper" ? "A7 | pairwise.t.test | S4 | compared in pairs | t tests are run | DIFFERENT\nA7 | \"none\" | S4 | Holm’s correction | nothing is corrected | DIFFERENT" : "S4 | Holm’s correction | A7 | p.adjust.method = \"none\" | no Holm step | DIFFERENT\nS4 | compared in pairs | A7 | pairwise.t.test( | pairs by t test | DIFFERENT");
   const { findings } = compareTexts({ code_to_paper: rows("code_to_paper"), paper_to_code: rows("paper_to_code") }, PACK);
@@ -270,8 +282,22 @@ test("part of a word, or one side alone, proves no difference", () => {
   assert.match(doubts("A5 | t.test(mass | S1 | paired t tests | the code runs unpaired tests | DIFFERENT")[0]!, /not in this sentence/);
   assert.match(doubts("A8 | mer(mass | S2 | compared by regression | another model | DIFFERENT")[0]!, /not in this line/);
   assert.deepEqual(doubts("A8 | lmer(mass | S2 | compared by regression | a mixed model | DIFFERENT"), [], "the number of a footnote is no part of the word");
+  assert.deepEqual(doubts("A5 | ... | S1 | unpaired t tests | a t test is run | DIFFERENT"), ["the model quoted no words of the code"]);
+  assert.match(doubts("A3 | D2 > 12 | S1 | unpaired t tests | another variable | DIFFERENT")[0]!, /not in this line/, "a variable that looks like an id stays in the quotation");
+  assert.deepEqual(checkRow(row("A3 | A3* d$wing > 12 | S1 | unpaired t tests | a filter | DIFFERENT"), buildPack(paper))!.doubts, [], "the line's own number does not");
   assert.deepEqual(doubts("A5 | - | S1 | unpaired t tests | a t test is run | DIFFERENT"), ["the model quoted no words of the code"]);
   assert.deepEqual(doubts("A5 | t.test(mass | S1 | - | a t test is run | DIFFERENT"), ["the model quoted no words of the sentence"]);
+});
+
+test("a truncated number is no quotation", () => {
+  const paper = { ...PAPER, ...parsePlainTextPaper("Methods\nWe caught 1,000 moths in two towns with traps."), code: PAPER.code! };
+  assert.match(checkRow(row("A3 | > 12 | S1 | caught 1 | other counts | DIFFERENT"), buildPack(paper))!.doubts[0]!, /not in this sentence/);
+  assert.deepEqual(checkRow(row("A3 | > 12 | S1 | caught 1,000 moths | other counts | DIFFERENT"), buildPack(paper))!.doubts, []);
+});
+
+test("an uncertain fact beside a confirmed one is not lost", () => {
+  const { findings } = compareTexts({ code_to_paper: "A5 | t.test(mass | S3 | Wilcoxon | a t test is used | DIFFERENT", paper_to_code: "S3 | - | A5 | - | equal variances are assumed | DIFFERENT" }, PACK);
+  assert.deepEqual(findings.map((f) => [f.note, f.doubts.length]), [["a t test is used", 0], ["equal variances are assumed", 1]]);
 });
 
 test("the sentence that holds the words is the one shown", () => {
@@ -301,7 +327,7 @@ test("a step no code does is not hidden by another difference on its sentence", 
 
 test("\"not in the paper\" from one reading and \"differs\" from the other about the same code are one finding", () => {
   const joined = (code: string) => compareTexts({ code_to_paper: `A5 | ${code} | - | - | a t test no sentence names | NOT_IN_PAPER`, paper_to_code: "S3 | Wilcoxon rank-sum test | A5 | t.test(mass | the code runs a t test | DIFFERENT" }, PACK).findings;
-  assert.deepEqual(joined("t.test(mass ~ town").map((f) => [f.verdict, f.note]), [["DIFFERENT", "the code runs a t test. Also: a t test no sentence names"]]);
+  assert.deepEqual(joined("t.test(mass ~ town").map((f) => [f.verdict, f.note]), [["DIFFERENT", "the code runs a t test"]]);
   assert.deepEqual(joined("var.equal = TRUE").map((f) => f.verdict).sort(), ["DIFFERENT", "NOT_IN_PAPER"]);
 });
 
@@ -420,6 +446,7 @@ test("a question that asks for the checks and the comparison shows both reports"
     await run("check_code_rows", { direction: "paper_to_code", rows: BOTH.paper_to_code });
     for (const name of last === "publish_report" ? ["report_code_comparison", last] : ["publish_report", last]) await run(name, name === "publish_report" ? checks : {});
     assert.deepEqual([reports.length, reports[1]!.title, reports[1]!.verdicts.length, reports[1]!.verdicts[0]!.claim], [2, "Checks", 7, "p = .03"], last);
+    assert.equal(new Set(reports[1]!.verdicts.map((v) => v.claim_id)).size, 7);
     assert.match(reports[1]!.summary, /^One number is off\. 3 differences found/);
   }
 });

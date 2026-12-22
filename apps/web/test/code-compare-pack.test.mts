@@ -136,6 +136,7 @@ test("no line is dropped silently", () => {
 
 test("a short sentence with a heading's words is a sentence", () => {
   assert.deepEqual(kept("Methods\nSlow answers were removed and the two groups were compared.\nData were standardized."), ["Slow answers were removed and the two groups were compared.", "Data were standardized."]);
+  assert.deepEqual(kept("Methods\nSlow answers were removed and the two groups were compared.\nParticipants fasted overnight."), ["Slow answers were removed and the two groups were compared.", "Participants fasted overnight."]);
 });
 
 test("abbreviations do not end a sentence", () => {
@@ -168,6 +169,7 @@ test("code that does not run is a comment and never marked", () => {
   assert.deepEqual(comments("\"\"\"We use a t test (always.\nfilter > 3\n\"\"\"\nq = \"\"\"\nwhere age > 18\n\"\"\"\nx = 1\n'''\ny = ttest(a)\n'''\nz = 2", "a.py"), [1, 2, 3, 8, 9, 10], "a docstring is a comment, a text value is not");
   assert.deepEqual(comments("% ttest(a)\n%{\nttest(b)\n%}\nx = 1;", "a.m"), [1, 2, 3, 4]);
   assert.deepEqual(comments("* regress y x\n/* old\nlogit y x\n*/\nregress y x // logit", "a.do"), [1, 2, 3, 4]);
+  assert.deepEqual(comments("* old analysis\nx = log(x);\ny = a\n* b;\nz = 2;", "a.sas"), [1, 2], "a comment of SAS ends at its semicolon");
   assert.deepEqual(comments("---\ntitle: x\n---\nWe drop rt > 3 (see below.\n```{r, eval=FALSE}\nt.test(a)\n```\n```{r}\nlm(y ~ x)\n```", "a.Rmd"), [1, 2, 3, 4, 5, 6, 7, 8, 10], "prose and chunks that are not run");
   assert.deepEqual(comments("```{r}\n#| label: old\n#| eval: false\nwilcox.test(a)\n```\n```{r}\n#| echo: false\nt.test(a)\n```", "a.qmd"), [1, 2, 3, 4, 5, 6, 7, 9], "a chunk switched off by an option line");
   assert.equal(codeLines(withCode({ "a.R": "x <- 1 # log(x)" }))[0]!.marked, false, "a comment after the code does not mark it");

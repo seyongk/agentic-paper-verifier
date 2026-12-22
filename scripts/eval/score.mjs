@@ -72,6 +72,7 @@ function mentions(text, name) {
     const [before, after] = [t.slice(0, at), t.slice(at + n.length)];
     const startsInside = /[\p{L}\p{N}_]$/u.test(before) && /^[\p{L}\p{N}_]/u.test(n);
     const endsInside = /^[\p{L}\p{N}_]/u.test(after) && /[\p{L}\p{N}_]$/u.test(n);
+    if (/^\.\d/.test(n) && /(?:[1-9]|\d0)$/.test(before)) continue; // ".5" is not in "1.5"
     if (!startsInside && !endsInside && !(/^\d/.test(n) && /(?:^|[^\p{L}])\.$/u.test(before)) && !(/\d$/.test(n) && /^\.\d/.test(after))) return true;
   }
   return false;
@@ -136,7 +137,9 @@ function score(g, paper) {
   const result = compareTexts(Object.fromEntries(DIRECTIONS.flatMap((d) => (g.of[d]?.rows ? [[d, g.of[d].rows]] : []))), pack, cut);
 
   const onPlace = (row, k) => row.lines.length > 0 && [...statements(row)].some((s) => k.at.has(s));
-  const names = (row, k) => k.names.some((n) => mentions(`${row.codeWords} | ${row.paperWords} | ${row.note}`, n));
+  // The checks turn "A5" in a description into "line 5", which names no 5.
+  const ownWords = (note) => note.replace(/\blines? \d+(?:(?:, | and |-)\d+)*/g, "");
+  const names = (row, k) => k.names.some((n) => mentions(`${row.codeWords} | ${row.paperWords} | ${ownWords(row.note)}`, n));
   const matches = (row, k) => DIFFERS.includes(row.verdict) && onPlace(row, k) && names(row, k);
   const sentence = new Map(pack.sentences.map((s) => [s.id, s.text]));
   // A step taken out of the code has no line to report, only its sentence.

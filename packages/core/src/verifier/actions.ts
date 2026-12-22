@@ -89,7 +89,7 @@ const REPORTS = ["checks_report", "code_report"] as const;
 function publish(env: VerifierEnvironment, ctx: ActionContext, key: (typeof REPORTS)[number], report: PublishedReport): JsonObject {
   const other = ctx.slyData[REPORTS.find((k) => k !== key)!] as unknown as PublishedReport | undefined;
   const all = !other ? [report] : key === "code_report" ? [other, report] : [report, other];
-  env.onReport({ title: all[0]!.title, summary: all.map((r) => r.summary).join(" "), verdicts: all.flatMap((r) => r.verdicts) });
+  env.onReport({ title: all[0]!.title, summary: all.map((r) => r.summary).join(" "), verdicts: all.length > 1 ? all.flatMap((r) => r.verdicts).map((v, i) => ({ ...v, claim_id: `C${i + 1}` })) : report.verdicts });
   return { [key]: report as unknown as JsonObject };
 }
 
