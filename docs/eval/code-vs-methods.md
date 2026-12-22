@@ -39,4 +39,4 @@ Papers run and failed runs; differences named, confirmed, wrong and unclear; how
 
 ## Changes after the first run
 
-None.
+- 2026-12-22: the batch script read its own Stop at the 9-minute limit as a failed request and ran the first two papers a second time. The rules above did not change: each first run had no provider error and counts as a late answer. The two extra runs are reported and not counted. The script now classifies a late answer correctly.
