@@ -18,7 +18,9 @@
 //                 that takes a step out (`new` empty), also a NOT_IN_CODE finding on its sentence
 //   raw hit       the same for a reader's row, before the two readings are joined
 //   control flag  the same, on a control: a place where the paper and the code agree
-//   other         joined DIFFERENT and NOT_IN_PAPER findings that are neither, also those on such a line
+//   sure_small    of the sure ones, those the readers mark as small: they stand further down in the answer
+//   other         joined DIFFERENT and NOT_IN_PAPER findings that are neither, also those on such a line:
+//                 "different" and "not_in_paper" are the sure ones, "small" the sure ones marked as small
 //   cut           readings that stopped at the output limit
 //   unreadable    lines meant as rows that cannot be parsed; unconfirmed: rows the files do not hold
 //   moved, unsure rows whose line or sentence the check replaced; rows kept with a doubt
@@ -159,6 +161,8 @@ function score(g, paper) {
       found: joined.length > 0,
       raw: found.length + gone.length > 0,
       sure: joined.some((f) => !f.doubts.length),
+      // Listed only among the small points, where a visitor may not look.
+      small: joined.some((f) => f.small) && !joined.some((f) => !f.doubts.length && !f.small),
       by: DIRECTIONS.filter((d) => [...found, ...gone].some((r) => r.from === d)),
       // Not counted, for a person to judge: rows there that do not name the changed element or do not say that it differs, and "not in the code" about its sentence.
       near: rows.filter((r) => r.verdict !== "SAME" && (onPlace(r, k) || onSentence(r, k)) && !matches(r, k) && !removed(r, k)).map((r) => `${r.verdict}: ${r.note}`),
@@ -167,7 +171,7 @@ function score(g, paper) {
   });
   const matched = new Set(places.flatMap((p) => p.joined));
   const others = result.findings.filter((f) => DIFFERS.includes(f.verdict) && !matched.has(f));
-  const describe = (f) => ({ verdict: f.verdict, sure: !f.doubts.length, doubts: f.doubts, by: f.by, lines: f.lines.map((x) => `${line.get(x).path} line ${line.get(x).line}: ${line.get(x).text.trim()}`), sentences: f.sentences.map((s) => sentence.get(s)), note: f.note });
+  const describe = (f) => ({ verdict: f.verdict, sure: !f.doubts.length, small: f.small, doubts: f.doubts, by: f.by, lines: f.lines.map((x) => `${line.get(x).path} line ${line.get(x).line}: ${line.get(x).text.trim()}`), sentences: f.sentences.map((s) => sentence.get(s)), note: f.note });
   const records = Object.values(g.of);
   const usage = (get) => records.flatMap((r) => r.requests).reduce((n, r) => n + (get(r.usage ?? {}) ?? 0), 0);
   const wrong = falseQuotes(result, paper);
@@ -178,10 +182,12 @@ function score(g, paper) {
       hits: of("seed", (p) => p.found),
       raw_hits: of("seed", (p) => p.raw),
       sure: of("seed", (p) => p.sure),
+      sure_small: of("seed", (p) => p.sure && p.small),
       controls: of("control", () => true),
       flags: of("control", (p) => p.found),
-      different: others.filter((f) => f.verdict === "DIFFERENT" && !f.doubts.length).length,
-      not_in_paper: others.filter((f) => f.verdict === "NOT_IN_PAPER" && !f.doubts.length).length,
+      different: others.filter((f) => f.verdict === "DIFFERENT" && !f.doubts.length && !f.small).length,
+      not_in_paper: others.filter((f) => f.verdict === "NOT_IN_PAPER" && !f.doubts.length && !f.small).length,
+      small: others.filter((f) => f.small && !f.doubts.length).length,
       other_unsure: others.filter((f) => f.doubts.length).length,
       ...count,
       false_quotes: wrong.length,

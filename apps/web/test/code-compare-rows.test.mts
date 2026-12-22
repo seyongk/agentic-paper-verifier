@@ -357,6 +357,23 @@ test("the answer, in order", () => {
   assert.doesNotMatch(answer, /\b[AS]\d+\b/, "ids of the numbered text mean nothing to the visitor");
 });
 
+test("what a reader marks as small is listed apart, and only when no reader disagrees", () => {
+  for (const v of ["SMALL DIFFERENT", "**SMALL** DIFFERENT", "DIFFERENT (small)", "DIFFERENT, SMALL", "small different"]) {
+    const r = row(`A4 | log(d$mass) | S2 | base 10 logarithm | the code uses the natural logarithm | ${v}`);
+    assert.deepEqual([r.verdict, r.small], ["DIFFERENT", true], v);
+  }
+  assert.equal(row("A4 | log(d$mass) | S2 | base 10 logarithm | small sample is logged | DIFFERENT").small, false);
+  const code = "A4 | log(d$mass) | S2 | base 10 logarithm | the code uses the natural logarithm |";
+  const paper = "S2 | base 10 logarithm | A4 | log(d$mass) | the code uses the natural logarithm |";
+  const both = (a: string, b: string) => compareTexts({ code_to_paper: `${code} ${a}`, paper_to_code: `${paper} ${b}` }, PACK);
+  const small = both("SMALL DIFFERENT", "SMALL DIFFERENT");
+  assert.match(small.answer, /^0 differences .*, 1 small point\./);
+  assert.match(small.answer, /\*\*Small: [^*]*\*\*\n\n1\. moths\.R line 4: the code uses the natural logarithm\./);
+  assert.match(small.report.verdicts[0]!.rationale, /Small: no reported result should change by it\.$/);
+  assert.equal(small.report.verdicts[0]!.status, "contradicted");
+  for (const mixed of [both("SMALL DIFFERENT", "DIFFERENT"), both("DIFFERENT", "SMALL DIFFERENT")]) assert.match(mixed.answer, /^1 difference found [^,]*, 0 steps [^,]*\./);
+});
+
 test("a reading that is missing or empty is said, not taken for agreement", () => {
   const one = compareTexts({ code_to_paper: BOTH.code_to_paper, paper_to_code: "I found no differences." }, PACK);
   assert.deepEqual(one.missing, ["paper_to_code"]);

@@ -253,7 +253,6 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `read_code_file` | read | One analysis code file, line-numbered; a file whose numbered lines pass 16,000 characters comes in parts of whole lines (`from_line` in; `first_line`, `last_line`, `total_lines`, `next_line` and `part_starts` out, and `line_cut_short` when one line alone is longer and was cut). `part_starts` lists every part's `from_line`, so a reader can ask for the rest in one step. A file that fits comes whole, without these fields |
 | `lookup_scholarly_record` | read | OpenAlex record by DOI, or by a title only when a result has the same words (then marked `matched_by: "title"`, and only a retraction is reported, since "not retracted" may be another work's, and only when no unretracted research work shares the title, in which case neither record is reported; flagged records, copies whose title carries the retraction mark and retraction notices count as evidence, letters and editorials count for nothing; a title under six words with no `year` reports no retraction; an optional `year` keeps works from within a year of it), after `third_party_fetch` consent for `https://api.openalex.org` |
 | `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report. The page looks for each linked quote in that section, or within two lines of that code line, and marks one that is not there "quote not found" (`apps/web/src/lib/evidence.ts`); the verdict stays as the agent gave it. A p mismatch from the rules also gets one plain sentence and a question to copy for the authors, both read from the rationale (`apps/web/src/lib/plain.ts`). An optional `checks` names the printed numbers a verdict checks, shown under the claim; its status is then only whether those numbers agree, and the page shows supported and contradicted as "numbers agree" and "numbers disagree". The rule-based check sets it on every number verdict except a p printed as 0 that its statistic allows |
-
 | `get_code_comparison_text` | read | The text both readers get: the paper's sentences on methods and results as `S1`, `S2`, …, and the attached code with file letter and line number (`A12`), a star on lines that probably decide something |
 | `check_code_rows` | read | Holds a reader's rows against the files and keeps them in `sly_data` (`code_rows_code_to_paper`, `code_rows_paper_to_code`) |
 | `report_code_comparison` | reversible | Joins both readings, publishes them as the page's report, below the verdicts `publish_report` showed for the same question, and returns the answer (`final`). It fails when neither reading has a usable row, since no rows is not "no difference" |
@@ -276,13 +275,14 @@ from each sentence to the code. Everything else is program code in
 3. `mergeRows` takes the union of both readings; nothing is voted out, and a second description on
    the same place stays unless it quotes the same words and adds nothing. An uncertain description
    is never added to a confirmed one. What one reading calls different and the other the same
-   becomes uncertain.
+   becomes uncertain. A reader can mark a finding as small, when no reported result can change by
+   it; it is listed after the others, unless the other reading reports it without that mark.
 4. `renderAnswer` and `reportOf` print the findings. Every quoted line and sentence is copied from
    the files, never from the model; the short descriptions are the model's.
 
 | Finding | Report status |
 | - | - |
-| The code differs from the sentence, no doubt left by the checks | contradicted |
+| The code differs from the sentence, no doubt left by the checks (a small one says so) | contradicted |
 | A step in the code that the paper does not describe; an unclear or uncertain finding | inconclusive |
 | A step in the paper that no code line does | unverifiable |
 
