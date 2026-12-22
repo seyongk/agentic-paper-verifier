@@ -578,7 +578,7 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     const two = j < 0 ? null : idsIn(after[j]!, true);
     const tail = after.slice(j + 1);
     // The printed line starts with its number, which a reader may copy; "D2 > 12" is code. "none" can be the value of an option.
-    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^(?:none|n\/a)$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)(?:\*:?\s|:\s|\s(?!\s*[<>=!]))/, (all, id: string) => (ids.includes(id) ? "" : all)));
+    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^(?:none|n\/a)$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)(?:\*:?\s|:\s|\s(?!\s*[<>=!%]))/, (all, id: string) => (ids.includes(id) ? "" : all)));
     // Without a second id: the words, then the description.
     const [first, second, note] =
       j < 0 ? [words(after.slice(0, -1), one.ids), "", after.at(-1) ?? ""]
@@ -654,11 +654,12 @@ function closed(s: string): boolean {
 }
 /**
  * Code, then a remark in brackets. "i.e." or two words with only a space between them tell it from
- * the arguments of a call; a quote mark is one of a string there, unless it stands inside a word.
+ * the arguments of a call, and so does code that ends in a value, not in a name; a quote mark is one of
+ * a string there, unless it stands inside a word.
  */
-const REMARK = /^(.*[^\w.\s].*)\s\((?=(?:i\.e\.|e\.g\.)|[^()]*[\p{L}\p{N}]\s\p{L})(?:[\p{L}\p{N},.;\s-]|(?<=\p{L})['’](?=\p{L}))+\)$/u;
+const REMARK = /^(.*(?:[^\w.\s]|(?<![\w.])(?:\d[\d.]*|TRUE|FALSE|True|False|None|NULL|NA)))\s\((?=(?:i\.e\.|e\.g\.)|[^()]*[\p{L}\p{N}]\s\p{L})(?:[\p{L}\p{N},.;\s-]|(?<=\p{L})['’](?=\p{L}))+\)$/u;
 /** Whether no string is cut in two: "age; score" in quote marks is one name, not two statements. */
-const uncut = (s: string) => ['"', "'"].every((q) => s.split(q).length % 2 === 1);
+const uncut = (s: string) => !/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ""));
 /**
  * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
  * them, pieces of several lines put together with ";", "; /" or ",", or code before a remark in
@@ -766,7 +767,7 @@ export function checkRow(row: Row, pack: Pack): Row | null {
 }
 
 /** The line numbers a description names. After "line 4, " a bare number counts something else: "on line 4, 5 rows are kept". */
-export const LINE_NUMBERS = /\blines \d+(?:(?:, (?:and )?| and |\s?[-–]\s?)(?:line )?\d+)*|\bline \d+(?:(?:\s?[-–]\s?(?:line )?|(?:, (?:and )?| and )line )\d+)*/gi;
+export const LINE_NUMBERS = /\blines \d+(?:(?:, (?:and )?| and |\s?[-–]\s?)(?:line )?\d+)*|\bline \d+(?:(?:(?:\s?[-–]\s?| and )(?:line )?|, (?:and )?line )\d+)*/gi;
 
 /**
  * The description, made to state nothing the files do not hold: ids become line numbers, and quote
@@ -850,7 +851,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
     const named = [...numbersIn(b)];
     if (named.some((n) => !numbers.has(n))) return true;
     // "alpha is 2, not 1" and "beta is 2, not 1" about one call are two facts.
-    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)["'\])]*\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1]!);
+    const options = [...code.matchAll(/(?:["']([^"']+)["']\]+|([\p{L}_][\p{L}\p{N}_.]*))\)*\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1] ?? m[2]!);
     const [inA, inB] = [a, b].map((note) => options.filter((o) => holds(note.toLowerCase(), o.toLowerCase())));
     if (inA!.length && inB!.some((o) => !inA!.includes(o))) return true;
     return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);

@@ -300,7 +300,7 @@ test("a quotation in several pieces holds when every piece does", () => {
 });
 
 test("a quotation does not lose what makes it wrong", () => {
-  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nWe added the two sums and set alpha and beta to 1 in every fit."), code: [{ path: "a.R", language: "r", content: "x = sum(a) + sum(b)\ny = mean(a, b)\nz = d[age > 18]\nfit(alpha = 2, beta = 2)\np = adjust(p, method = none)\nw = cases +\n  controls\nr = functions[0](a, b)\nkeep = (age > 18) & (score > 18)\nt = sum(a) +\n  sum(b)\nq = select('right column')\nold = (df[\"age\"] > 18) & (df[\"score\"] > 18)\ndf.drop(columns=[\"age\", \"score\"])" }] };
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nWe added the two sums and set alpha and beta to 1 in every fit."), code: [{ path: "a.R", language: "r", content: "x = sum(a) + sum(b)\ny = mean(a, b)\nz = d[age > 18]\nfit(alpha = 2, beta = 2)\np = adjust(p, method = none)\nw = cases +\n  controls\nr = functions[0](a, b)\nkeep = (age > 18) & (score > 18)\nt = sum(a) +\n  sum(b)\nq = select('right column')\nold = (df[\"age\"] > 18) & (df[\"score\"] > 18)\ndf.drop(columns=[\"age\", \"score\"])\nevent = int(death is not None)\nkeep <- A2 %in% c(1, 2)\ngroup = \"Parkinson's\"\nboth = (df[\"math score\"] > 18) & (df[\"reading score\"] > 18)" }] };
   const pack = buildPack(paper);
   const doubts = (r: string) => checkRow(row(r), pack)!.doubts.length;
   assert.equal(doubts("A1 | x = sum(a) / sum(b) | S1 | added the two sums | the code divides | DIFFERENT"), 1, "a division is no list of two lines");
@@ -313,6 +313,9 @@ test("a quotation does not lose what makes it wrong", () => {
   assert.equal(doubts("A10-A11 | sum(a) / sum(b) | S1 | added the two sums | the code divides | DIFFERENT"), 1, "\"/\" alone is a division");
   assert.equal(doubts("A12 | q = select ('wrong column') | S1 | added the two sums | another column | DIFFERENT"), 1, "a string in brackets is an argument");
   assert.equal(doubts("A14 | df.drop(columns=[\"age; score\"]) | S1 | added the two sums | one column | DIFFERENT"), 1, "a string is not two statements");
+  assert.equal(doubts("A15 | event = int (death is None) | S1 | added the two sums | missing counts | DIFFERENT"), 1, "a condition is an argument");
+  assert.equal(doubts("A16 | A16 %in% c(1, 2) | S1 | added the two sums | another item | DIFFERENT"), 1);
+  assert.equal(doubts("A14, A17 | group = \"Parkinson's\"; df.drop(columns | S1 | added the two sums | one group | DIFFERENT"), 0, "an apostrophe in a string opens none");
   assert.equal(doubts("A3 | A3 z = d[age | S1 | added the two sums | the code filters | DIFFERENT"), 0);
   assert.equal(doubts("A5 | none | S1 | added the two sums | the p values are not adjusted | DIFFERENT"), 0, "\"none\" is the value of an option here");
   assert.equal(doubts("A5 | method = none | - | none | no sentence says so | NOT_IN_PAPER"), 0, "and stands for nothing where no sentence is named");
@@ -323,6 +326,9 @@ test("a quotation does not lose what makes it wrong", () => {
   const old = 'old = (df["age"] > 18) & (df["score"] > 18)';
   const keyed = compareTexts({ code_to_paper: `A13 | ${old} | S1 | added the two sums | age cutoff is 18 instead of 1 | DIFFERENT`, paper_to_code: `S1 | added the two sums | A13 | ${old} | score cutoff is 18 instead of 1 | DIFFERENT` }, pack);
   assert.match(keyed.answer, /Also: score cutoff is 18/);
+  const two = 'both = (df["math score"] > 18) & (df["reading score"] > 18)';
+  const named = compareTexts({ code_to_paper: `A18 | ${two} | S1 | added the two sums | math score cutoff is 18 instead of 1 | DIFFERENT`, paper_to_code: `S1 | added the two sums | A18 | ${two} | reading score cutoff is 18 instead of 1 | DIFFERENT` }, pack);
+  assert.match(named.answer, /Also: reading score cutoff is 18/);
 });
 
 test("of two alike rows of one reader the confirmed one stays, whichever comes first", () => {
@@ -539,5 +545,6 @@ test("a number after a line's number is told from a list of lines", () => {
   const rest = (note: string) => note.replace(LINE_NUMBERS, "#");
   assert.equal(rest("On line 4, 5 rows are kept"), "On #, 5 rows are kept");
   assert.equal(rest("Lines 4 – 5 use the mean"), "# use the mean");
+  assert.equal(rest("Line 4 and 5 use the mean"), "# use the mean");
   assert.equal(rest("Line 4-line 5, lines 4, 5 and 6"), "#, #");
 });
