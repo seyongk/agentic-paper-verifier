@@ -9,5 +9,5 @@ export type { TestKind, PCheckInput, PCheckResult, GrimResult, WilksFit, RatioCi
 export { CheckPValue, GrimCheck, CheckPercentage, CheckRatioCi } from "./coded-tools.ts";
 export { findReportedTests, findPercentages, findMeans, findRatios, findReportedNumbers, findDoi, findPaperDoi, sentenceAround, ONE_TAILED, TWO_TAILED, CORRECTION_EVIDENCE, SPHERICITY_EVIDENCE, OTHER_INTERVAL_EVIDENCE, ROBUST_F_EVIDENCE, WILKS_LAMBDA, MULTIVARIATE_EVIDENCE } from "./extract.ts";
 export type { ReportedTest, ReportedPercentage, ReportedMean, ReportedRatio, ReportedNumber } from "./extract.ts";
-export { selectSentences, codeLines, codeText, buildPack, parseRows, checkRow, mergeRows, otherMentions, renderAnswer, reportOf, readRows, compareTexts, DIRECTIONS } from "./compare.ts";
+export { selectSentences, codeLines, codeText, buildPack, parseRows, checkRow, mergeRows, otherMentions, renderAnswer, reportOf, readRows, compareTexts, DIRECTIONS, LINE_NUMBERS } from "./compare.ts";
 export type { Direction, Verdict, Sentence, CodeLine, Pack, Row, Finding, Reading, ReadingState, Comparison } from "./compare.ts";
