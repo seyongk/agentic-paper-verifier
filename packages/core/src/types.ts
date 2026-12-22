@@ -229,9 +229,13 @@ export interface LlmAgentSpec {
    * `tools`; they are not offered to the model.
    */
   "x-run_first"?: Array<Array<{ tool: string; args?: JsonObject }>>;
-  /** The tool that gets the agent's final text in argument `text_arg`; its result becomes the agent's answer. Not offered to the model. */
-  "x-run_last"?: { tool: string; args?: JsonObject; text_arg: string };
-  /** Tools whose result, when it was the only call of a step, is this agent's answer word for word. */
+  /**
+   * The tool that gets the agent's final text in argument `text_arg`; its result becomes the agent's
+   * answer. Not offered to the model. With `cut_arg`, a text cut off at the output limit is used up to
+   * its last complete line and that argument is true; without it, such a text fails the agent.
+   */
+  "x-run_last"?: { tool: string; args?: JsonObject; text_arg: string; cut_arg?: string };
+  /** Tools whose result, when it was the agent's first and only call, is this agent's answer word for word. After other work the agent answers itself, so that work is not lost. */
   "x-answer_as_is"?: string[];
   /** Settings of this agent's model turns; see `ModelRequest`. */
   "x-turn"?: { effort?: ModelEffort; max_tokens?: number; think_ms?: number };
@@ -363,7 +367,8 @@ export type ModelChunk =
    * (cut off at the output or context-window limit) and `refusal` (declined or content-filtered)
    * and pass others through. The engine uses a turn only when it is `stop` or `tool_calls` (the
    * latter with at least one call), and fails the agent on anything else, or on a turn with no
-   * `done`, without running the turn's tool calls. A router whose stream ends without the provider
+   * `done`, without running the turn's tool calls. One exception: of a text cut off at `length`,
+   * an agent with `x-run_last` uses the complete lines. A router whose stream ends without the provider
    * saying the turn finished throws instead of yielding `done`.
    */
   | { type: "done"; finishReason: string; usage?: { inputTokens?: number; outputTokens?: number }; providerContent?: JsonValue }
