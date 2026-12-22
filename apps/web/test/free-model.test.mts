@@ -56,7 +56,7 @@ test("the upstream gets the site's key and model, never the caller's", async () 
 test("tool calling fields pass; output length and bad shapes are bounded", () => {
   const b = upstreamBody({ ...ok, tools: [{ type: "function", function: { name: "t", parameters: {} } }], tool_choice: "auto", temperature: 0.2, max_tokens: 999999 }, "m");
   assert.ok("body" in b);
-  if ("body" in b) assert.deepEqual([b.body["tool_choice"], b.body["temperature"], b.body["max_tokens"]], ["auto", 0.2, 4096]);
+  if ("body" in b) assert.deepEqual([b.body["tool_choice"], b.body["temperature"], b.body["max_tokens"]], ["auto", 0.2, 8000]);
   assert.ok("error" in upstreamBody([], "m"));
   assert.ok("error" in upstreamBody({ messages: [] }, "m"));
   assert.ok("error" in upstreamBody({ ...ok, tools: "x" }, "m"));
@@ -67,6 +67,17 @@ test("tool calling fields pass; output length and bad shapes are bounded", () =>
   if ("body" in stripped) assert.deepEqual(stripped.body["tools"], [{ type: "function", function: { name: "t" } }]);
   const forced = upstreamBody({ ...ok, tools: [{ type: "function", function: { name: "t" } }], tool_choice: { type: "function" } }, "m");
   if ("body" in forced) assert.equal(forced.body["tool_choice"], undefined);
+});
+
+test("of the reasoning settings only `enabled: false` passes", () => {
+  const sent = (over: Record<string, unknown>) => {
+    const b = upstreamBody({ ...ok, ...over }, "m");
+    assert.ok("body" in b);
+    return "body" in b ? b.body : {};
+  };
+  assert.deepEqual(sent({ reasoning: { enabled: false, effort: "high", max_tokens: 9 } })["reasoning"], { enabled: false });
+  for (const reasoning of [{ enabled: true }, { enabled: "false" }, { effort: "low" }, { max_tokens: 100 }, false, [false], null]) assert.ok(!("reasoning" in sent({ reasoning })), JSON.stringify(reasoning));
+  assert.deepEqual(Object.keys(sent({ chat_template_kwargs: { medium_effort: true }, reasoning_effort: "high", reasoning_budget: 5 })).sort(), ["max_tokens", "messages", "model", "stream"]);
 });
 
 test("only plain text messages pass: file and image parts, which the router bills, are refused", () => {
@@ -85,6 +96,16 @@ test("only plain text messages pass: file and image parts, which the router bill
     { role: "assistant", content: null, tool_calls: [{ id: "c1", type: "function", function: { name: "t", arguments: "{}" } }] },
     { role: "tool", tool_call_id: "c1", content: "r" },
   ]);
+});
+
+test("a request the page gives up is given up upstream", async () => {
+  const seen: AbortSignal[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => (seen.push(init!.signal!), new Response("data: [DONE]\n\n"))) as typeof fetch;
+  const ac = new AbortController();
+  await worker.fetch(new Request(post(ok), { signal: ac.signal }), env());
+  assert.equal(seen[0]!.aborted, false);
+  ac.abort();
+  assert.equal(seen[0]!.aborted, true);
 });
 
 test("oversized and malformed bodies are refused without using the allowance", async () => {
