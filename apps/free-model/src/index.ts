@@ -28,13 +28,14 @@ const UPSTREAM = "https://openrouter.ai/api/v1/chat/completions";
 const MAX_BODY_CHARS = 700_000;
 const MAX_MESSAGES = 80;
 const MAX_TOOLS = 24;
-const MAX_OUTPUT_TOKENS = 4096;
+const MAX_OUTPUT_TOKENS = 8000;
 const TTL_SECONDS = 2 * 24 * 3600;
 
 const cors = (env: Env): Record<string, string> => ({
   "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
+  "Access-Control-Expose-Headers": "Retry-After",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
 });
@@ -105,6 +106,8 @@ export function upstreamBody(raw: unknown, model: string): { body: Record<string
   }
   if (typeof r["temperature"] === "number" && r["temperature"] >= 0 && r["temperature"] <= 2) body["temperature"] = r["temperature"];
   body["max_tokens"] = typeof r["max_tokens"] === "number" && r["max_tokens"] > 0 ? Math.min(Math.floor(r["max_tokens"]), MAX_OUTPUT_TOKENS) : MAX_OUTPUT_TOKENS;
+  // Of the router's reasoning settings, the caller may only turn reasoning off.
+  if (obj(r["reasoning"])?.["enabled"] === false) body["reasoning"] = { enabled: false };
   return { body };
 }
 
@@ -152,6 +155,8 @@ export default {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: request.headers.get("Accept") ?? "text/event-stream", Authorization: `Bearer ${env.OPENROUTER_API_KEY}` },
         body: JSON.stringify(built.body),
+        // When the page gives a request up (a thought that takes too long, Stop), the model stops too.
+        signal: request.signal,
       });
     } catch {
       return reply(env, 502, "The shared free model could not be reached.");

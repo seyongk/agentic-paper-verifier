@@ -178,7 +178,8 @@ export class AnthropicRouter implements LlmRouter {
     const { system, messages } = toAnthropicMessages(request.messages);
     const params: Anthropic.Beta.Messages.MessageCreateParamsStreaming = {
       model: request.model,
-      max_tokens: request.maxTokens ?? DEFAULT_MAX_TOKENS,
+      // The limit of a turn with `effort` or `thinkMs` is sized for the one model those steer; here it would also have to hold the thinking.
+      max_tokens: request.effort === undefined && request.thinkMs === undefined ? (request.maxTokens ?? DEFAULT_MAX_TOKENS) : DEFAULT_MAX_TOKENS,
       messages,
       stream: true,
       betas: [FALLBACK_BETA],

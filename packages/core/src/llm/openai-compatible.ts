@@ -1,5 +1,5 @@
 import { RuntimeError } from "../errors.ts";
-import type { ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
+import type { ChatMessage, ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
 import { isPlainObject, sleep } from "../util.ts";
 
 interface ToolCallDelta {
@@ -65,15 +65,30 @@ export class ToolCallAssembler {
   }
 }
 
-/** Parse a Server-Sent Events byte stream into `data:` payloads. */
-export async function* sseData(body: ReadableStream<Uint8Array>, signal: AbortSignal): AsyncGenerator<string> {
+/** Nothing arrived for as long as the reader of a stream allows. */
+class StreamSilent extends Error {}
+
+/**
+ * Parse a Server-Sent Events byte stream into `data:` payloads. With `silentMs`, a sender that is
+ * silent for that long ends it with StreamSilent. Any bytes are a sign of life, comment lines such
+ * as `: OPENROUTER PROCESSING` included, and the clock runs only while a read is waiting, so a
+ * slow consumer is never taken for a silent sender.
+ */
+export async function* sseData(body: ReadableStream<Uint8Array>, signal: AbortSignal, silentMs?: number): AsyncGenerator<string> {
   const reader = body.pipeThrough(new TextDecoderStream() as unknown as ReadableWritablePair<string, Uint8Array>).getReader();
   let buffer = "";
+  let silent = false;
   const onAbort = () => void reader.cancel().catch(() => {});
+  const onSilent = () => {
+    silent = true;
+    onAbort();
+  };
   signal.addEventListener("abort", onAbort, { once: true });
   try {
     for (;;) {
-      const { value, done } = await reader.read();
+      const clock = silentMs === undefined ? undefined : setTimeout(onSilent, silentMs);
+      const { value, done } = await reader.read().finally(() => clearTimeout(clock));
+      if (silent) throw new StreamSilent();
       if (done) break;
       buffer += value;
       let sep: number;
@@ -192,13 +207,59 @@ const MAX_RETRY_WAIT_MS = 60_000;
  * Unlike the SDKs, a stream that drops before its finish reason is sent once more as a whole:
  * the partial answer is never used, and a long run should not fail on one network blip (a laptop
  * changing Wi-Fi gives `net::ERR_NETWORK_CHANGED` mid-answer). The engine drops the text it got.
- * The resent request makes no retries of its own, so a turn sends at most 4 requests.
+ * The resent request makes no retries of its own, so a turn sends at most 4 requests (7 when the
+ * model also thinks too long, see ThoughtTooLong).
  */
 const MAX_STREAM_RESTARTS = 1;
+/**
+ * A stream with no bytes for this long counts as dropped, but only on OpenRouter, which sends comment
+ * lines while a model thinks. Other providers may be silent for minutes while a model thinks or a
+ * tool call is buffered, and dropping that would pay for the answer twice and lose it.
+ */
+const STALL_MS = 60_000;
 
 class StreamDropped extends Error {}
 
-function shouldRetry(res: Response): boolean {
+/**
+ * The model spent its time (`thinkMs`) or its output limit on hidden reasoning and answered
+ * nothing. The request then goes out once more with reasoning off and `notes`, what it had thought.
+ */
+class ThoughtTooLong extends Error {
+  readonly notes: string;
+  constructor(message: string, notes: string) {
+    super(message);
+    this.notes = notes;
+  }
+}
+
+/**
+ * The one model that `effort` and the clock of `thinkMs` steer: its free endpoint writes 40-70
+ * tokens a second, and it can think for 6,000-12,000 of them before one step.
+ */
+const NEMOTRON = /nemotron-3[.-]5-super/i;
+/**
+ * That model's shorter thinking mode. Its chat template turns the mode on by appending this text to
+ * the last user message and does nothing else, so the text works on every host, and there is no
+ * request field that a strict provider could refuse.
+ */
+const EFFICIENT = "\n\n{reasoning effort: efficient}";
+
+function withEfficientMode(messages: ChatMessage[]): ChatMessage[] {
+  const last = messages.findLastIndex((m) => m.role === "user");
+  return messages.map((m, i) => (i === last ? { ...m, content: `${m.content}${EFFICIENT}` } : m));
+}
+
+function withNotes(messages: ChatMessage[], notes: string, hasTools: boolean): ChatMessage[] {
+  const text = `Your notes so far, cut off before you answered:\n${notes}\n\nStop thinking and give your complete answer now, in the form you were asked for${hasTools ? ", or call the tool you need" : ""}. Use these notes, and the messages above for what they do not cover.`;
+  const last = messages.at(-1);
+  // Some chat templates refuse two user turns in a row.
+  if (last?.role === "user") return [...messages.slice(0, -1), { role: "user", content: `${last.content}\n\n${text}` }];
+  return [...messages, { role: "user", content: text }];
+}
+
+function shouldRetry(res: Response, body: string): boolean {
+  // OpenRouter's daily quota of free requests comes back at 00:00 UTC, and refused attempts are reported to count toward it.
+  if (res.status === 429 && body.includes("free-models-per-day")) return false;
   const hint = res.headers.get("x-should-retry");
   if (hint === "true") return true;
   if (hint === "false") return false;
@@ -244,21 +305,30 @@ export class OpenAICompatibleRouter implements LlmRouter {
   }
 
   async *complete(request: ModelRequest, signal: AbortSignal): AsyncGenerator<ModelChunk> {
-    for (let restart = 0; ; restart++) {
+    let restart = 0;
+    let notes: string | undefined;
+    for (;;) {
       try {
-        yield* this.attempt(request, signal, restart === 0 ? MAX_RETRIES : 0);
+        yield* this.attempt(request, signal, restart === 0 ? MAX_RETRIES : 0, notes);
         return;
       } catch (err) {
+        if (err instanceof ThoughtTooLong) {
+          notes = err.notes;
+          yield { type: "retry", attempt: 1, of: 1, delayMs: 0, reason: `${err.message} Asking it once more, with hidden reasoning off, to answer from its notes.` };
+          continue;
+        }
         if (!(err instanceof StreamDropped)) throw err;
         if (restart === MAX_STREAM_RESTARTS) throw new RuntimeError("model_error", `${err.message} Try again.`, this.origin);
         const delayMs = Math.round(retryWait(null, 0)!);
         yield { type: "retry", attempt: restart + 1, of: MAX_STREAM_RESTARTS, delayMs, reason: `${err.message} Sending the request again.` };
         await sleep(delayMs, signal);
+        restart++;
       }
     }
   }
 
-  private async *attempt(request: ModelRequest, signal: AbortSignal, maxRetries: number): AsyncGenerator<ModelChunk> {
+  /** One request and its retries. `notes`: the resend after ThoughtTooLong. */
+  private async *attempt(request: ModelRequest, signal: AbortSignal, maxRetries: number, notes: string | undefined): AsyncGenerator<ModelChunk> {
     if (this.keyRequired && !this.apiKey) {
       throw new RuntimeError("missing_key", `No API key is set for ${new URL(this.profile.baseUrl).host}. Add one in AI model settings.`);
     }
@@ -266,32 +336,45 @@ export class OpenAICompatibleRouter implements LlmRouter {
     if (this.apiKey) headers["Authorization"] = `Bearer ${this.apiKey}`;
     // Anthropic's OpenAI-compatible endpoint refuses browser CORS requests without this opt-in.
     if (this.origin === "https://api.anthropic.com") headers["anthropic-dangerous-direct-browser-access"] = "true";
-    const body: Record<string, unknown> = {
-      model: request.model,
-      // providerContent belongs to other routers; strict providers reject unknown fields.
-      messages: request.messages.map((m) => {
-        if (m.role !== "assistant" || m.providerContent === undefined) return m;
-        const { providerContent: _omit, ...rest } = m;
-        return rest;
-      }),
-      stream: true,
-    };
+    const nemotron = NEMOTRON.test(request.model);
+    // The shared free model is OpenRouter behind the site's Worker.
+    const openRouter = this.origin === "https://openrouter.ai" || this.profile.provider === "publisher";
+    const steered = request.effort !== undefined || request.thinkMs !== undefined;
+    const thinkingOff = notes !== undefined || (request.effort === "off" && nemotron && openRouter);
+    // Only OpenRouter has one switch that turns reasoning off for whichever model it serves. Models
+    // other than Nemotron get no clock, only the resend when the output limit went to thinking alone.
+    const canResend = request.thinkMs !== undefined && openRouter && !thinkingOff;
+
+    // providerContent belongs to other routers; strict providers reject unknown fields.
+    let messages = request.messages.map((m) => {
+      if (m.role !== "assistant" || m.providerContent === undefined) return m;
+      const { providerContent: _omit, ...rest } = m;
+      return rest;
+    });
+    if (notes !== undefined) messages = withNotes(messages, notes, !!request.tools?.length);
+    else if (request.effort === "medium" && nemotron) messages = withEfficientMode(messages);
+    const body: Record<string, unknown> = { model: request.model, messages, stream: true };
     if (request.tools && request.tools.length > 0) {
       body["tools"] = request.tools;
       body["tool_choice"] = "auto";
     }
     if (request.temperature !== undefined) body["temperature"] = request.temperature;
-    if (request.maxTokens !== undefined) body["max_tokens"] = request.maxTokens;
+    // The limit of a steered turn is sized for that one model; OpenAI's reasoning models even refuse the field.
+    if (request.maxTokens !== undefined && (!steered || (nemotron && openRouter))) body["max_tokens"] = request.maxTokens;
+    if (thinkingOff) body["reasoning"] = { enabled: false };
 
     const url = `${this.profile.baseUrl.replace(/\/$/, "")}/chat/completions`;
     const host = new URL(url).host;
+    // Ends this request alone, so that the provider stops writing an answer nobody will read.
+    const giveUp = new AbortController();
+    const requestSignal = AbortSignal.any([signal, giveUp.signal]);
     let res: Response;
     // Retries happen before any of the answer is read, so nothing is yielded twice.
     for (let retry = 0; ; retry++) {
       let wait: number | null;
       let reason: string;
       try {
-        res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal, credentials: "omit", referrerPolicy: "no-referrer" });
+        res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: requestSignal, credentials: "omit", referrerPolicy: "no-referrer" });
       } catch (err) {
         if (signal.aborted) throw signal.reason ?? err;
         reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
@@ -305,7 +388,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
       const text = await res.text().catch(() => "");
       if (signal.aborted) throw signal.reason;
       reason = providerMessage(res.status, host, text);
-      wait = retry < maxRetries && shouldRetry(res) ? retryWait(res, retry) : null;
+      wait = retry < maxRetries && shouldRetry(res, text) ? retryWait(res, retry) : null;
       if (wait === null) throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", reason, this.origin);
       yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
       await sleep(wait, signal);
@@ -334,7 +417,12 @@ export class OpenAICompatibleRouter implements LlmRouter {
       return;
     }
 
-    const events = sseData(res.body, signal);
+    const events = sseData(res.body, requestSignal, openRouter ? STALL_MS : undefined);
+    let ended = false;
+    let answering = false;
+    let thought = "";
+    let outOfTime = false;
+    let thinkClock: ReturnType<typeof setTimeout> | undefined;
     try {
       for (;;) {
         let next: IteratorResult<string>;
@@ -342,15 +430,19 @@ export class OpenAICompatibleRouter implements LlmRouter {
           next = await events.next();
         } catch (err) {
           if (signal.aborted) throw signal.reason ?? err;
-          // The turn was complete once its finish reason arrived: tool arguments come before it.
-          if (finished(finishReason)) break;
+          // The turn was over once its finish reason arrived, a cut-off or a refusal too: tool arguments come before it.
+          if (finishReason) break;
+          if (outOfTime) throw new ThoughtTooLong(`The model was still thinking after ${Math.round(request.thinkMs! / 1000)} s.`, thought);
+          if (err instanceof StreamSilent) throw new StreamDropped(`The AI provider at ${host} sent nothing for ${STALL_MS / 1000} s, so the answer was not used.`);
           throw new StreamDropped(`The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used.`);
         }
-        if (next.done) break;
+        if (next.done || next.value === "[DONE]") {
+          ended = true;
+          break;
+        }
         const data = next.value;
-        if (data === "[DONE]") break;
         let chunk: {
-          choices?: Array<{ delta?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>;
+          choices?: Array<{ delta?: { content?: string | null; reasoning?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>;
           usage?: { prompt_tokens?: number; completion_tokens?: number } | null;
           error?: unknown;
         };
@@ -362,6 +454,21 @@ export class OpenAICompatibleRouter implements LlmRouter {
         if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(chunk.error)}`, this.origin);
         const choice = chunk.choices?.[0];
         const delta = choice?.delta;
+        if (canResend && !answering) {
+          if (/\S/.test(delta?.content ?? "") || delta?.tool_calls?.length) {
+            answering = true;
+            clearTimeout(thinkClock);
+          } else if (delta?.reasoning) {
+            thought += delta.reasoning;
+            // Counted from the first thought, not from the request: a wait in the provider's queue is not thinking.
+            if (nemotron) {
+              thinkClock ??= setTimeout(() => {
+                outOfTime = true;
+                giveUp.abort();
+              }, request.thinkMs);
+            }
+          }
+        }
         if (delta?.content) yield { type: "text", delta: delta.content };
         for (const tc of delta?.tool_calls ?? []) assembler.add(tc);
         const reason = finishReasonOf(choice?.finish_reason);
@@ -374,10 +481,13 @@ export class OpenAICompatibleRouter implements LlmRouter {
         }
       }
     } finally {
+      clearTimeout(thinkClock);
+      if (!ended) giveUp.abort();
       // As `for await` would: release the body reader when the loop stops early.
       await events.return(undefined);
     }
     if (!finishReason) throw unfinished("the stream stopped without a finish reason");
+    if (finishReason === "length" && thought && !answering) throw new ThoughtTooLong("The model spent its whole output limit on thinking.", thought);
     for (const call of assembler.finish()) yield { type: "tool_call", call };
     yield usage ? { type: "done", finishReason, usage } : { type: "done", finishReason };
   }
