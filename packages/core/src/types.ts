@@ -220,6 +220,23 @@ export interface LlmAgentSpec {
   /** Model steps for this agent; pushed down from the network. Capped by `ExecutionLimits.maxStepsPerAgent`. */
   max_steps?: number;
   display_as?: string;
+  /**
+   * Runtime extensions of this repository. Other runtimes ignore them and follow `instructions`;
+   * this one ignores a value of the wrong shape, since a peer site's network can carry any.
+   *
+   * Tool calls the runtime makes before the first model turn: stages in order, the calls of a stage
+   * in parallel. In `args`, the string "$input" stands for the agent's input. The tools must be in
+   * `tools`; they are not offered to the model.
+   */
+  "x-run_first"?: Array<Array<{ tool: string; args?: JsonObject }>>;
+  /** The tool that gets the agent's final text in argument `text_arg`; its result becomes the agent's answer. Not offered to the model. */
+  "x-run_last"?: { tool: string; args?: JsonObject; text_arg: string };
+  /** Tools whose result, when it was the only call of a step, is this agent's answer word for word. */
+  "x-answer_as_is"?: string[];
+  /** Settings of this agent's model turns; see `ModelRequest`. */
+  "x-turn"?: { effort?: ModelEffort; max_tokens?: number; think_ms?: number };
+  /** Closing line of the user message, after the results of `x-run_first`. */
+  "x-ask"?: string;
 }
 
 /** A toolbox agent: executes a registered capability without an LLM. Has no `tools`. */
@@ -330,7 +347,13 @@ export interface ModelRequest {
   tools?: ModelToolSchema[];
   temperature?: number;
   maxTokens?: number;
+  /** How much hidden reasoning to ask for. A hint: a router acts on it only for models it knows how to steer, and sends other providers nothing. */
+  effort?: ModelEffort;
+  /** Longest hidden reasoning, in milliseconds, before a router that can steer the model asks once more with reasoning off. */
+  thinkMs?: number;
 }
+
+export type ModelEffort = "medium" | "off";
 
 export type ModelChunk =
   | { type: "text"; delta: string }
@@ -385,6 +408,8 @@ export interface ActionResult {
   sly_data?: JsonObject;
   /** Receipt shown to the user for writes. */
   receipt?: string;
+  /** `data` is a string that answers the calling agent's task: an agent that ran this action in `x-run_first` or `x-run_last` ends with it, without a model turn. */
+  final?: true;
 }
 
 export interface SiteActionDefinition {
