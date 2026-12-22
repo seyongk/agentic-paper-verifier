@@ -578,7 +578,7 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     const two = j < 0 ? null : idsIn(after[j]!, true);
     const tail = after.slice(j + 1);
     // The printed line starts with its number, which a reader may copy; "D2 > 12" is code. "none" can be the value of an option.
-    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^(?:none|n\/a)$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)(?:\*:?\s|:\s|\s(?![<>=!]))/, (all, id: string) => (ids.includes(id) ? "" : all)));
+    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^(?:none|n\/a)$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)(?:\*:?\s|:\s|\s(?!\s*[<>=!]))/, (all, id: string) => (ids.includes(id) ? "" : all)));
     // Without a second id: the words, then the description.
     const [first, second, note] =
       j < 0 ? [words(after.slice(0, -1), one.ids), "", after.at(-1) ?? ""]
@@ -652,37 +652,33 @@ function closed(s: string): boolean {
   }
   return !open.length;
 }
-/** Code, then a remark in brackets. Two words with only a space between them tell it from the arguments of a call. */
-const REMARK = /^(.*[^\w.\s].*)\s\((?=[^()]*[\p{L}\p{N}]\s\p{L})[\p{L}\p{N}'’,.;\s-]+\)$/u;
-interface Pieces {
-  pieces: string[];
-  /** Whether each piece must stand in a line of its own: "sum(a) / sum(b)" is a division, "a = 1; / b = 2" is two lines. */
-  apart: boolean;
-}
+/**
+ * Code, then a remark in brackets. "i.e." or two words with only a space between them tell it from
+ * the arguments of a call; a quote mark is one of a string there, unless it stands inside a word.
+ */
+const REMARK = /^(.*[^\w.\s].*)\s\((?=(?:i\.e\.|e\.g\.)|[^()]*[\p{L}\p{N}]\s\p{L})(?:[\p{L}\p{N},.;\s-]|(?<=\p{L})['’](?=\p{L}))+\)$/u;
+/** Whether no string is cut in two: "age; score" in quote marks is one name, not two statements. */
+const uncut = (s: string) => ['"', "'"].every((q) => s.split(q).length % 2 === 1);
 /**
  * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
- * them, pieces of several lines put together with ";", "/" or ",", or code before a remark in
- * brackets. All pieces of one way have to be in the cited lines.
+ * them, pieces of several lines put together with ";", "; /" or ",", or code before a remark in
+ * brackets. All pieces of one way have to be in the cited lines. "/" alone is a division.
  */
-function piecesOf(cell: string): Pieces[] {
+function piecesOf(cell: string): string[][] {
   const spans = [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
   const statements = (x: string) => x.split(/;\s+(?:\/\s+)?/);
-  const lines = (x: string) => x.split(/;?\s+\/\s+|;\s+/);
   const any = () => true;
-  const isLine = (x: string) => /[=(<]/.test(x);
-  const ways: Array<[string[], boolean, (x: string) => boolean]> = [
-    [spans, false, any],
-    [statements(cell), false, any],
-    [spans.flatMap(statements), false, any],
-    [lines(cell), true, isLine],
-    [spans.flatMap(lines), true, isLine],
-    [cell.split(/[;,]\s+/), false, (x) => /[^\w.]/.test(x) && closed(x)],
-    [[REMARK.exec(cell)?.[1] ?? ""], false, any],
+  const ways: Array<[string[], (x: string) => boolean]> = [
+    [spans, any],
+    [statements(cell), uncut],
+    [spans.flatMap(statements), uncut],
+    [cell.split(/[;,]\s+/), (x) => /[^\w.]/.test(x) && closed(x) && uncut(x)],
+    [[REMARK.exec(cell)?.[1] ?? ""], any],
   ];
   return ways
-    .map(([w, apart, fits]) => ({ pieces: w.map((x) => x.trim()).filter(Boolean), apart, fits }))
+    .map(([w, fits]) => ({ pieces: w.map((x) => x.trim()).filter(Boolean), fits }))
     .filter(({ pieces, fits }) => pieces.length && pieces.every((x) => x.length > 2 && /\p{L}/u.test(x) && fits(x)))
-    .map(({ pieces, apart }) => ({ pieces: pieces.map(squeeze), apart }));
+    .map(({ pieces }) => pieces.map(squeeze));
 }
 
 interface Index {
@@ -730,8 +726,8 @@ export function checkRow(row: Row, pack: Pack): Row | null {
     const inStatement = (n: number, w: string) => holds(squeeze(cited.filter((l) => l.stmt === n).map((l) => l.code).join(" ")), w);
     const lineOf = (w: string) => cited.find((l) => holds(at.code.get(l.id)!, w));
     const own = lineOf(words);
-    const standing = ({ pieces: w, apart }: Pieces) => (apart ? new Set(w.map(lineOf).filter(Boolean)).size === w.length : w.every((x) => [...stmts].some((n) => inStatement(n, x))));
-    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing)?.pieces;
+    const standing = (w: string[]) => w.every((x) => [...stmts].some((n) => inStatement(n, x)));
+    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing);
     // The line that holds the words comes first: the answer shows that one.
     const first = own ?? (pieces && lineOf(pieces[0]!));
     if (first) r.lines = [first.id, ...r.lines.filter((x) => x !== first.id)];
@@ -769,6 +765,9 @@ export function checkRow(row: Row, pack: Pack): Row | null {
   return r;
 }
 
+/** The line numbers a description names. After "line 4, " a bare number counts something else: "on line 4, 5 rows are kept". */
+export const LINE_NUMBERS = /\blines \d+(?:(?:, (?:and )?| and |\s?[-–]\s?)(?:line )?\d+)*|\bline \d+(?:(?:\s?[-–]\s?(?:line )?|(?:, (?:and )?| and )line )\d+)*/gi;
+
 /**
  * The description, made to state nothing the files do not hold: ids become line numbers, and quote
  * marks around words of neither file are taken off. A number or a line that exists nowhere makes
@@ -782,7 +781,7 @@ function checkNote(row: Row, r: Row, pack: Pack): string {
   });
 
   const own = new Set(r.lines.map((x) => at.line.get(x)!.line));
-  const rest = note.replace(/\blines? \d+(?:(?:, | and |-|–)(?:line )?\d+)*/gi, (m) => (m.match(/\d+/g)!.every((n) => own.has(Number(n))) ? "" : m));
+  const rest = note.replace(LINE_NUMBERS, (m) => (m.match(/\d+/g)!.every((n) => own.has(Number(n))) ? "" : m));
   // A share can be printed as a percentage on the other side.
   const known = (n: number, share: boolean) => [n, ...(share ? [n / 100] : []), ...(n <= 1 ? [n * 100] : [])].some((x) => pack.numbers.has(tidy(x)));
   const numbers = [...rest.matchAll(/(?<![\w.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e-?\d+)?(\s?%|\s?per ?cent)?/gi)].map((m) => ({ read: readings(m[0].slice(0, m[0].length - (m[1]?.length ?? 0))), share: m[1] !== undefined }));
@@ -851,7 +850,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
     const named = [...numbersIn(b)];
     if (named.some((n) => !numbers.has(n))) return true;
     // "alpha is 2, not 1" and "beta is 2, not 1" about one call are two facts.
-    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1]!);
+    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)["'\])]*\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1]!);
     const [inA, inB] = [a, b].map((note) => options.filter((o) => holds(note.toLowerCase(), o.toLowerCase())));
     if (inA!.length && inB!.some((o) => !inA!.includes(o))) return true;
     return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);

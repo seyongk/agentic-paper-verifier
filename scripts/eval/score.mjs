@@ -28,7 +28,7 @@
 import { readFile, writeFile } from "node:fs/promises";
 import { basename, join } from "node:path";
 import { parseArgs } from "node:util";
-import { buildPack, checkRow, compareTexts, DIRECTIONS, parseRows } from "../../packages/core/src/verifier/index.ts";
+import { buildPack, checkRow, compareTexts, DIRECTIONS, LINE_NUMBERS, parseRows } from "../../packages/core/src/verifier/index.ts";
 import { evidenceQuoteFound } from "../../apps/web/src/lib/evidence.ts";
 import { readPaperFolder } from "./paper-folder.mjs";
 
@@ -140,7 +140,7 @@ function score(g, paper) {
 
   const onPlace = (row, k) => row.lines.length > 0 && [...statements(row)].some((s) => k.at.has(s));
   // The checks turn "A5" in a description into "line 5", which names no 5.
-  const ownWords = (note) => note.replace(/\blines? \d+(?:(?:, | and |-|–)(?:line )?\d+)*/gi, "");
+  const ownWords = (note) => note.replace(LINE_NUMBERS, "");
   const names = (row, k) => k.names.some((n) => mentions(`${row.codeWords} | ${row.paperWords} | ${ownWords(row.note)}`, n));
   const matches = (row, k) => DIFFERS.includes(row.verdict) && onPlace(row, k) && names(row, k);
   const sentence = new Map(pack.sentences.map((s) => [s.id, s.text]));
