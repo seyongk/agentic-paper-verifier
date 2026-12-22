@@ -40,3 +40,4 @@ Papers run and failed runs; differences named, confirmed, wrong and unclear; how
 ## Changes after the first run
 
 - 2026-12-22: the batch script read its own Stop at the 9-minute limit as a failed request and ran the first two papers a second time. The rules above did not change: each first run had no provider error and counts as a late answer. The two extra runs are reported and not counted. The script now classifies a late answer correctly.
+- 2026-12-22: stopped after 2 of the 13 papers. Result of the counted runs: 2 run, 2 late (no answer within 9 minutes), 0 differences named. We stopped because of that result, to change the agent; the other 11 papers were not run. This protocol is closed and its result stands as reported here. The changed agent gets a new protocol, written before its runs, and its headline number comes from papers collected after the change, because we have already read these 13 papers' reference list.
