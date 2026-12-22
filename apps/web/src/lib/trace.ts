@@ -13,14 +13,17 @@ export const AGENT_INFO: Record<string, { label: string; role: string; tone: Ton
   evidence_verifier: { label: "Evidence & Code Verifier", role: "Recomputes statistics, reads code", tone: "violet" },
   synthesis_agent: { label: "Synthesis", role: "Weighs evidence, writes the report", tone: "ok" },
   effect_size_checker: { label: "Effect Size Checker", role: "Effect size and power, via MCP", tone: "violet" },
+  code_checker: { label: "Code Checker", role: "Compares code with the paper", tone: "violet" },
+  code_reader: { label: "Code Reader", role: "From each code line to the paper", tone: "violet" },
+  methods_reader: { label: "Methods Reader", role: "From each sentence to the code", tone: "violet" },
 };
 
 export const TOOL_GROUPS: Record<string, { label: string; detail: string; tools: string[] }> = {
   paper: { label: "Paper text", detail: "outline, read, search", tools: ["get_paper_outline", "read_paper_section", "search_paper"] },
   stats: { label: "Statistics", detail: "sandboxed checks", tools: ["check_p_value", "grim_check", "check_percentage", "check_ratio_ci"] },
-  code: { label: "Code", detail: "analysis files", tools: ["read_code_file"] },
+  code: { label: "Code", detail: "analysis files", tools: ["read_code_file", "get_code_comparison_text", "check_code_rows"] },
   openalex: { label: "OpenAlex", detail: "third-party API", tools: ["lookup_scholarly_record"] },
-  report: { label: "Report", detail: "publish to this page", tools: ["publish_report"] },
+  report: { label: "Report", detail: "publish to this page", tools: ["publish_report", "report_code_comparison"] },
 };
 
 export function humanize(name: string): string {

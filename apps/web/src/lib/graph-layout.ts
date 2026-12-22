@@ -84,6 +84,10 @@ export function latePosition(placed: Box[], kind: Kind, src: Box | undefined, ca
   return { x, y };
 }
 
+/** Whether an edge is drawn. An agent that joined in the row below the tools can use a tool above it;
+ *  that edge would run back up across the nodes in between, so only the tool's node shows the call. */
+export const isDrawn = (source: Box, target: Box): boolean => target.kind !== "tool" || target.y > source.y;
+
 /** The nodes that join during a run, in the order the run first touched them (as caller or
  *  callee, edges listed in the order they were first seen), so a node keeps its place when a later
  *  one joins: placing helper agents before sites moved a site that had joined first. */

@@ -2,7 +2,7 @@
 // width sets the zoom and the text size. A joining node's edge must not cross a tool node.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { STATIC_POS, PARTNER_POS, joinOrder, latePosition, widthOf, type Box, type Kind } from "../src/lib/graph-layout.ts";
+import { STATIC_POS, PARTNER_POS, isDrawn, joinOrder, latePosition, widthOf, type Box, type Kind } from "../src/lib/graph-layout.ts";
 
 const staticBoxes = (): Box[] => [...Object.entries(STATIC_POS).map(([k, p]) => ({ ...p, kind: (k.startsWith("tool:") ? "tool" : "agent") as Kind })), { ...PARTNER_POS, kind: "network" }];
 const right = (b: Box) => b.x + widthOf(b.kind);
@@ -60,6 +60,26 @@ test("a site called by the lead still goes one row down, and a caller left of th
   const peer = join(placed, "network", lead);
   assert.equal(peer.y, STATIC_POS["agent:evidence_verifier"]!.y);
   assert.deepEqual(latePosition(placed, "network", undefined, 0), { x: 84, y: 0 });
+});
+
+test("the code checker and its two readers fit without an edge across a node", () => {
+  for (const caller of ["verification_lead", "evidence_verifier"]) {
+    const placed = staticBoxes();
+    const src = { ...STATIC_POS[`agent:${caller}`]!, kind: "agent" as Kind };
+    const checker = join(placed, "agent", src);
+    const readers = [join(placed, "agent", checker), join(placed, "agent", checker)];
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(!overlaps(placed[i]!, placed[j]!), `${caller}: nodes ${i} and ${j} overlap`);
+    // The lead's row below is full, so the checker widens the graph by one agent.
+    assert.ok(width(placed) <= 1040, `${caller}: ${width(placed)} wide`);
+    const code = { ...STATIC_POS["tool:code"]!, kind: "tool" as Kind };
+    for (const r of readers) {
+      if (r.y !== checker.y) assert.ok(clearOfTools(placed, r, checker), `${caller}: the edge into ${r.x} crosses a tool node`);
+      // Drawn, a reader's edge up to the code node ran through the tools and the other reader.
+      assert.equal(isDrawn(r, code), false);
+    }
+    assert.equal(isDrawn(src, checker), true);
+    if (caller === "evidence_verifier") assert.equal(isDrawn(src, code), true);
+  }
 });
 
 test("nodes that join during a run are placed in the order the run reached them", () => {

@@ -16,12 +16,13 @@ model and brings the key, so the site pays for no model calls. Its only server c
 stateless Effect Size MCP server, whose tools take only the numbers they are asked to check
 and whose code stores nothing.
 
-A Verification Lead plans the check and delegates to three agents:
+A Verification Lead plans the check and delegates to four agents:
 
 | Agent | What it does |
 | - | - |
 | Claim Extractor | Reads the paper and lists the claims that can be checked |
 | Evidence & Code Verifier | Recomputes reported test results, ratios against their confidence intervals, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
+| Code Checker | Compares all attached analysis code with the paper: one reader goes from the code to the paper and one from the paper to the code, at the same time, and a program checks every line and sentence they cite before it lists the differences |
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
@@ -93,6 +94,7 @@ browser, using fake `fetch` functions. They cover:
 
 - the scripted demo and the partner call, including consent and peer policy;
 - the rule-based check on pasted papers;
+- the comparison of attached code with the paper, from the question to the report, with a fake model;
 - the model routers against fake provider APIs;
 - the host side of the coded-tool sandbox: integrity checks, rejected imports and one worker
   per bundle.
@@ -157,6 +159,7 @@ whether a reported result is consistent, but not have its own paper read.
 | `apps/free-model` | A rate-limited free-model endpoint, a Cloudflare Worker the model settings offer when it is switched on |
 | `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |
 | `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
+| `scripts/eval` | Draws papers with public code, runs one reader of the code comparison on them and scores the stored answers |
 | `docs/ARCHITECTURE.md` | The contracts: published files, runtime API, safety rules, modes and deployment |
 
 ## Security

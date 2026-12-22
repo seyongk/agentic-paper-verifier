@@ -4,6 +4,7 @@ import { fileURLToPath } from "node:url";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { CodedToolSandbox, RuntimeError, loadSite, loadNetwork, type CodedToolExecutor } from "../../../packages/core/src/index.ts";
+import { VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
 const PUB = fileURLToPath(new URL("../../../apps/web/public", import.meta.url));
 const bundle = await readFile(`${PUB}/verifier-tools.js`, "utf8");
 const manifest = JSON.parse(await readFile(`${PUB}/agent-manifest.json`, "utf8"));
@@ -71,21 +72,21 @@ const req = (over: Partial<{ integrity: string | null; className: string; args: 
 let currentManifest = manifest;
 {
   const site = await loadSite("https://site.example/", fetchFake);
-  await assert.rejects(loadNetwork(site, "paper_verifier", { fetch: fetchFake, siteActions: new Set(["get_paper_outline", "read_paper_section", "search_paper", "read_code_file", "lookup_scholarly_record", "publish_report"]) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
-  const ok = await loadNetwork(site, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(["get_paper_outline", "read_paper_section", "search_paper", "read_code_file", "lookup_scholarly_record", "publish_report"]) });
+  await assert.rejects(loadNetwork(site, "paper_verifier", { fetch: fetchFake, siteActions: new Set(VERIFIER_ACTIONS) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
+  const ok = await loadNetwork(site, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(VERIFIER_ACTIONS) });
   assert.equal(ok.codedTools?.bundleUrl, "https://site.example/verifier-tools.js");
   currentManifest = { ...manifest, coded_tools: { ...manifest.coded_tools, bundle: "https://cdn.other.example/verifier-tools.js" } };
   const foreign = await loadSite("https://site.example/", fetchFake);
-  await assert.rejects(loadNetwork(foreign, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(["get_paper_outline", "read_paper_section", "search_paper", "read_code_file", "lookup_scholarly_record", "publish_report"]) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
+  await assert.rejects(loadNetwork(foreign, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(VERIFIER_ACTIONS) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
   currentManifest = { ...manifest, coded_tools: { bundle: "verifier-tools.js", integrity: "md5-abc" } };
   // An integrity value with no supported digest loads the site but none of its coded tools.
   const unverifiable = await loadSite("https://site.example/", fetchFake);
   assert.equal(unverifiable.manifest.coded_tools, undefined);
   assert.ok(unverifiable.manifestIssues.some((i) => i.severity === "warning" && /integrity/.test(i.message)));
-  await assert.rejects(loadNetwork(unverifiable, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(["get_paper_outline", "read_paper_section", "search_paper", "read_code_file", "lookup_scholarly_record", "publish_report"]) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
+  await assert.rejects(loadNetwork(unverifiable, "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(VERIFIER_ACTIONS) }), (e: unknown) => e instanceof RuntimeError && /coded tool/.test(e.message));
   // Multi-hash metadata whose strongest digest matches runs the bundle.
   currentManifest = { ...manifest, coded_tools: { bundle: "verifier-tools.js", integrity: `sha256-WRONG ${integrity}` } };
-  const multi = await loadNetwork(await loadSite("https://site.example/", fetchFake), "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(["get_paper_outline", "read_paper_section", "search_paper", "read_code_file", "lookup_scholarly_record", "publish_report"]) });
+  const multi = await loadNetwork(await loadSite("https://site.example/", fetchFake), "paper_verifier", { fetch: fetchFake, codedTools: true, siteActions: new Set(VERIFIER_ACTIONS) });
   assert.ok(await new CodedToolSandbox(exec, { fetch: fetchFake }).run({ ...req(), integrity: multi.codedTools!.integrity }));
   currentManifest = manifest;
   console.log("PASS loading rules");

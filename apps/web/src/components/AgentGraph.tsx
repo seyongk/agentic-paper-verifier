@@ -2,7 +2,7 @@ import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useNodesState, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
 import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
-import { PARTNER_POS, ROWS, STATIC_POS, joinOrder, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
+import { PARTNER_POS, ROWS, STATIC_POS, isDrawn, joinOrder, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
 import { AGENT_INFO, TOOL_GROUPS, deriveTrace, groupOfTool, humanize, netKeyOfUrl, type NodeState, type Status, type Tone } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Panel, TONE, cx } from "./ui.tsx";
@@ -161,7 +161,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
       const [source, target] = key.split("->") as [string, string];
       return { key, s: byId.get(source), t: byId.get(target) };
     })
-    .filter((l): l is { key: string; s: GraphNode; t: GraphNode } => l.s !== undefined && l.t !== undefined)
+    .filter((l): l is { key: string; s: GraphNode; t: GraphNode } => l.s !== undefined && l.t !== undefined && isDrawn(box(l.s), box(l.t)))
     .sort((a, b) => DRAW_ORDER[statusOf(a.key)] - DRAW_ORDER[statusOf(b.key)]);
 
   // Each source's edges run along its own lane in the gap below its row, from its centre to its
@@ -242,7 +242,7 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
       {/* The activity log counts every agent this site's network loaded; name the ones the graph does not show. */}
       {graph.waiting.length > 0 && (
         <p className="pointer-events-none absolute bottom-2 left-3 z-10 max-w-[calc(100%-7rem)] truncate text-[11px] text-muted">
-          {LIST.format(graph.waiting)} {graph.waiting.length === 1 ? "appears" : "appear"} here only when a run calls {graph.waiting.length === 1 ? "it" : "them"}
+          Shown when called: {LIST.format(graph.waiting)}
         </p>
       )}
       <ReactFlow

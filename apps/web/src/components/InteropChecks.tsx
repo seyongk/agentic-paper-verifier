@@ -53,7 +53,7 @@ export function InteropChecks({
   const shown: ShownBy[] = [
     {
       spec: "Publish a two-agent HOCON network and a manifest from an ordinary HTTPS web host.",
-      how: "This site is static files on Cloudflare Pages. Its manifest lists one network of five LLM agents and their tools, written as JSON, which HOCON accepts. Both files allow any site to read them (CORS).",
+      how: "This site is static files on Cloudflare Pages. Its manifest lists one network of eight LLM agents and their tools, written as JSON, which HOCON accepts. Both files allow any site to read them (CORS).",
       actions: [
         { label: "agent-manifest.json", onClick: () => onShowFile("manifest") },
         { label: "paper_verifier.network.json", onClick: () => onShowFile("network") },
