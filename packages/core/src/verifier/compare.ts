@@ -635,6 +635,36 @@ function holds(text: string, words: string, sentence = false): boolean {
   return true;
 }
 
+/** Whether brackets are closed in the order they were opened, so that a part of a list is not taken for a quotation of its own. */
+function closed(s: string): boolean {
+  const open: string[] = [];
+  for (const c of s) {
+    if ("([{".includes(c)) open.push(c);
+    else if (")]}".includes(c) && open.pop() !== "([{"[")]}".indexOf(c)]) return false;
+  }
+  return !open.length;
+}
+/** Code, then a remark of several words in brackets. */
+const REMARK = /^(.*[^\w.\s].*)\s\([\p{L}\p{N}'’,.;-]+(?:\s[\p{L}\p{N}'’,.;-]+)+\)$/u;
+/**
+ * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
+ * them, pieces of several lines put together with ";", "/" or ",", or code before a remark in
+ * brackets. Each way is the list of its pieces, all of which have to be in the cited lines.
+ */
+function piecesOf(cell: string): string[][] {
+  const spans = [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
+  const lines = (x: string) => x.split(/;?\s+\/\s+|;\s+/);
+  const isLine = (x: string) => /[=(<]/.test(x); // "mean / sd" is a division, not two lines
+  const ways: Array<[string[], (x: string) => boolean]> = [
+    [spans, () => true],
+    [lines(cell), isLine],
+    [spans.flatMap(lines), isLine],
+    [cell.split(/[;,]\s+/), (x) => /[^\w.]/.test(x) && closed(x)],
+    [[REMARK.exec(cell)?.[1] ?? ""], () => true],
+  ];
+  return ways.map(([w, fits]) => ({ w: w.map((x) => x.trim()).filter(Boolean), fits })).filter(({ w, fits }) => w.length && w.every((x) => x.length > 2 && /\p{L}/u.test(x) && fits(x))).map(({ w }) => w.map(squeeze));
+}
+
 interface Index {
   line: Map<string, CodeLine>;
   sentence: Map<string, Sentence>;
@@ -677,10 +707,13 @@ export function checkRow(row: Row, pack: Pack): Row | null {
   if (words) {
     const stmts = new Set(r.lines.map((x) => at.line.get(x)!.stmt));
     const cited = pack.lines.filter((l) => stmts.has(l.stmt));
+    const inStatement = (n: number, w: string) => holds(squeeze(cited.filter((l) => l.stmt === n).map((l) => l.code).join(" ")), w);
     const own = cited.find((l) => holds(at.code.get(l.id)!, words));
+    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find((w) => w.every((x) => [...stmts].some((n) => inStatement(n, x))));
     // The line that holds the words comes first: the answer shows that one.
-    if (own) r.lines = [own.id, ...r.lines.filter((x) => x !== own.id)];
-    else if (![...stmts].some((n) => holds(squeeze(cited.filter((l) => l.stmt === n).map((l) => l.code).join(" ")), words))) {
+    const first = own ?? (pieces && cited.find((l) => holds(at.code.get(l.id)!, pieces[0]!)));
+    if (first) r.lines = [first.id, ...r.lines.filter((x) => x !== first.id)];
+    if (!pieces) {
       const inComment = cited.some((l) => holds(squeeze(l.text), words));
       const telling = words.length >= 12 || (words.length >= 6 && /[^\w.]/.test(words));
       const hits = telling && !inComment ? pack.lines.filter((l) => holds(at.code.get(l.id)!, words)) : [];
