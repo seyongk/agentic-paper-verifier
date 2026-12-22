@@ -496,13 +496,14 @@ function verdictIn(cell: string): Verdict | null {
 /** Longest range read as every line in it; of a longer one only the two ends count, so it does not pass for a comparison of them all. */
 const MAX_RANGE = 60;
 
-/** The ids in a cell that holds nothing else: "A12, A40", "**A20-A24**", "S3 and S4", "lines A12 to A15", "S4 (Methods)". `loose`, for a cell in the place of an id, also takes small letters and text after the ids. */
+/** The ids in a cell that holds nothing else: "A12, A40", "**A20-A24**", "S3 and S4", "lines A12 to A15", "S4 (Methods)", "fit.R A12". `loose`, for a cell in the place of an id, also takes small letters and text after the ids. */
 function idsIn(cell: string, loose = false): { paper: boolean; ids: string[] } | null {
   if (cell.length > 400) return null;
   const c = cell
     .replace(/(?<=\d)\s?\([^()]*\)/g, "")
     .replace(/[*`_()[\]]/g, "")
     .replace(/^\s*(?:lines?|sentences?):?\s/i, "")
+    .replace(/(?<![^\s,;])[\w./-]+\.[a-z]{1,5}:?\s+(?=[A-S]\d)/gi, "")
     .replace(/(?<=\d)(?::|\.{2,3}|…)(?=[A-S]?\d)/gi, "-")
     .replace(/ ?(?:[-–—−]|\bto\b|\bthrough\b) ?/g, "-")
     .replace(/\band\b|[,;&/+]/g, " ")

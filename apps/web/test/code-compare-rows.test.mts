@@ -91,6 +91,8 @@ test("ranges, lists and labels of ids", () => {
   assert.deepEqual(lines("[A3; A8]"), ["A3", "A8"]);
   assert.deepEqual(lines("a3"), ["A3"]);
   assert.deepEqual(lines("A3 (moths.R)"), ["A3"]);
+  assert.deepEqual(lines("moths.R A3-A5, moths.R A8"), ["A3", "A4", "A5", "A8"]);
+  assert.deepEqual(row("S5 | moths.R A8 | lmer(mass | SAME", "paper_to_code").lines, ["A8"]);
   assert.deepEqual(lines("A3: the filter"), ["A3"]);
   assert.deepEqual(lines("A1-A900"), ["A1", "A900"], "a range this long is no comparison of every line in it");
   assert.deepEqual(row("A3 | S3 and S4 | SAME").sentences, ["S3", "S4"]);
