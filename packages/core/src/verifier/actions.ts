@@ -1,5 +1,6 @@
-import type { ActionResult, JsonObject, JsonValue, SiteActionDefinition } from "../types.ts";
+import type { ActionContext, ActionResult, JsonObject, JsonValue, SiteActionDefinition } from "../types.ts";
 import { isPlainObject } from "../util.ts";
+import { buildPack, compareTexts, DIRECTIONS, readRows, type Direction, type Pack } from "./compare.ts";
 import { outline, searchPaper, type PaperDocument } from "./paper.ts";
 
 /** Names of the verifier's site actions, as listed in the manifest's `actions.agentTools`. */
@@ -10,6 +11,9 @@ export const VERIFIER_ACTIONS = [
   "read_code_file",
   "lookup_scholarly_record",
   "publish_report",
+  "get_code_comparison_text",
+  "check_code_rows",
+  "report_code_comparison",
 ] as const;
 
 export type ReportStatus = "supported" | "contradicted" | "inconclusive" | "unverifiable";
@@ -72,11 +76,31 @@ function noPaper(): ActionResult {
   return { outcome: "failed", data: "No paper is loaded. Ask the visitor to choose a demo paper or paste one." };
 }
 
+/** What the comparison of the attached code with the paper works on, or why there is none. */
+function comparable(paper: PaperDocument | null): { pack: Pack } | { none: ActionResult } {
+  if (!paper) return { none: noPaper() };
+  if (!paper.code?.some((f) => f.content.trim())) return { none: { outcome: "failed", data: "No analysis code is attached to this paper, so there is nothing to compare it with. Attach the code files to the paper and ask again." } };
+  return { pack: buildPack(paper) };
+}
+
+/** The two reports of a run, each kept for the action that publishes the other one. */
+const REPORTS = ["checks_report", "code_report"] as const;
+/** Shows a report on the page. When one question asked for the checks and the code comparison, both are shown, the checks first. */
+function publish(env: VerifierEnvironment, ctx: ActionContext, key: (typeof REPORTS)[number], report: PublishedReport): JsonObject {
+  const other = ctx.slyData[REPORTS.find((k) => k !== key)!] as unknown as PublishedReport | undefined;
+  const all = !other ? [report] : key === "code_report" ? [other, report] : [report, other];
+  env.onReport({ title: all[0]!.title, summary: all.map((r) => r.summary).join(" "), verdicts: all.flatMap((r) => r.verdicts) });
+  return { [key]: report as unknown as JsonObject };
+}
+
+/** Where `check_code_rows` keeps a reader's rows for `report_code_comparison`. */
+const rowsKey = (d: Direction) => `code_rows_${d}`;
+
 /**
  * The verifier's page-bound capabilities, registered as site actions (the statistics checks
  * are coded tools instead: see coded-tools.ts). All reads run without
- * confirmation; `publish_report` is a reversible write to the page; `lookup_scholarly_record`
- * contacts OpenAlex, so the runtime asks before it runs.
+ * confirmation; `publish_report` and `report_code_comparison` are reversible writes to the page;
+ * `lookup_scholarly_record` contacts OpenAlex, so the runtime asks before it runs.
  */
 export function createVerifierActions(env: VerifierEnvironment): SiteActionDefinition[] {
   const doFetch = env.fetch ?? globalThis.fetch.bind(globalThis);
@@ -284,7 +308,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
     },
     {
       name: "publish_report",
-      description: "Show the verification report on the page: a summary and one verdict per claim with evidence. Replaces any earlier report; the visitor can see and copy it.",
+      description: "Show the verification report on the page: a summary and one verdict per claim with evidence. Replaces any earlier report, except that a code comparison made for the same question stays below it; the visitor can see and copy it.",
       inputSchema: {
         type: "object",
         properties: {
@@ -315,7 +339,8 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
       },
       effect: "reversible",
       origin,
-      handler: async (args) => {
+      slyData: { reads: ["code_report"], writes: ["checks_report"] },
+      handler: async (args, ctx) => {
         const verdicts = (Array.isArray(args["verdicts"]) ? args["verdicts"] : []).filter(isPlainObject).map((v) => {
           const o = v as JsonObject;
           return {
@@ -327,8 +352,70 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
             ...(typeof o["checks"] === "string" && o["checks"].trim() ? { checks: o["checks"].trim() } : {}),
           };
         });
-        env.onReport({ title: String(args["title"] ?? "Verification report"), summary: String(args["summary"] ?? ""), verdicts });
-        return ok({ published: true, verdicts: verdicts.length }, `Report shown on the page with ${verdicts.length} verdicts.`);
+        const sly_data = publish(env, ctx, "checks_report", { title: String(args["title"] ?? "Verification report"), summary: String(args["summary"] ?? ""), verdicts });
+        return { ...ok({ published: true, verdicts: verdicts.length }, `Report shown on the page with ${verdicts.length} verdicts.`), sly_data };
+      },
+    },
+    {
+      name: "get_code_comparison_text",
+      description: "Get the text for comparing the attached code with the paper: the paper's sentences on methods and results, numbered S1, S2, ..., and the attached code with its line numbers, A1, A2, ... for the first file and B1, B2, ... for the second.",
+      inputSchema: { type: "object", properties: {} },
+      effect: "read",
+      origin,
+      handler: async () => {
+        const c = comparable(env.getPaper());
+        return "none" in c ? c.none : ok(c.pack.text);
+      },
+    },
+    {
+      name: "check_code_rows",
+      description: "Check the rows of a code comparison against the files: every line number, sentence number and copied word. The checked rows are kept for report_code_comparison; the answer says how many there are.",
+      inputSchema: {
+        type: "object",
+        properties: {
+          direction: { type: "string", enum: DIRECTIONS, description: "code_to_paper: rows that go through the code; paper_to_code: rows that go through the paper's sentences." },
+          rows: { type: "string", description: "One row per line, its columns separated by |, the verdict last." },
+          cut_off: { type: "boolean", description: "True when the rows end before the reading was finished." },
+        },
+        required: ["direction", "rows"],
+      },
+      effect: "read",
+      origin,
+      slyData: { writes: DIRECTIONS.map(rowsKey) },
+      handler: async (args) => {
+        const c = comparable(env.getPaper());
+        if ("none" in c) return c.none;
+        const direction = args["direction"] as Direction;
+        const text = String(args["rows"]);
+        const { rows, dropped } = readRows(text, direction, c.pack);
+        const out = dropped ? `, ${dropped} left out because the files do not confirm them or they could not be read` : "";
+        if (!rows.length) return { outcome: "failed", data: `No usable row${out}. A row names a code line or a sentence by its number and ends with a verdict.` };
+        return { outcome: "succeeded", data: `${rows.length} ${rows.length === 1 ? "row" : "rows"} kept${out}.`, sly_data: { [rowsKey(direction)]: { rows: text, cut_off: args["cut_off"] === true } } };
+      },
+    },
+    {
+      name: "report_code_comparison",
+      description: "Join the checked rows of both readings, show the result on the page and get it as text: every difference between the attached code and the paper, with file, line number and the paper's sentence. Replaces any earlier report, except that verdicts published for the same question stay above it. Give its text to the visitor unchanged.",
+      inputSchema: { type: "object", properties: {} },
+      effect: "reversible",
+      origin,
+      slyData: { reads: [...DIRECTIONS.map(rowsKey), "checks_report"], writes: ["code_report"] },
+      handler: async (_args, ctx) => {
+        const c = comparable(env.getPaper());
+        if ("none" in c) return c.none;
+        const texts: Partial<Record<Direction, string>> = {};
+        const cut: Direction[] = [];
+        for (const d of DIRECTIONS) {
+          const kept = ctx.slyData[rowsKey(d)];
+          if (!isPlainObject(kept) || typeof kept["rows"] !== "string") continue;
+          texts[d] = kept["rows"];
+          if (kept["cut_off"] === true) cut.push(d);
+        }
+        const { answer, report, missing } = compareTexts(texts, c.pack, cut);
+        // No rows is not "no difference".
+        if (missing.length === DIRECTIONS.length) return { outcome: "failed", data: "The comparison did not finish: neither the reading from the code to the paper nor the one from the paper to the code gave a usable row. Nothing can be said about differences." };
+        const sly_data = publish(env, ctx, "code_report", report);
+        return { outcome: "succeeded", data: answer, sly_data, receipt: `Report shown on the page with ${report.verdicts.length} ${report.verdicts.length === 1 ? "item" : "items"}.`, final: true };
       },
     },
   ];

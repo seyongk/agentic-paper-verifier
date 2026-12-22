@@ -50,7 +50,10 @@
       "search_paper",
       "read_code_file",
       "lookup_scholarly_record",
-      "publish_report"
+      "publish_report",
+      "get_code_comparison_text",
+      "check_code_rows",
+      "report_code_comparison"
     ],
     "effects": {
       "read": [
@@ -58,9 +61,11 @@
         "read_paper_section",
         "search_paper",
         "read_code_file",
-        "lookup_scholarly_record"
+        "lookup_scholarly_record",
+        "get_code_comparison_text",
+        "check_code_rows"
       ],
-      "reversible": ["publish_report"],
+      "reversible": ["publish_report", "report_code_comparison"],
       "irreversible": []
     }
   }

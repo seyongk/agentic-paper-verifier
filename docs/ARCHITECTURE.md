@@ -18,10 +18,11 @@ the two disagree, fix both in the same commit.
 | `apps/web` | Claude Code | The site: published agent files in `public/`, the React UI in `src/` |
 | `apps/peer-methods-critic` | Claude Code | A second, static agent site on another origin, used as the partner network. Its `/caller/` page, Reviewer Desk, is a caller: the specification's reference runtime, copied unmodified (`public/caller/runtime/SOURCE.md`), runs our published `paper_verifier` after consent. Only the model is a script in the page (`scripted-model.js`). Test it with its real headers: `npx wrangler@4.173.1 pages dev apps/peer-methods-critic/dist` |
 | `apps/mcp-effect-size` | Claude Code | The Effect Size MCP server: a stateless Streamable HTTP endpoint at `/mcp` on a Cloudflare Worker, serving `check_effect_size`, `check_eta_squared`, `check_cramers_v` and `power_t_test` from `packages/core/src/verifier/effect.ts`. A second endpoint, `/statistics/mcp`, serves the coded tools' `check_p_value`, `grim_check`, `check_percentage` and `check_ratio_ci` for callers without coded-tool support; our own network does not list it |
-| `apps/free-model` | Claude Code | The shared free model: an OpenAI-compatible `POST /v1/chat/completions` on a Cloudflare Worker for our site's origin only. It adds the site's OpenRouter key (a Worker secret), fixes the model, rebuilds the request from a text-only allowlist (no file or image parts, no router-side tools) and caps use per UTC day and per visitor (hash of the address in KV, no text kept). Off while `ENABLED` is `"false"`; the page offers it, from the model settings, only when `GET /status` says it is on. The manifest's default router is unchanged. `cd apps/free-model && npx wrangler@4.173.1 deploy` |
+| `apps/free-model` | Claude Code | The shared free model: an OpenAI-compatible `POST /v1/chat/completions` on a Cloudflare Worker for our site's origin only. It adds the site's OpenRouter key (a Worker secret), fixes the model, rebuilds the request from a text-only allowlist (no file or image parts, no router-side tools; of the reasoning settings only `{ enabled: false }` passes), limits an answer to 8,000 tokens and caps use per UTC day and per visitor (hash of the address in KV, no text kept). Off while `ENABLED` is `"false"`; the page offers it, from the model settings, only when `GET /status` says it is on. The manifest's default router is unchanged. `cd apps/free-model && npx wrangler@4.173.1 deploy` |
 | `apps/web/test` | Claude Code | Whole-run tests of the site (runtime, agents and tools together), run by `npm test` with Node's test runner and fake `fetch` (no network, no browser): the scripted demo and partner call, the rule-based check on pasted papers, the routers against fake model APIs, and the coded-tool sandbox |
 | `tests/` | Codex | Unit and integration tests for `@apv/core` and the published files (planned; not created yet) |
 | `packages/validator-cli` | Codex (first version by Claude Code on 2026-12-20, while Codex was unavailable) | `apv-validate`, an open-source CLI that validates any site's published agent files |
+| `scripts/eval` | Claude Code | Measuring the code comparison on real papers: `draw-papers.mjs` draws them, `bench.mjs` runs one reader's published prompt on a folder and stores the raw answer, `score.mjs` scores stored answers against a key of planted changes. Papers, keys and results stay outside the repository |
 | deployment config | Codex | Static hosting with HTTPS and the CORS headers below |
 
 `@apv/core` ships TypeScript source (`exports` point at `.ts` files). Node 22.18+ runs it
@@ -63,12 +64,14 @@ The network's agents:
 
 | Agent | Kind | Tools |
 | - | - | - |
-| `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic` |
+| `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `code_checker`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic` |
 | `claim_extractor` | LLM | paper outline, section reading, passage search |
-| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci`; code reading, passage search, OpenAlex lookup, `effect_size_checker` |
+| `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci`; code reading, passage search, OpenAlex lookup, `effect_size_checker`, `code_checker` |
 | `effect_size_checker` | LLM | the tools of the Effect Size MCP server (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), after `mcp_discovery` and `mcp_call` consent |
+| `code_checker` | LLM that needs no model turn on this site | `code_reader`, `methods_reader`, `website_report_code_comparison`; see [Code compared with the paper](#code-compared-with-the-paper) |
+| `code_reader`, `methods_reader` | LLM, one turn each, no tool offered | `website_get_code_comparison_text` before the turn, `website_check_code_rows` after it |
 | `synthesis_agent` | LLM | `website_publish_report` |
-| `website_*` (6) | toolbox entries naming site actions | none |
+| `website_*` (9) | toolbox entries naming site actions | none |
 | `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci` | coded tools (`class` `verifier_tools.*`) | none |
 
 A `website_<name>` tool is a site action the page registers. A peer site that loads this
@@ -95,7 +98,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | `OpenAICompatibleRouter(profile)` | Streaming chat-completions router (OpenAI, Gemini, OpenRouter, Otari, any compatible server) |
 | `AnthropicRouter(profile)` | Native Claude Messages API router (`@anthropic-ai/sdk`, loaded on first use). Replays its own assistant turns from `providerContent` so thinking blocks go back unchanged, and asks for server-side refusal fallbacks (`fallbacks: "default"`) |
 | `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled no-key modes (Zero-Key Demo and the rule-based check) |
-| `createVerifierActions(env)` | The six verifier site actions, bound to the page's current paper |
+| `createVerifierActions(env)` | The nine verifier site actions, bound to the page's current paper |
 | `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI metadata before any run, times calls out (15 s) |
 | `WorkerExecutor(workerUrl)` | Browser executor for `CodedToolSandbox`: one module Worker per bundle from `coded-tool-worker.js`; a bundle's worker is terminated and restarted when one of its calls is aborted or times out |
 
@@ -111,15 +114,16 @@ coded-tool bundles runs them from `verifier-tools.js`.
    map providers' finish reasons to `stop`, `tool_calls`, `length` and `refusal`, and the
    engine fails the agent with `model_error` on any reason but `stop` or `tool_calls`
    (output or context-window limit, content filter, a provider error such as `error` or
-   `abort`), without running the step's tool calls, since its text or tool arguments may be
+   `abort`; the one exception is a text cut off on its way to an `x-run_last` with `cut_arg`, below), without running the step's tool calls, since its text or tool arguments may be
    cut off. A stream that ends without a finish reason is treated the same way (`[DONE]`
    alone does not count). A sub-agent's failure reaches its caller as a tool error.
    Before any of a step is read, `OpenAICompatibleRouter` retries a failed connection, 408,
    409, 429 or 5xx up to twice, as the official OpenAI and Anthropic SDKs do (waiting
    `retry-after-ms` or `Retry-After` where the provider exposes it to the browser, else
-   0.5 s doubling, and not retrying when asked to wait over a minute); each retry is a
-   `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason
-   is sent once more as a whole, with no retries of its own (at most 4 requests a step);
+   0.5 s doubling, and not retrying when asked to wait over a minute, nor a 429 that names
+   OpenRouter's daily quota, `free-models-per-day`); each retry is a `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason,
+   or on OpenRouter sends no byte for 60 s (it sends comment lines while a model thinks; other providers may be silent), is sent once more as a whole, with no retries of its own (at most
+   4 requests a step, 7 when the model also thinks too long, see [Turn settings](#turn-settings));
    the engine then discards the text it streamed and, if any had streamed, re-emits
    `model.started` for the step, so the page clears its live preview.
    `AnthropicRouter` leaves the other retries to the SDK and resends a dropped stream the
@@ -135,6 +139,43 @@ coded-tool bundles runs them from `verifier-tools.js`.
    `Error from <tool>: <reason>`; a declined consent returns
    `Error from <tool>: The user declined: <purpose>`.
 6. The front man's final text is the answer: `run.completed`, `RunResult.answer`.
+
+### Calls without a model turn
+
+An agent of a published network may carry these keys, extensions of this runtime. Other
+runtimes ignore them and follow the agent's `instructions`, so the instructions must describe
+the same steps. A value of the wrong shape counts as absent, since any site's network can carry one.
+
+| Key | Effect |
+| - | - |
+| `x-run_first` | Tool calls made before the first model turn: stages in order, the calls of a stage (8 at most) in parallel. The string `"$input"` in `args` stands for the agent's input. The results follow the input in the user message, each labelled as data |
+| `x-ask` | Last line of that user message |
+| `x-run_last` | The tool that gets the agent's final text in its argument `text_arg`; its result is the agent's answer. With `cut_arg`, a text cut off at the output limit is used up to its last complete line and that argument is `true`, so the tool can say what may be missing; without it, such a text fails the agent. Where the tool is not available, as a site action is not on another site's page, the text is the answer |
+| `x-answer_as_is` | Tools whose result, when the call succeeded and was the agent's first and only one, `x-run_first` included, is the agent's answer word for word. After other work the agent answers itself |
+| `x-turn` | `effort`, `max_tokens` and `think_ms` of this agent's turns; see [Turn settings](#turn-settings) |
+
+- These calls go through the same path as a model's: argument checks, consent, confirmation of
+  irreversible actions, limits, the origin rule for site actions, trace events.
+- `tool` is the name a model would see (`website_<name>` for a site action), and it must be in the
+  agent's `tools`. Tools of `x-run_first` and `x-run_last` are not offered to the model.
+- A site action of `x-run_first` ends the agent when it returns `ActionResult.final` with a string
+  (the string is the answer) or when it does not succeed (its message is the answer, after those of
+  calls that failed before it). So the message of a failed action must be a sentence for the
+  visitor. A failed agent, peer, MCP or coded-tool call does not end the agent.
+- Each stage uses up one of the host's `maxStepsPerAgent`.
+
+### Turn settings
+
+`ModelRequest.effort` and `thinkMs` come from `x-turn`. They steer one model, Nemotron 3.5 Super,
+which can think for minutes before a step; for a turn with either of them, only that model on
+OpenRouter or the shared free model gets `max_tokens`.
+
+| Model and host | `effort: "medium"` | `effort: "off"` | `think_ms` |
+| - | - | - | - |
+| Nemotron 3.5 Super on OpenRouter or the shared model | `{reasoning effort: efficient}` after the last user message, the switch its chat template reads | `reasoning: { enabled: false }` | Counted from the first hidden token. When it runs out with nothing answered, the request is stopped and sent once more with reasoning off and the notes so far |
+| Nemotron 3.5 Super elsewhere | the same text | nothing | nothing |
+| Other models on OpenRouter | nothing | nothing | no clock; the same resend when the output limit went to hidden reasoning alone |
+| Other providers, Anthropic included | nothing | nothing | nothing |
 
 ### Safety rules
 
@@ -212,6 +253,44 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `read_code_file` | read | One analysis code file, line-numbered; a file whose numbered lines pass 16,000 characters comes in parts of whole lines (`from_line` in; `first_line`, `last_line`, `total_lines`, `next_line` and `part_starts` out, and `line_cut_short` when one line alone is longer and was cut). `part_starts` lists every part's `from_line`, so a reader can ask for the rest in one step. A file that fits comes whole, without these fields |
 | `lookup_scholarly_record` | read | OpenAlex record by DOI, or by a title only when a result has the same words (then marked `matched_by: "title"`, and only a retraction is reported, since "not retracted" may be another work's, and only when no unretracted research work shares the title, in which case neither record is reported; flagged records, copies whose title carries the retraction mark and retraction notices count as evidence, letters and editorials count for nothing; a title under six words with no `year` reports no retraction; an optional `year` keeps works from within a year of it), after `third_party_fetch` consent for `https://api.openalex.org` |
 | `publish_report` | reversible | Publishes the structured report to the page. Each verdict needs at least one evidence string; code cited as `path line N: …` (an attached file and a line in range) and paper text as `<section heading>: quote` become links in the report. The page looks for each linked quote in that section, or within two lines of that code line, and marks one that is not there "quote not found" (`apps/web/src/lib/evidence.ts`); the verdict stays as the agent gave it. A p mismatch from the rules also gets one plain sentence and a question to copy for the authors, both read from the rationale (`apps/web/src/lib/plain.ts`). An optional `checks` names the printed numbers a verdict checks, shown under the claim; its status is then only whether those numbers agree, and the page shows supported and contradicted as "numbers agree" and "numbers disagree". The rule-based check sets it on every number verdict except a p printed as 0 that its statistic allows |
+
+| `get_code_comparison_text` | read | The text both readers get: the paper's sentences on methods and results as `S1`, `S2`, …, and the attached code with file letter and line number (`A12`), a star on lines that probably decide something |
+| `check_code_rows` | read | Holds a reader's rows against the files and keeps them in `sly_data` (`code_rows_code_to_paper`, `code_rows_paper_to_code`) |
+| `report_code_comparison` | reversible | Joins both readings, publishes them as the page's report, below the verdicts `publish_report` showed for the same question, and returns the answer (`final`). It fails when neither reading has a usable row, since no rows is not "no difference" |
+
+### Code compared with the paper
+
+"Does the code do what the paper says?" takes three model requests: the lead's, then the two
+readers' at the same time. `code_reader` goes from each code line to the paper, `methods_reader`
+from each sentence to the code. Everything else is program code in
+[`compare.ts`](../packages/core/src/verifier/compare.ts):
+
+1. `buildPack` numbers the sentences and lines. Introduction, discussion and references are left
+   out by their headings. A copied block of code is named instead of printed only when it is equal
+   character for character, since a name left unchanged in a copy is a common error.
+2. `checkRow` drops ids that do not exist and looks for the words the reader copied. When they
+   stand in exactly one other place, the row is moved there; when they stand nowhere, in several
+   places or only inside a longer word, or a side that the verdict names is not quoted, it is
+   marked uncertain.
+3. `mergeRows` takes the union of both readings; nothing is voted out, and a second description on
+   the same place stays unless it quotes the same words and adds nothing. An uncertain description
+   is never added to a confirmed one. What one reading calls different and the other the same
+   becomes uncertain.
+4. `renderAnswer` and `reportOf` print the findings. Every quoted line and sentence is copied from
+   the files, never from the model; the short descriptions are the model's.
+
+| Finding | Report status |
+| - | - |
+| The code differs from the sentence, no doubt left by the checks | contradicted |
+| A step in the code that the paper does not describe; an unclear or uncertain finding | inconclusive |
+| A step in the paper that no code line does | unverifiable |
+
+A reading that failed, or stopped at the model's output limit, is named in the answer and in the
+report's summary, with what can be missing because of it.
+
+The checks prove that a quotation and a line number are real, not that the model read them
+correctly. Tables, figures and supplements are not in the paper's text, so differences that only
+they show are not found.
 
 The statistical functions are tested against closed-form values to 1e-9 relative
 (`apps/web/test/p-values.test.mts`) and t-test power against R's `pwr` to four decimals
