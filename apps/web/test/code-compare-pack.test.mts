@@ -135,6 +135,7 @@ test("no line is dropped silently", () => {
 });
 
 test("a short sentence with a heading's words is a sentence", () => {
+  assert.deepEqual(kept("Methods\nModels included age.\nWe measured blood pressure in every participant before breakfast."), ["Models included age.", "We measured blood pressure in every participant before breakfast."]);
   assert.deepEqual(kept("Methods\nSlow answers were removed and the two groups were compared.\nData were standardized."), ["Slow answers were removed and the two groups were compared.", "Data were standardized."]);
   assert.deepEqual(kept("Methods\nSlow answers were removed and the two groups were compared.\nParticipants fasted overnight."), ["Slow answers were removed and the two groups were compared.", "Participants fasted overnight."]);
 });

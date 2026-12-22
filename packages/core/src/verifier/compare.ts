@@ -201,6 +201,8 @@ export function selectSentences(paper: PaperDocument): { kept: Sentence[]; left:
           continue;
         }
       }
+      // "Models included age." has the first word of a heading; as a sentence of its own it can be cited.
+      if (unused.endsWith(".") && !headingNumber(unused) && unused.split(" ").length >= 3) push(unused, "");
       unused = "";
       for (const text of splitSentences(t)) push(text, sub, isProse(t));
     }
@@ -575,14 +577,13 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     if (j < 0) j = after.findIndex(isDash);
     const two = j < 0 ? null : idsIn(after[j]!, true);
     const tail = after.slice(j + 1);
-    // The printed line starts with its number, which a reader may copy; "D2 > 12" is code.
-    const cited = [...one.ids, ...(two?.ids ?? [])];
-    const words = (c: string[]) => (c.every(isDash) ? "" : c.join(" | ").replace(/^([A-S]\d+)\*?:?\s/, (all, id: string) => (cited.includes(id) ? "" : all)));
+    // The printed line starts with its number, which a reader may copy; "D2 > 12" is code. "none" can be the value of an option.
+    const words = (c: string[], ids: string[] = []) => (c.every((x) => isDash(x) && !(ids.length && /^none$/i.test(x))) ? "" : c.join(" | ").replace(/^([A-S]\d+)\*?:?\s/, (all, id: string) => (ids.includes(id) ? "" : all)));
     // Without a second id: the words, then the description.
     const [first, second, note] =
-      j < 0 ? [words(after.slice(0, -1)), "", after.at(-1) ?? ""]
-      : one.paper || tail.length < 3 ? [words(after.slice(0, j)), words(tail.slice(0, -1)), tail.at(-1) ?? ""]
-      : [words(after.slice(0, j)), words(tail.slice(0, 1)), tail.slice(1).join(" | ")];
+      j < 0 ? [words(after.slice(0, -1), one.ids), "", after.at(-1) ?? ""]
+      : one.paper || tail.length < 3 ? [words(after.slice(0, j), one.ids), words(tail.slice(0, -1), two?.ids), tail.at(-1) ?? ""]
+      : [words(after.slice(0, j), one.ids), words(tail.slice(0, 1), two?.ids), tail.slice(1).join(" | ")];
     const row: Row = {
       lines: (one.paper ? two?.ids : one.ids) ?? [],
       codeWords: one.paper ? second : first,
@@ -651,25 +652,33 @@ function closed(s: string): boolean {
   }
   return !open.length;
 }
-/** Code, then a remark of several words in brackets. */
-const REMARK = /^(.*[^\w.\s].*)\s\([\p{L}\p{N}'’,.;-]+(?:\s[\p{L}\p{N}'’,.;-]+)+\)$/u;
+/** Code, then a remark of several words in brackets; after a name the brackets would hold its arguments. */
+const REMARK = /^(.*(?:[)\]"'`]|(?<![\w.])\d[\d.]*))\s\([\p{L}\p{N}'’,.;-]+(?:\s[\p{L}\p{N}'’,.;-]+)+\)$/u;
+interface Pieces {
+  pieces: string[];
+  /** Whether each piece must stand in a line of its own: "sum(a) / sum(b)" is a division, "a = 1; / b = 2" is two lines. */
+  apart: boolean;
+}
 /**
  * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
  * them, pieces of several lines put together with ";", "/" or ",", or code before a remark in
- * brackets. Each way is the list of its pieces, all of which have to be in the cited lines.
+ * brackets. All pieces of one way have to be in the cited lines.
  */
-function piecesOf(cell: string): string[][] {
+function piecesOf(cell: string): Pieces[] {
   const spans = [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
   const lines = (x: string) => x.split(/;?\s+\/\s+|;\s+/);
-  const isLine = (x: string) => /[=(<]/.test(x); // "mean / sd" is a division, not two lines
-  const ways: Array<[string[], (x: string) => boolean]> = [
-    [spans, () => true],
-    [lines(cell), isLine],
-    [spans.flatMap(lines), isLine],
-    [cell.split(/[;,]\s+/), (x) => /[^\w.]/.test(x) && closed(x)],
-    [[REMARK.exec(cell)?.[1] ?? ""], () => true],
+  const any = () => true;
+  const ways: Array<[string[], boolean, (x: string) => boolean]> = [
+    [spans, false, any],
+    [lines(cell), true, any],
+    [spans.flatMap(lines), true, any],
+    [cell.split(/[;,]\s+/), false, (x) => /[^\w.]/.test(x) && closed(x)],
+    [[REMARK.exec(cell)?.[1] ?? ""], false, any],
   ];
-  return ways.map(([w, fits]) => ({ w: w.map((x) => x.trim()).filter(Boolean), fits })).filter(({ w, fits }) => w.length && w.every((x) => x.length > 2 && /\p{L}/u.test(x) && fits(x))).map(({ w }) => w.map(squeeze));
+  return ways
+    .map(([w, apart, fits]) => ({ pieces: w.map((x) => x.trim()).filter(Boolean), apart, fits }))
+    .filter(({ pieces, fits }) => pieces.length && pieces.every((x) => x.length > 2 && /\p{L}/u.test(x) && fits(x)))
+    .map(({ pieces, apart }) => ({ pieces: pieces.map(squeeze), apart }));
 }
 
 interface Index {
@@ -715,10 +724,12 @@ export function checkRow(row: Row, pack: Pack): Row | null {
     const stmts = new Set(r.lines.map((x) => at.line.get(x)!.stmt));
     const cited = pack.lines.filter((l) => stmts.has(l.stmt));
     const inStatement = (n: number, w: string) => holds(squeeze(cited.filter((l) => l.stmt === n).map((l) => l.code).join(" ")), w);
-    const own = cited.find((l) => holds(at.code.get(l.id)!, words));
-    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find((w) => w.every((x) => [...stmts].some((n) => inStatement(n, x))));
+    const lineOf = (w: string) => cited.find((l) => holds(at.code.get(l.id)!, w));
+    const own = lineOf(words);
+    const standing = ({ pieces: w, apart }: Pieces) => (apart ? new Set(w.map(lineOf).filter(Boolean)).size === w.length : w.every((x) => [...stmts].some((n) => inStatement(n, x))));
+    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing)?.pieces;
     // The line that holds the words comes first: the answer shows that one.
-    const first = own ?? (pieces && cited.find((l) => holds(at.code.get(l.id)!, pieces[0]!)));
+    const first = own ?? (pieces && lineOf(pieces[0]!));
     if (first) r.lines = [first.id, ...r.lines.filter((x) => x !== first.id)];
     if (!pieces) {
       const inComment = cited.some((l) => holds(squeeze(l.text), words));
@@ -829,22 +840,27 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
    * if both name the same or quote the same words, most of its words are there already; nearly all
    * of them when the two quote different words, since the two ends of a range are described alike.
    */
-  const adds = (a: string, b: string, sameFact = true) => {
+  const adds = (a: string, b: string, code: string, sameFact = true) => {
     const had = noteWords(a);
     const words = [...noteWords(b)];
     const numbers = numbersIn(a);
     const named = [...numbersIn(b)];
     if (named.some((n) => !numbers.has(n))) return true;
+    // "alpha is 2, not 1" and "beta is 2, not 1" about one call are two facts.
+    const options = [...code.matchAll(/([\p{L}_][\p{L}\p{N}_.]*)\s*(?:=(?!=)|<-)/gu)].map((m) => m[1]!);
+    const [inA, inB] = [a, b].map((note) => options.filter((o) => holds(note.toLowerCase(), o.toLowerCase())));
+    if (inA!.length && inB!.some((o) => !inA!.includes(o))) return true;
     return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);
   };
-  const withNote = (a: string, b: string, sameFact: boolean) => (!a || !b || a === b ? a || b : adds(a, b, sameFact) ? `${sentenceEnd(a)} Also: ${b}` : a);
+  const quotes = (a: Row, b: Row) => `${a.codeWords} ${b.codeWords}`;
+  const withNote = (a: Row, b: Row, sameFact: boolean) => (!a.note || !b.note || a.note === b.note ? a.note || b.note : adds(a.note, b.note, quotes(a, b), sameFact) ? `${sentenceEnd(a.note)} Also: ${b.note}` : a.note);
   const alikeSure = (a: Row, b: Row) => !a.doubts.length === !b.doubts.length;
 
   let findings: Finding[] = [];
   const join = (m: Finding, r: Row) => {
     const good = m.doubts.length && !r.doubts.length ? r : m;
     const both = alikeSure(m, r);
-    const note = both ? withNote(m.note, r.note, sameQuotes(m, r)) : good.note;
+    const note = both ? withNote(m, r, sameQuotes(m, r)) : good.note;
     Object.assign(m, {
       codeWords: good.codeWords,
       paperWords: good.paperWords,
@@ -866,12 +882,13 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
       return m !== undefined;
     };
     // An uncertain description that differs from a confirmed one is listed apart, as uncertain.
-    const fitting = (f: Finding, r: Row) => alikeSure(f, r) || !(f.doubts.length ? adds(r.note, f.note) : adds(f.note, r.note));
+    const fitting = (f: Finding, r: Row) => alikeSure(f, r) || !(f.doubts.length ? adds(r.note, f.note, quotes(f, r)) : adds(f.note, r.note, quotes(f, r)));
     for (const r of differing.filter((x) => x.from === from)) if (!place(r, (f) => oneFact(f, r) && fitting(f, r))) later.push(r);
     for (const r of later) {
       if (place(r, (f) => fitting(f, r))) continue;
-      const twin = findings.some((f) => f.by.includes(from) && onePlace(f, r) && oneFact(f, r) && plain(f.note) === plain(r.note));
+      const twin = findings.find((f) => f.by.includes(from) && onePlace(f, r) && oneFact(f, r) && plain(f.note) === plain(r.note));
       if (!twin) findings.push({ ...r, by: [from], near: [] });
+      else if (twin.doubts.length && !r.doubts.length) join(twin, r);
     }
   }
 
@@ -884,7 +901,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
       !x.by.includes(f.from) &&
       (f.verdict === "NOT_IN_CODE" ? share(f, x) && sameQuote(plain(f.paperWords), plain(x.paperWords)) : f.verdict === "NOT_IN_PAPER" && meet(f, x) && sameQuote(squeeze(f.codeWords), squeeze(x.codeWords)));
     const d = f.verdict === "DIFFERENT" || f.doubts.length ? undefined : findings.find((x) => twin(x) && !x.doubts.length);
-    if (d) Object.assign(d, { note: withNote(d.note, f.note, true), small: d.small && f.small });
+    if (d) Object.assign(d, { note: withNote(d, f, true), small: d.small && f.small });
     return !d;
   });
 
