@@ -54,6 +54,8 @@ export interface Row {
   paperWords: string;
   note: string;
   verdict: Verdict;
+  /** The reader says that no reported result changes by it. */
+  small: boolean;
   from: Direction;
   /** Ids the check replaced, as "A58 -> A72". */
   fixed: string[];
@@ -485,12 +487,16 @@ const VERDICT = "SAME|DIFFERENT|NOT[ _-]IN[ _-](?:THE[ _-])?(?:PAPER|CODE)|UNCLE
 const VERDICT_ONLY = new RegExp(`^(${VERDICT})$`, "i");
 /** A verdict with a remark after it. In capitals only: a description can start with "different". */
 const VERDICT_FIRST = new RegExp(`^(${VERDICT})(?![\\w-])`);
+/** "SMALL DIFFERENT", "DIFFERENT, SMALL" or "DIFFERENT (small)". */
+const SMALL = new RegExp(`^SMALL[ _:,-]+(?=(?:${VERDICT})(?![\\w-]))|^(?:${VERDICT})[ ,:(-]+SMALL\\)?$`, "i");
 const isDash = (c: string) => /^(?:[-–—]*|none|n\/a)$/i.test(c);
 
-function verdictIn(cell: string): Verdict | null {
+function verdictIn(cell: string): { verdict: Verdict; small: boolean } | null {
   const c = cell.replace(/[*`]/g, "").trim().replace(/^verdict:?\s+/i, "").replace(/[.:]$/, "");
-  const m = VERDICT_ONLY.exec(c) ?? VERDICT_FIRST.exec(c);
-  return m ? (m[1]!.toUpperCase().replace(/[ -]/g, "_").replace("_THE_", "_") as Verdict) : null;
+  const small = SMALL.test(c);
+  const own = small ? c.replace(/^SMALL[ _:,-]+|[ ,:(-]+SMALL\)?$/gi, "") : c;
+  const m = VERDICT_ONLY.exec(own) ?? VERDICT_FIRST.exec(own);
+  return m ? { verdict: m[1]!.toUpperCase().replace(/[ -]/g, "_").replace("_THE_", "_") as Verdict, small } : null;
 }
 
 /** Longest range read as every line in it; of a longer one only the two ends count, so it does not pass for a comparison of them all. */
@@ -554,7 +560,7 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
     const cells = (spaced.length > 2 ? spaced : line.split("|")).map((c) => c.replaceAll("\0", "\\|").trim());
     // The last cell, or one in capitals before a remark in a column of its own.
     const end = verdictIn(cells.at(-1)!) ? cells.length - 1 : cells.findLastIndex((c) => c === c.toUpperCase() && verdictIn(c) !== null);
-    const verdict = end < 0 ? null : verdictIn(cells[end]!);
+    const { verdict, small } = (end < 0 ? null : verdictIn(cells[end]!)) ?? { verdict: null, small: false };
     const own = end < 0 ? cells : end ? cells.slice(0, end) : cells.slice(1);
     const at = own.findIndex((c, i) => idsIn(c, i === 0) !== null);
     if (at < 0) {
@@ -584,6 +590,7 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
       paperWords: one.paper ? first : second,
       note: isDash(note) || verdict === "SAME" ? "" : note.replace(/\*\*/g, ""),
       verdict: verdict ?? "UNCLEAR",
+      small,
       from,
       fixed: [],
       doubts: [],
@@ -844,6 +851,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
       lines: both ? union(m.lines, r.lines) : good.lines,
       sentences: both ? union(m.sentences, r.sentences) : good.sentences,
       doubts: good.doubts,
+      small: both ? m.small && r.small : good.small,
       fixed: union(m.fixed, r.fixed),
       note,
       by: union(m.by, [r.from]),
@@ -876,7 +884,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
       !x.by.includes(f.from) &&
       (f.verdict === "NOT_IN_CODE" ? share(f, x) && sameQuote(plain(f.paperWords), plain(x.paperWords)) : f.verdict === "NOT_IN_PAPER" && meet(f, x) && sameQuote(squeeze(f.codeWords), squeeze(x.codeWords)));
     const d = f.verdict === "DIFFERENT" || f.doubts.length ? undefined : findings.find((x) => twin(x) && !x.doubts.length);
-    if (d) d.note = withNote(d.note, f.note, true);
+    if (d) Object.assign(d, { note: withNote(d.note, f.note, true), small: d.small && f.small });
     return !d;
   });
 
@@ -972,12 +980,12 @@ const quoteOf = (s: Sentence, max: number) => `${s.heading}: “${start(s.text, 
 
 /** Sorted as the answer lists them. */
 function groupsOf(findings: Finding[]) {
-  const sure = (v: Verdict) => findings.filter((f) => f.verdict === v && !f.doubts.length);
-  return { different: sure("DIFFERENT"), extra: sure("NOT_IN_PAPER"), check: findings.filter((f) => f.verdict === "UNCLEAR" || f.doubts.length), gone: sure("NOT_IN_CODE") };
+  const sure = (v: Verdict, small = false) => findings.filter((f) => f.verdict === v && !f.doubts.length && f.small === small);
+  return { different: sure("DIFFERENT"), extra: sure("NOT_IN_PAPER"), small: [...sure("DIFFERENT", true), ...sure("NOT_IN_PAPER", true)], check: findings.filter((f) => f.verdict === "UNCLEAR" || f.doubts.length), gone: [...sure("NOT_IN_CODE"), ...sure("NOT_IN_CODE", true)] };
 }
 
 const headline = (g: ReturnType<typeof groupsOf>) =>
-  `${count(g.different.length, "difference")} found between the code and the paper, ${count(g.extra.length, "step")} in the code that the paper does not describe${g.check.length ? `, ${count(g.check.length, "point")} to check yourself` : ""}.`;
+  `${count(g.different.length, "difference")} found between the code and the paper, ${count(g.extra.length, "step")} in the code that the paper does not describe${g.small.length ? `, ${count(g.small.length, "small point")}` : ""}${g.check.length ? `, ${count(g.check.length, "point")} to check yourself` : ""}.`;
 const NO_PROOF = "A step not listed here is not a confirmed match.";
 /** What the answer cannot show when one reading is missing. */
 const MISSING: Record<Direction, string> = {
@@ -1029,6 +1037,7 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
     ...gaps(state),
     ...part("The code differs from the paper", g.different),
     ...part("In the code, not described in the paper", g.extra),
+    ...part("Small: true as the model reads it, but no reported result should change by it", g.small),
     ...part("Less certain, check these yourself", g.check),
     ...(gone.length ? [`**Described, but not in the attached code** (it may have been done elsewhere): ${gone.slice(0, MAX_LISTED).map((x) => `“${start(byId.get(x)!.text, 120)}”`).join("; ")}${more(gone)}`] : []),
     last.join(" "),
@@ -1044,7 +1053,7 @@ export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
     const quote = cut(l.text.trim(), 300);
     return `${l.path} line ${l.line}${quote ? `: ${quote}` : ""}`;
   };
-  const verdicts = [...g.different, ...g.extra, ...g.check, ...g.gone].map((f, i) => {
+  const verdicts = [...g.different, ...g.extra, ...g.small, ...g.check, ...g.gone].map((f, i) => {
     const sentence = f.sentences.length ? byId.get(f.sentences[0]!)! : null;
     const line = f.lines.length ? byLine.get(f.lines[0]!)! : null;
     const why = f.note || (f.verdict === "NOT_IN_CODE" ? "No line of the attached code does this; it may have been done elsewhere." : "See the quoted line.");
@@ -1052,7 +1061,7 @@ export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
       claim_id: `C${i + 1}`,
       claim: f.verdict !== "NOT_IN_PAPER" && sentence ? start(sentence.text, 300) : `Step in the code: ${start(line!.text.trim(), 160)}`,
       status: statusOf(f),
-      rationale: f.doubts.length ? `${sentenceEnd(why)} Not certain: ${f.doubts.join("; ")}.` : why,
+      rationale: f.doubts.length ? `${sentenceEnd(why)} Not certain: ${f.doubts.join("; ")}.` : f.small ? `${sentenceEnd(why)} Small: no reported result should change by it.` : why,
       evidence: [...f.lines.slice(0, 3).map((x) => cite(byLine.get(x)!)), ...f.sentences.slice(0, 2).map((x) => `${byId.get(x)!.heading}: “${cut(byId.get(x)!.text, 300)}”`)],
     };
   });
