@@ -662,7 +662,7 @@ const REMARK = /^(.*(?:[^\w.\s]|(?<![\w.])(?:\d[\d.]*|TRUE|FALSE|True|False|None
 const uncut = (s: string) => !/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ""));
 /**
  * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
- * them, pieces of several lines put together with ";", "; /", "…" or ",", or code before a remark in
+ * them, pieces of several lines put together with ";", "; /" or ",", or code before a remark in
  * brackets. All pieces of one way have to be in the cited lines. "/" alone is a division.
  */
 function piecesOf(cell: string): string[][] {
@@ -673,7 +673,6 @@ function piecesOf(cell: string): string[][] {
     [spans, any],
     [statements(cell), uncut],
     [spans.flatMap(statements), uncut],
-    [cell.split(/…|\.{3,}/), any],
     [cell.split(/[;,]\s+/), (x) => /[^\w.]/.test(x) && closed(x) && uncut(x)],
     [[REMARK.exec(cell)?.[1] ?? ""], any],
   ];
@@ -684,33 +683,35 @@ function piecesOf(cell: string): string[][] {
 }
 
 const NEGATION = /^(?:not?|nor|never|neither|without|except|excluding|unless|only)$/;
-const wordsOf = (s: string) => s.match(/[\p{L}\p{N}_]+(?:\.\d+)*/gu) ?? [];
+/** Words and numbers, with the signs that change what a number says. */
+const wordsOf = (s: string) => s.match(/[\p{L}\p{N}_]+(?:\.\d+)*|[<>≤≥=≠±%]|-(?=[\d.])/gu) ?? [];
 /**
  * The sentences a quotation is put together from, or null. A model asked to copy one passage often
  * leaves words out or joins passages of several sentences. Each part must be three words or more
- * in a row, copied as they stand, and a word that turns the meaning round may not be left out
- * between two parts. The page shows the whole sentences, so what was left out can be read there.
+ * in a row, copied as they stand and in the order of their sentence, and a word that turns the
+ * meaning round may not be left out between two parts. The page shows the whole sentences, so what was left out can be read there.
  */
 function partsOf(said: string, sentences: Array<[id: string, text: string]>): string[] | null {
   const words = wordsOf(said);
   const texts = sentences.map(([id, text]) => ({ id, words: wordsOf(text) }));
-  const from = (i: number, left: number, last: { id: string; end: number } | null): string[] | null => {
+  const from = (i: number, left: number, ends: Map<string, number>): string[] | null => {
     if (i === words.length) return [];
     if (!left) return null;
     for (const t of texts) {
-      for (let at = 0; at < t.words.length; at++) {
+      const end = ends.get(t.id);
+      for (let at = end ?? 0; at < t.words.length; at++) {
         let n = 0;
         while (i + n < words.length && t.words[at + n] === words[i + n]) n++;
-        if (n < 3 || (last?.id === t.id && t.words.slice(last.end, at).some((w) => NEGATION.test(w)))) continue;
+        if (n < 3 || (end !== undefined && t.words.slice(end, at).some((w) => NEGATION.test(w)))) continue;
         for (let take = n; take >= 3; take--) {
-          const rest = from(i + take, left - 1, { id: t.id, end: at + take });
+          const rest = from(i + take, left - 1, new Map(ends).set(t.id, at + take));
           if (rest) return [t.id, ...rest];
         }
       }
     }
     return null;
   };
-  return from(0, 4, null);
+  return from(0, 4, new Map());
 }
 
 interface Index {
@@ -759,7 +760,9 @@ export function checkRow(row: Row, pack: Pack): Row | null {
     const lineOf = (w: string) => cited.find((l) => holds(at.code.get(l.id)!, w));
     const own = lineOf(words);
     const standing = (w: string[]) => w.every((x) => [...stmts].some((n) => inStatement(n, x)));
-    const pieces = own || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing);
+    // Parts around "…" can stand in several cited lines, in the order of the file.
+    const across = /…|\.{3}/.test(words) && holds(squeeze(cited.map((l) => l.code).join(" ")), words);
+    const pieces = own || across || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing);
     // The line that holds the words comes first: the answer shows that one.
     const first = own ?? (pieces && lineOf(pieces[0]!));
     if (first) r.lines = [first.id, ...r.lines.filter((x) => x !== first.id)];
@@ -776,15 +779,18 @@ export function checkRow(row: Row, pack: Pack): Row | null {
 
   const said = quoted(plain(row.paperWords).replace(/[.,;:]$/, ""));
   const stated = said ? r.sentences.find((x) => holds(at.said.get(x)!, said, true)) : undefined;
-  // As for the lines, the sentence that holds the words comes first.
-  const parts = said && !stated ? partsOf(said, r.sentences.map((x) => [x, at.said.get(x)!])) : null;
-  if (stated ?? parts) r.sentences = [...new Set([...(stated ? [stated] : parts!), ...r.sentences])];
+  // As for the lines, the sentence that holds the words comes first. Where no code does what is
+  // quoted, each sentence with a part of the quotation is listed, and no other.
+  const others = r.verdict === "NOT_IN_CODE" ? [] : r.sentences;
+  if (stated) r.sentences = [...new Set([stated, ...others])];
   else if (said) {
     const hits = said.length >= 15 && said.split(" ").length >= 3 ? pack.sentences.filter((s) => holds(at.said.get(s.id)!, said, true)) : [];
+    const parts = hits.length === 1 ? null : partsOf(said, r.sentences.map((x) => [x, at.said.get(x)!]));
     if (hits.length === 1) {
       r.fixed.push(`${row.sentences[0] ?? "-"} -> ${hits[0]!.id}`);
       r.sentences = [hits[0]!.id];
-    } else r.doubts.push("the model quoted words that are not in this sentence");
+    } else if (parts) r.sentences = [...new Set([...parts, ...others])];
+    else r.doubts.push("the model quoted words that are not in this sentence");
   }
 
   r.lines = r.lines.filter((x) => !at.line.get(x)!.comment);
@@ -1075,7 +1081,7 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
   };
   const g = groupsOf(merged.findings);
   // Several facts of one sentence can be missing from the code; the sentence is printed once.
-  const gone = [...new Set(g.gone.map((f) => f.sentences[0]!))];
+  const gone = [...new Set(g.gone.flatMap((f) => f.sentences))];
   const part = (title: string, all: Finding[]) => (all.length ? [`**${title}**`, all.map(item).join("\n")] : []);
   const listedStmts = new Set<number>();
   const open = merged.open.filter((l) => !listedStmts.has(l.stmt) && listedStmts.add(l.stmt));

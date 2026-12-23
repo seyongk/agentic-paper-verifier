@@ -271,7 +271,8 @@ from each sentence to the code. Everything else is program code in
    stand in exactly one other place, the row is moved there; when they stand nowhere, in several
    places or only inside a longer word, or a side that the verdict names is not quoted, it is
    marked uncertain. A quotation put together from several lines holds when each piece stands in
-   the cited lines.
+   the cited lines. One of the paper may leave words out or join cited sentences: each part has to
+   be three words in a row, in the order of its sentence, with no negation left out between parts.
 3. `mergeRows` takes the union of both readings; nothing is voted out, and a second description on
    the same place stays unless it quotes the same words and adds nothing. An uncertain description
    is never added to a confirmed one. What one reading calls different and the other the same
