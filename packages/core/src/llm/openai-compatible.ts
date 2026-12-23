@@ -250,7 +250,7 @@ function withEfficientMode(messages: ChatMessage[]): ChatMessage[] {
 }
 
 function withNotes(messages: ChatMessage[], notes: string, hasTools: boolean): ChatMessage[] {
-  const text = `Your notes so far, cut off before you answered:\n${notes}\n\nStop thinking and give your complete answer now, in the form you were asked for${hasTools ? ", or call the tool you need" : ""}. Use these notes, and the messages above for what they do not cover.`;
+  const text = `Your notes so far, cut off before you answered:\n${notes}\n\nStop thinking and give your complete answer now, in the form you were asked for${hasTools ? ", or call the tool you need" : ""}. Use these notes, and the messages above for what they do not cover. The notes shorten and reword: copy every quotation, name and number from the messages above, word for word.`;
   const last = messages.at(-1);
   // Some chat templates refuse two user turns in a row.
   if (last?.role === "user") return [...messages.slice(0, -1), { role: "user", content: `${last.content}\n\n${text}` }];
