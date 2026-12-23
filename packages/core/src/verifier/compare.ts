@@ -662,7 +662,7 @@ const REMARK = /^(.*(?:[^\w.\s]|(?<![\w.])(?:\d[\d.]*|TRUE|FALSE|True|False|None
 const uncut = (s: string) => !/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ""));
 /**
  * The ways a cell of code can hold more than one quotation: spans in backticks with a remark around
- * them, pieces of several lines put together with ";", "; /" or ",", or code before a remark in
+ * them, pieces of several lines put together with ";", "; /", "…" or ",", or code before a remark in
  * brackets. All pieces of one way have to be in the cited lines. "/" alone is a division.
  */
 function piecesOf(cell: string): string[][] {
@@ -673,6 +673,7 @@ function piecesOf(cell: string): string[][] {
     [spans, any],
     [statements(cell), uncut],
     [spans.flatMap(statements), uncut],
+    [cell.split(/…|\.{3,}/), any],
     [cell.split(/[;,]\s+/), (x) => /[^\w.]/.test(x) && closed(x) && uncut(x)],
     [[REMARK.exec(cell)?.[1] ?? ""], any],
   ];
@@ -680,6 +681,36 @@ function piecesOf(cell: string): string[][] {
     .map(([w, fits]) => ({ pieces: w.map((x) => x.trim()).filter(Boolean), fits }))
     .filter(({ pieces, fits }) => pieces.length && pieces.every((x) => x.length > 2 && /\p{L}/u.test(x) && fits(x)))
     .map(({ pieces }) => pieces.map(squeeze));
+}
+
+const NEGATION = /^(?:not?|nor|never|neither|without|except|excluding|unless|only)$/;
+const wordsOf = (s: string) => s.match(/[\p{L}\p{N}_]+(?:\.\d+)*/gu) ?? [];
+/**
+ * The sentences a quotation is put together from, or null. A model asked to copy one passage often
+ * leaves words out or joins passages of several sentences. Each part must be three words or more
+ * in a row, copied as they stand, and a word that turns the meaning round may not be left out
+ * between two parts. The page shows the whole sentences, so what was left out can be read there.
+ */
+function partsOf(said: string, sentences: Array<[id: string, text: string]>): string[] | null {
+  const words = wordsOf(said);
+  const texts = sentences.map(([id, text]) => ({ id, words: wordsOf(text) }));
+  const from = (i: number, left: number, last: { id: string; end: number } | null): string[] | null => {
+    if (i === words.length) return [];
+    if (!left) return null;
+    for (const t of texts) {
+      for (let at = 0; at < t.words.length; at++) {
+        let n = 0;
+        while (i + n < words.length && t.words[at + n] === words[i + n]) n++;
+        if (n < 3 || (last?.id === t.id && t.words.slice(last.end, at).some((w) => NEGATION.test(w)))) continue;
+        for (let take = n; take >= 3; take--) {
+          const rest = from(i + take, left - 1, { id: t.id, end: at + take });
+          if (rest) return [t.id, ...rest];
+        }
+      }
+    }
+    return null;
+  };
+  return from(0, 4, null);
 }
 
 interface Index {
@@ -746,7 +777,8 @@ export function checkRow(row: Row, pack: Pack): Row | null {
   const said = quoted(plain(row.paperWords).replace(/[.,;:]$/, ""));
   const stated = said ? r.sentences.find((x) => holds(at.said.get(x)!, said, true)) : undefined;
   // As for the lines, the sentence that holds the words comes first.
-  if (stated) r.sentences = [stated, ...r.sentences.filter((x) => x !== stated)];
+  const parts = said && !stated ? partsOf(said, r.sentences.map((x) => [x, at.said.get(x)!])) : null;
+  if (stated ?? parts) r.sentences = [...new Set([...(stated ? [stated] : parts!), ...r.sentences])];
   else if (said) {
     const hits = said.length >= 15 && said.split(" ").length >= 3 ? pack.sentences.filter((s) => holds(at.said.get(s.id)!, said, true)) : [];
     if (hits.length === 1) {
