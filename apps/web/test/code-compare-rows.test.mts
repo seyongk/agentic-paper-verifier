@@ -564,11 +564,18 @@ test("a quotation of a sentence may leave words out, but none that turns it roun
     "older than 70 years were excluded from all later analyses", // another number
     "Participants older were excluded from", // too few words in a row
     "older than 65 years were removed from all later analyses", // another word
+    "Participants older than 65 years (n > 12, see Table 1) were excluded", // another sign
+    "excluded from all later analyses, participants older than 65 years", // another order
   ])
     assert.equal(doubts(said).length, 1, said);
   assert.equal(doubts("older than 65 years ... before the mixed model was fitted", "S1").length, 1, "a sentence that is not cited");
   assert.deepEqual(doubts("older than 65 years", "S1", "d[d$age ... lmer(log(rt)"), [], "parts of two cited lines");
   assert.equal(doubts("older than 65 years", "S1", "d[d$age ... glm(log(rt)").length, 1);
+  assert.equal(doubts("older than 65 years", "S1", "lmer( ... log(rt) ... d[d$age").length, 1, "parts in another order");
+  const gone = compareTexts({ paper_to_code: "S1-S2 | older than 65 years ... answers were not log transformed | - | - | neither is done | NOT_IN_CODE" }, pack).answer;
+  assert.match(gone, /“Participants older than 65[^“]*”; “The remaining answers/, "each sentence with a part is listed");
+  const moved = checkRow(parseRows("A1 | d$age < 70 | S1 | answers were not log transformed | the two differ | DIFFERENT", "code_to_paper").rows[0]!, pack)!;
+  assert.deepEqual([moved.sentences, moved.doubts], [["S2"], []], "the one sentence that holds all of the words is preferred");
   const shown = checkRow(parseRows("A1 | d$age < 70 | S1-S2 | answers were not log transformed ... the mixed model was fitted | the two differ | DIFFERENT", "code_to_paper").rows[0]!, pack)!;
   assert.equal(shown.sentences[0], "S2", "the sentence that holds the words comes first");
 });
