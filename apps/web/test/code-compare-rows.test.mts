@@ -548,3 +548,27 @@ test("a number after a line's number is told from a list of lines", () => {
   assert.equal(rest("Line 4 and 5 use the mean"), "# use the mean");
   assert.equal(rest("Line 4-line 5, lines 4, 5 and 6"), "#, #");
 });
+
+test("a quotation of a sentence may leave words out, but none that turns it round", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nParticipants older than 65 years (n = 12, see Table 1) were excluded from all later analyses. The remaining answers were not log transformed before the mixed model was fitted."),
+    code: [{ path: "a.R", language: "r", content: "d <- d[d$age < 70, ]\nfit <- lmer(log(rt) ~ group + (1 | id), data = d)" }],
+  };
+  const pack = buildPack(paper);
+  const doubts = (said: string, ids = "S1-S2", code = "d[d$age < 70") => checkRow(parseRows(`A1-A2 | ${code} | ${ids} | ${said} | the two differ | DIFFERENT`, "code_to_paper").rows[0]!, pack)!.doubts;
+  assert.deepEqual(doubts("Participants older than 65 years were excluded from all later analyses"), [], "words in the middle are left out");
+  assert.deepEqual(doubts("older than 65 years ... before the mixed model was fitted"), [], "parts of two cited sentences");
+  assert.deepEqual(doubts("before the mixed model was fitted, older than 65 years"), []);
+  for (const said of [
+    "remaining answers were log transformed before", // "not" is left out
+    "older than 70 years were excluded from all later analyses", // another number
+    "Participants older were excluded from", // too few words in a row
+    "older than 65 years were removed from all later analyses", // another word
+  ])
+    assert.equal(doubts(said).length, 1, said);
+  assert.equal(doubts("older than 65 years ... before the mixed model was fitted", "S1").length, 1, "a sentence that is not cited");
+  assert.deepEqual(doubts("older than 65 years", "S1", "d[d$age ... lmer(log(rt)"), [], "parts of two cited lines");
+  assert.equal(doubts("older than 65 years", "S1", "d[d$age ... glm(log(rt)").length, 1);
+  const shown = checkRow(parseRows("A1 | d$age < 70 | S1-S2 | answers were not log transformed ... the mixed model was fitted | the two differ | DIFFERENT", "code_to_paper").rows[0]!, pack)!;
+  assert.equal(shown.sentences[0], "S2", "the sentence that holds the words comes first");
+});
