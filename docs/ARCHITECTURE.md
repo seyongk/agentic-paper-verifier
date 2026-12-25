@@ -271,13 +271,16 @@ from each sentence to the code. Everything else is program code in
    places or only inside a longer word, or a side that the verdict names is not quoted, it is
    marked uncertain. A quotation put together from several lines holds when each piece stands in
    the cited lines. One of the paper may shorten a sentence (five words or more, in its order) or
-   join cited sentences (parts of three words in a row or more), but leave out no negation and no
-   number next to one it quotes.
+   join cited sentences (parts of three words in a row or more), but leave out no negation, no
+   term of a formula, and no number when it quotes one next to the gap or after it.
 3. `mergeRows` takes the union of both readings; nothing is voted out, and a second description on
    the same place stays unless it quotes the same words and adds nothing. An uncertain description
    is never added to a confirmed one. What one reading calls different and the other the same
-   becomes uncertain, unless a confirmed row of that other reading reports it too. A reader can mark a finding as small, when no reported result can change by
-   it; it is listed after the others, unless the other reading reports it without that mark.
+   becomes uncertain, unless a confirmed row of that other reading reports it too, and does not
+   count as a match. "Not in the paper" or "not in the code" is taken up by a difference about the
+   same quoted words; a place or sentence that only the first one names stays listed, or its line
+   counts as not compared. A reader can mark a finding as small, when no reported result can change
+   by it; it is listed after the others, unless the other reading reports it without that mark.
 4. `renderAnswer` and `reportOf` print the findings. Every quoted line and sentence is copied from
    the files, never from the model; the short descriptions are the model's.
 
@@ -288,7 +291,7 @@ from each sentence to the code. Everything else is program code in
 | A step in the paper that no code line does | unverifiable |
 
 A reading that failed, or stopped at the model's output limit, is named in the answer and in the
-report's summary, with what can be missing because of it.
+report's summary, with what can be missing because of it. So are rows that could not be read.
 
 The checks prove that a quotation and a line number are real, not that the model read them
 correctly. Tables, figures and supplements are not in the paper's text, so differences that only
