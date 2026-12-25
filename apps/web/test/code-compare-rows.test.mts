@@ -222,7 +222,7 @@ const BOTH = {
 test("both readings are joined without losing or doubling a finding", () => {
   const { findings, same, open, missing } = compareTexts(BOTH, PACK);
   assert.deepEqual(findings.map((f) => [f.verdict, f.lines[0] ?? "", f.by.length]), [["DIFFERENT", "A3", 2], ["DIFFERENT", "A4", 1], ["DIFFERENT", "A5", 2], ["DIFFERENT", "A7", 1], ["NOT_IN_PAPER", "A11", 1], ["NOT_IN_CODE", "", 1]]);
-  assert.deepEqual([same.length, missing], [2, []]);
+  assert.deepEqual([same.length, missing], [1, []], "S2 and A4, which the other reading calls different, are no match");
   assert.match(findings[2]!.note, /the code runs a t test\. Also: equal variances are assumed/, "a second description that says something else is kept");
   assert.doesNotMatch(findings[0]!.note, /Also/);
   assert.deepEqual(open.map((l) => l.id), ["A10"]);
@@ -454,7 +454,7 @@ test("\"not in the paper\" is looked up in the parts the readers did not get", (
 
 test("the answer, in order", () => {
   const { answer } = compareTexts(BOTH, PACK);
-  const parts = ["3 differences found between the code and the paper, 1 step in the code that the paper does not describe, 1 described step not found in the code, 1 point to check yourself.", "**The code differs from the paper**", "1. moths.R line 3:", "2. moths.R lines 5-6:", "3. moths.R line 7:", "**In the code, not described in the paper**", "**Less certain, check these yourself**", "**Described, but not in the attached code** (it may have been done elsewhere): “Two raters scored each photograph of a moth.”", "2 steps were read as the same in both. Not compared: moths.R line 10."];
+  const parts = ["3 differences found between the code and the paper, 1 step in the code that the paper does not describe, 1 described step not found in the code, 1 point to check yourself.", "**The code differs from the paper**", "1. moths.R line 3:", "2. moths.R lines 5-6:", "3. moths.R line 7:", "**In the code, not described in the paper**", "**Less certain, check these yourself**", "**Described, but not in the attached code** (it may have been done elsewhere): “Two raters scored each photograph of a moth.”", "1 step was read as the same in both. Not compared: moths.R line 10."];
   parts.reduce((from, p) => {
     const at = answer.indexOf(p, from);
     assert.ok(at >= 0, p);
@@ -651,4 +651,93 @@ test("a quotation of a sentence may leave words out, but none that turns it roun
   assert.deepEqual([moved.sentences, moved.doubts], [["S2"], []], "the one sentence that holds all of the words is preferred");
   const shown = checkRow(parseRows("A1 | d$age < 70 | S1-S2 | answers were not log transformed ... the mixed model was fitted | the two differ | DIFFERENT", "code_to_paper").rows[0]!, pack)!;
   assert.equal(shown.sentences[0], "S2", "the sentence that holds the words comes first");
+});
+
+test("a quotation does not take a number from another part of its sentence, or a part of a longer number or name", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nWe set alpha at 0.05 and beta to 0.20 before the study. We retained 1,200 participants for the later analysis. Groups were compared with pairwise t tests. The two raters excluded trials shorter than two seconds and longer than five seconds from all 40 sessions."),
+    code: [
+      { path: "a.R", language: "r", content: "alpha <- 0.05\nd <- d[1:1200, ]\npairwise.t.test(x, group)" },
+      { path: "b.py", language: "python", content: "stats.ttest_ind(x, y)" },
+    ],
+  };
+  const pack = buildPack(paper);
+  const doubts = (r: string) => checkRow(parseRows(`${r} | the two differ | DIFFERENT`, "code_to_paper").rows[0]!, pack)!.doubts.length;
+  assert.equal(doubts("A1 | alpha <- 0.05 | S1 | We set alpha to 0.20"), 1, "0.20 is beta's");
+  assert.equal(doubts("A1 | alpha <- 0.05 | S1 | We set alpha ... to 0.20"), 1);
+  assert.equal(doubts("A1 | alpha <- 0.05 | S1 | We set alpha at 0.05 before the study"), 1, "a number left out next to a number is not told apart, so the reader is asked to look");
+  assert.equal(doubts("A2 | d[1:1200, ] | S2 | 200 participants for the later analysis"), 1, "200 is not in 1,200");
+  assert.equal(doubts("A2 | d[1:1200, ] | S2 | 1,200 participants for the later analysis"), 0);
+  assert.equal(doubts("A2 | d[1:1200, ] | S4 | excluded trials shorter than five seconds"), 1, "a number word is a number");
+  assert.equal(doubts("A2 | d[1:1200, ] | S4 | The raters excluded trials from all 40 sessions"), 0, "but no reading of a number in digits");
+  assert.equal(doubts("A3 | t.test(x, group) | S3 | Groups were compared with pairwise t tests"), 1, "a dot is part of a name in R");
+  assert.equal(doubts("A3 | pairwise.t.test(x, group) | S3 | Groups were compared with pairwise t tests"), 0);
+  assert.equal(doubts("B1 | ttest_ind(x, y) | S3 | Groups were compared with pairwise t tests"), 0, "and stands before one in Python");
+});
+
+test("a step at two places stays listed for the place the other reading does not name", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nModels were trained on the raw values of age. Accuracy was measured on held-out people."),
+    code: [{ path: "a.R", language: "r", content: "train$age <- scale(train$age)\ntest$age <- scale(test$age)\nfit <- lm(y ~ age, data = train)" }],
+  };
+  const pack = buildPack(paper);
+  const answer = (lines: string) =>
+    compareTexts({ code_to_paper: `${lines} | scale( | - | - | age is standardized | NOT_IN_PAPER`, paper_to_code: "S1 | raw values of age | A1 | scale( | age is standardized, not raw | DIFFERENT" }, pack).answer;
+  assert.match(answer("A1, A2"), /1 difference found between the code and the paper, 1 step in the code that the paper does not describe/);
+  assert.match(answer("A1, A2"), /a\.R line 2/);
+  assert.match(answer("A1, A3"), /1 difference found between the code and the paper, 0 steps/, "a line named for context is no place of its own");
+  assert.match(answer("A1, A3"), /Not compared: a\.R line/, "but it is not called compared either");
+});
+
+test("a finding written as prose is counted as left out, whichever comes first, and code keeps its signs", () => {
+  for (const l of ["- DIFFERENT: A4 uses log(d$mass), whereas S2 specifies base 10 logarithm.", "A4 uses log(d$mass), whereas S2 specifies base 10 logarithm: DIFFERENT"]) assert.equal(parseRows(l, "code_to_paper").bad.length, 1, l);
+  assert.equal(parseRows("The verdicts are SAME, DIFFERENT, NOT_IN_PAPER or UNCLEAR.", "code_to_paper").bad.length, 0);
+  const note = (n: string) => row(`A4 | log(d$mass) | S2 | base 10 logarithm | ${n} | DIFFERENT`).note;
+  assert.equal(note("the code computes sd**2 and n**2, the paper sd"), "the code computes sd**2 and n**2, the paper sd");
+  assert.equal(note("the code takes the **natural** logarithm"), "the code takes the natural logarithm");
+});
+
+test("signs of a formula and of an assignment are part of a quotation", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nWe fitted the model y ~ age + treatment to all of the data. Missing values were imputed using the median. Continuous variables were standardized before fitting."),
+    code: [{ path: "a.R", language: "r", content: "z <- 2\nx[is.na(x)] <- mean(x)\nfit <- lm(y ~ age + treatment)" }],
+  };
+  const pack = buildPack(paper);
+  const doubts = (r: string) => checkRow(parseRows(`${r} | the two differ | DIFFERENT`, "code_to_paper").rows[0]!, pack)!.doubts.length;
+  assert.equal(doubts("A1 | z < -2 | S1 | We fitted the model y ~ age + treatment"), 1, "an assignment is no comparison");
+  assert.equal(doubts("A1 | z<-2 | S1 | We fitted the **model** y ~ age + treatment"), 0);
+  assert.equal(doubts("A3 | lm(y ~ age + treatment) | S1 | We fitted the model y ~ age * treatment"), 1);
+  assert.equal(doubts("A3 | lm(y ~ age + treatment) | S1 | We fitted the model y ~ age to all of the data"), 1, "a term is left out");
+
+  const { answer, report } = compareTexts(
+    {
+      code_to_paper: "A2 | mean(x) | S2 | imputed using the median | the mean is used | DIFFERENT\nDIFFERENT: A3 has no weights",
+      paper_to_code: "S2-S3 | imputed using the median ... Continuous variables were standardized | - | - | neither is done as described | NOT_IN_CODE",
+    },
+    pack,
+  );
+  assert.match(answer, /1 described step not found in the code[\s\S]*not in the attached code[^“]*“Continuous variables were standardized before fitting\.”/, "the sentence that only one finding quotes stays listed");
+  for (const text of [answer, report.summary]) assert.match(text, /1 row of the readings was left out/);
+});
+
+test("two steps of one pipeline, and two sentences with alike words, are not mixed up", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nModels used raw values of age. We used a two-sided paired t test for the primary analysis. We used a paired t test for the sensitivity analysis."),
+    code: [{ path: "a.R", language: "r", content: "d <- d |>\n  mutate(age = scale(age)) |>\n  mutate(income = scale(income))\nprimary <- t.test(x, y, paired = FALSE)\nsensitivity <- t.test(x, y, paired = TRUE)" }],
+  };
+  const pack = buildPack(paper);
+  const { answer } = compareTexts({ code_to_paper: "A2, A3 | scale( | - | - | age and income are standardized | NOT_IN_PAPER", paper_to_code: "S1 | raw values of age | A2 | scale(age) | age is standardized, not raw | DIFFERENT" }, pack);
+  assert.match(answer, /1 difference found between the code and the paper, 1 step in the code/);
+  assert.match(answer, /a\.R line 3: age and income/);
+  const r = checkRow(parseRows("A4 | paired = FALSE | S2 | We used a paired t test | the primary analysis is unpaired | DIFFERENT", "code_to_paper").rows[0]!, pack)!;
+  assert.deepEqual([r.sentences, r.fixed, r.doubts], [["S2"], [], []], "the cited sentence, shortened, comes before another one that holds the words");
+});
+
+test("the line a reader names is shown, not an earlier one of its statement with the same words", () => {
+  const paper: PaperDocument = {
+    ...parsePlainTextPaper("Title\nMethods\nWe ran an unpaired primary test and a paired secondary test."),
+    code: [{ path: "a.R", language: "r", content: "results <- list(\n  primary = t.test(x, y, paired = FALSE),\n  secondary = t.test(a, b, paired = FALSE)\n)" }],
+  };
+  const { answer } = compareTexts({ code_to_paper: "A3 | paired = FALSE | S1 | a paired secondary test | the secondary test is unpaired | DIFFERENT" }, buildPack(paper));
+  assert.match(answer, /1\. a\.R line 3: the secondary test is unpaired\.\n   Code: `secondary = /);
 });
