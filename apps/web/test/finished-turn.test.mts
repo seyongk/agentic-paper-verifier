@@ -58,9 +58,10 @@ async function expectAnswer(name: string, router: LlmRouter, answer: string, too
 
 // Cut-off and filtered streams.
 await expectFail("content_filter after a partial tool call", openai([{ body: sse([toolDelta("helper", '{"inqu'), fin("content_filter")]) }]), /declined .*content filter/);
-await expectFail("stream ends without finish reason or [DONE]", openai([{ body: sse([text("The answer is")], false) }]), /ended before the model finished/);
+await expectFail("stream ends without finish reason or [DONE]", openai([{ body: sse([text("The answer is")], false) }, { body: sse([text("The answer")], false) }]), /dropped while the model was answering/);
 await expectFail("[DONE] without a finish reason", openai([{ body: sse([text("The answer is")]) }]), /ended before the model finished/);
-await expectFail("tool call streamed, then the connection ends", openai([{ body: sse([toolDelta("helper", '{"inquiry":"x"}')], false) }]), /ended before the model finished/);
+await expectFail("tool call streamed, then the connection ends", openai([{ body: sse([toolDelta("helper", '{"inquiry":"x"}')], false) }, { body: sse([], false) }]), /dropped while the model was answering/);
+await expectAnswer("a stream closed in the middle is asked for once more", openai([{ body: sse([text("The answer is")], false) }, { body: sse([text("Done."), fin("stop")]) }]), "Done.");
 await expectFail("error event then [DONE] (Ollama, vLLM, Otari)", openai([{ body: sse([text("Partial"), { error: { message: "upstream overloaded", type: "server_error" } }]) }]), /reported: upstream overloaded/);
 await expectFail("OpenRouter mid-stream error with finish_reason error", openai([{ body: sse([text("Partial"), { error: { code: 502, message: "Provider disconnected" }, choices: [{ index: 0, delta: {}, finish_reason: "error" }] }]) }]), /reported: Provider disconnected/);
 await expectFail("finish_reason error without an error object", openai([{ body: sse([text("Partial"), fin("error")]) }]), /provider reason: "error"/);

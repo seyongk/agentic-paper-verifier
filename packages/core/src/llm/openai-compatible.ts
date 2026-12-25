@@ -217,6 +217,10 @@ const MAX_STREAM_RESTARTS = 1;
  * tool call is buffered, and dropping that would pay for the answer twice and lose it.
  */
 const STALL_MS = 60_000;
+/** After the finish reason only the token counts can follow, so a provider that keeps the connection open is not waited for. */
+const TAIL_MS = 5_000;
+/** OpenRouter can hold the response back until the model's host answers; longer than this and the request is lost. */
+const HEAD_MS = 120_000;
 
 class StreamDropped extends Error {}
 
@@ -373,16 +377,20 @@ export class OpenAICompatibleRouter implements LlmRouter {
     for (let retry = 0; ; retry++) {
       let wait: number | null;
       let reason: string;
+      const headClock = openRouter ? setTimeout(() => giveUp.abort(), HEAD_MS) : undefined;
       try {
         res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: requestSignal, credentials: "omit", referrerPolicy: "no-referrer" });
       } catch (err) {
         if (signal.aborted) throw signal.reason ?? err;
+        if (giveUp.signal.aborted) throw new StreamDropped(`The AI provider at ${host} did not answer within ${HEAD_MS / 1000} s.`);
         reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
         if (retry >= maxRetries) throw new RuntimeError("model_error", reason, this.origin);
         wait = retryWait(null, retry)!;
         yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
         await sleep(wait, signal);
         continue;
+      } finally {
+        clearTimeout(headClock);
       }
       if (res.ok) break;
       const text = await res.text().catch(() => "");
@@ -418,11 +426,13 @@ export class OpenAICompatibleRouter implements LlmRouter {
     }
 
     const events = sseData(res.body, requestSignal, openRouter ? STALL_MS : undefined);
+    const dropped = () => new StreamDropped(`The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used.`);
     let ended = false;
     let answering = false;
     let thought = "";
     let outOfTime = false;
     let thinkClock: ReturnType<typeof setTimeout> | undefined;
+    let tailClock: ReturnType<typeof setTimeout> | undefined;
     try {
       for (;;) {
         let next: IteratorResult<string>;
@@ -434,8 +444,10 @@ export class OpenAICompatibleRouter implements LlmRouter {
           if (finishReason) break;
           if (outOfTime) throw new ThoughtTooLong(`The model was still thinking after ${Math.round(request.thinkMs! / 1000)} s.`, thought);
           if (err instanceof StreamSilent) throw new StreamDropped(`The AI provider at ${host} sent nothing for ${STALL_MS / 1000} s, so the answer was not used.`);
-          throw new StreamDropped(`The connection to the AI provider at ${host} dropped while the model was answering, so the answer was not used.`);
+          throw dropped();
         }
+        // Closed in order, but by a proxy in the middle of the answer, say. After `[DONE]` the provider had no more to say.
+        if (next.done && !finishReason) throw dropped();
         if (next.done || next.value === "[DONE]") {
           ended = true;
           break;
@@ -449,7 +461,9 @@ export class OpenAICompatibleRouter implements LlmRouter {
         try {
           chunk = JSON.parse(data);
         } catch {
-          continue;
+          // A piece of the answer is lost, and nothing would show which.
+          if (finishReason) continue;
+          throw dropped();
         }
         if (chunk.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(chunk.error)}`, this.origin);
         const choice = chunk.choices?.[0];
@@ -474,6 +488,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
         const reason = finishReasonOf(choice?.finish_reason);
         // A failure reason sticks: a later `stop` must not turn a cut-off turn into a finished one.
         if (reason && (finishReason === undefined || finished(finishReason))) finishReason = reason;
+        if (finishReason) tailClock ??= setTimeout(() => giveUp.abort(), TAIL_MS);
         if (chunk.usage) {
           usage = {};
           if (chunk.usage.prompt_tokens !== undefined) usage.inputTokens = chunk.usage.prompt_tokens;
@@ -482,6 +497,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
       }
     } finally {
       clearTimeout(thinkClock);
+      clearTimeout(tailClock);
       if (!ended) giveUp.abort();
       // As `for await` would: release the body reader when the loop stops early.
       await events.return(undefined);

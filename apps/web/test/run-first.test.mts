@@ -272,7 +272,7 @@ test("a value of the wrong shape counts as absent", async () => {
     ...[null, "website_text", call, [call], [[call], null], [["website_text"]], [[{ tool: 3 }]], [[{ ...call, args: "x" }]], [[{ ...call, args: [] }]], [Array(9).fill(call)]].map((v) => ({ "x-run_first": v as never })),
     ...[null, "website_text", call, { ...call, text_arg: 1 }, { ...call, text_arg: "rows", cut_arg: 1 }, { text_arg: "rows" }, [call]].map((v) => ({ "x-run_last": v as never })),
     ...["helper", { helper: true }, ["helper", 1]].map((v) => ({ "x-answer_as_is": v as never })),
-    ...[null, "medium", [1], { effort: "high", max_tokens: "7000", think_ms: -1 }, { effort: { a: 1 }, max_tokens: 0.5, think_ms: null }].map((v) => ({ "x-turn": v as never })),
+    ...[null, "medium", [1], { effort: "high", max_tokens: "7000", think_ms: -1 }, { effort: { a: 1 }, max_tokens: 0.5, think_ms: null }, { think_ms: 2 ** 31 }].map((v) => ({ "x-turn": v as never })),
     ...[null, 3, ["x"], ""].map((v) => ({ "x-ask": v as never })),
   ];
   for (const keys of wrong) {
