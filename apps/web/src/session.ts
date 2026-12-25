@@ -85,6 +85,9 @@ export function useSession() {
   const [paper, setPaper] = useState<PaperDocument | null>(DEMO_PAPER);
   const paperRef = useRef(paper);
   paperRef.current = paper;
+  // The paper a run started with. An article still being fetched then can arrive in the middle of the
+  // run and change the panel, but the run must not check one paper's rows against another paper.
+  const runPaperRef = useRef<PaperDocument | null>(null);
   // Where the paper panel should scroll and mark; `seq` makes a repeated click scroll there again.
   const [paperFocus, setPaperFocus] = useState<(PaperTarget & { seq: number }) | null>(null);
   const showInPaper = useCallback((target: PaperTarget) => setPaperFocus((f) => ({ ...target, seq: (f?.seq ?? 0) + 1 })), []);
@@ -111,7 +114,7 @@ export function useSession() {
     () =>
       createVerifierActions({
         origin: location.origin,
-        getPaper: () => paperRef.current,
+        getPaper: () => runPaperRef.current ?? paperRef.current,
         onReport: (r) => {
           reportRef.current = r;
           setReport(r);
@@ -220,6 +223,7 @@ export function useSession() {
       // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
       const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
       setRunMode(runMode);
+      runPaperRef.current = paperRef.current;
       const paperId = paperRef.current?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
       const history = chatHistory(chat, caller.caller);
@@ -260,6 +264,7 @@ export function useSession() {
       } finally {
         setRunning(false);
         abortRef.current = null;
+        runPaperRef.current = null;
         // Questions still open belong to the finished run: answer them no.
         setConsents((q) => {
           q.forEach((c) => c.resolve({ approved: false, scope: "once" }));
