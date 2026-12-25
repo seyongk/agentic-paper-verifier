@@ -143,6 +143,7 @@ async function ask(dir) {
     requests.push(r);
     const res = reply === null ? await fetch(url, init) : new Response(reply, { headers: { "content-type": "text/event-stream" } });
     r.status = res.status;
+    r.answered = seconds(); // the response's headers
     if (!res.body) return res;
     const decoder = new TextDecoder();
     const tap = new TransformStream({
