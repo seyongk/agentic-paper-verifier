@@ -115,14 +115,13 @@ coded-tool bundles runs them from `verifier-tools.js`.
    engine fails the agent with `model_error` on any reason but `stop` or `tool_calls`
    (output or context-window limit, content filter, a provider error such as `error` or
    `abort`; the one exception is a text cut off on its way to an `x-run_last` with `cut_arg`, below), without running the step's tool calls, since its text or tool arguments may be
-   cut off. A stream that ends without a finish reason is treated the same way (`[DONE]`
-   alone does not count). A sub-agent's failure reaches its caller as a tool error.
+   cut off. So is a stream that ends with `[DONE]` and no finish reason. A sub-agent's failure reaches its caller as a tool error.
    Before any of a step is read, `OpenAICompatibleRouter` retries a failed connection, 408,
    409, 429 or 5xx up to twice, as the official OpenAI and Anthropic SDKs do (waiting
    `retry-after-ms` or `Retry-After` where the provider exposes it to the browser, else
    0.5 s doubling, and not retrying when asked to wait over a minute, nor a 429 that names
-   OpenRouter's daily quota, `free-models-per-day`); each retry is a `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason,
-   or on OpenRouter sends no byte for 60 s (it sends comment lines while a model thinks; other providers may be silent), is sent once more as a whole, with no retries of its own (at most
+   OpenRouter's daily quota, `free-models-per-day`); each retry is a `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason, holds an event that is not JSON,
+   or on OpenRouter does not answer within 120 s or then sends no byte for 60 s (it sends comment lines while a model thinks; other providers may be silent), is sent once more as a whole, with no retries of its own (at most
    4 requests a step, 7 when the model also thinks too long, see [Turn settings](#turn-settings));
    the engine then discards the text it streamed and, if any had streamed, re-emits
    `model.started` for the step, so the page clears its live preview.
@@ -151,7 +150,7 @@ the same steps. A value of the wrong shape counts as absent, since any site's ne
 | `x-run_first` | Tool calls made before the first model turn: stages in order, the calls of a stage (8 at most) in parallel. The string `"$input"` in `args` stands for the agent's input. The results follow the input in the user message, each labelled as data |
 | `x-ask` | Last line of that user message |
 | `x-run_last` | The tool that gets the agent's final text in its argument `text_arg`; its result is the agent's answer. With `cut_arg`, a text cut off at the output limit is used up to its last complete line and that argument is `true`, so the tool can say what may be missing; without it, such a text fails the agent. Where the tool is not available, as a site action is not on another site's page, the text is the answer |
-| `x-answer_as_is` | Tools whose result, when the call succeeded and was the agent's first and only one, `x-run_first` included, is the agent's answer word for word. After other work the agent answers itself |
+| `x-answer_as_is` | Tools whose result is the agent's answer word for word, when the model called one of them, alone, in its first turn, and the call succeeded. After other work, calls of `x-run_first` included, the agent answers itself |
 | `x-turn` | `effort`, `max_tokens` and `think_ms` of this agent's turns; see [Turn settings](#turn-settings) |
 
 - These calls go through the same path as a model's: argument checks, consent, confirmation of
@@ -159,7 +158,7 @@ the same steps. A value of the wrong shape counts as absent, since any site's ne
 - `tool` is the name a model would see (`website_<name>` for a site action), and it must be in the
   agent's `tools`. Tools of `x-run_first` and `x-run_last` are not offered to the model.
 - A site action of `x-run_first` ends the agent when it returns `ActionResult.final` with a string
-  (the string is the answer) or when it does not succeed (its message is the answer, after those of
+  (the string is the answer, after the messages of calls of the same stage that failed) or when it does not succeed (its message is the answer, after those of
   calls that failed before it). So the message of a failed action must be a sentence for the
   visitor. A failed agent, peer, MCP or coded-tool call does not end the agent.
 - Each stage uses up one of the host's `maxStepsPerAgent`.
@@ -271,12 +270,13 @@ from each sentence to the code. Everything else is program code in
    stand in exactly one other place, the row is moved there; when they stand nowhere, in several
    places or only inside a longer word, or a side that the verdict names is not quoted, it is
    marked uncertain. A quotation put together from several lines holds when each piece stands in
-   the cited lines. One of the paper may leave words out or join cited sentences: each part has to
-   be three words in a row, in the order of its sentence, with no negation left out between parts.
+   the cited lines. One of the paper may shorten a sentence (five words or more, in its order) or
+   join cited sentences (parts of three words in a row or more), but leave out no negation and no
+   number next to one it quotes.
 3. `mergeRows` takes the union of both readings; nothing is voted out, and a second description on
    the same place stays unless it quotes the same words and adds nothing. An uncertain description
    is never added to a confirmed one. What one reading calls different and the other the same
-   becomes uncertain. A reader can mark a finding as small, when no reported result can change by
+   becomes uncertain, unless a confirmed row of that other reading reports it too. A reader can mark a finding as small, when no reported result can change by
    it; it is listed after the others, unless the other reading reports it without that mark.
 4. `renderAnswer` and `reportOf` print the findings. Every quoted line and sentence is copied from
    the files, never from the model; the short descriptions are the model's.

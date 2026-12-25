@@ -129,7 +129,8 @@ function extensionsOf(spec: LlmAgentSpec): AgentExtensions {
   const ask: unknown = spec["x-ask"];
   const turn: Record<string, unknown> = isPlainObject(spec["x-turn"]) ? spec["x-turn"] : {};
   const { effort, max_tokens: maxTokens, think_ms: thinkMs } = turn;
-  const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0;
+  // A timer set for 2^31 ms or more fires at once.
+  const isCount = (v: unknown): v is number => Number.isInteger(v) && (v as number) > 0 && (v as number) < 2 ** 31;
   return {
     runFirst: Array.isArray(first) && first.every((stage) => Array.isArray(stage) && stage.length <= MAX_STAGE_CALLS && stage.every(isPlannedCall)) ? first : [],
     runLast: isPlannedCall(last) && "text_arg" in last && typeof last.text_arg === "string" && (!("cut_arg" in last) || typeof last.cut_arg === "string") ? (last as LlmAgentSpec["x-run_last"]) : undefined,
@@ -280,9 +281,10 @@ export class AgentRuntime {
       for (const stage of stages) {
         const done = await Promise.all(stage.map(async (planned) => ({ tool: planned.tool, ...(await runPlanned(planned)) })));
         const answer = done.find((r) => r.final && r.outcome === "succeeded");
-        if (answer) return finish(answer.plain ?? answer.text);
         const failed = done.filter((r) => r.outcome !== "succeeded");
-        failures.push(...failed.map((r) => r.plain ?? r.text));
+        const messages = failed.map((r) => r.plain ?? r.text);
+        if (answer) return finish([...messages, answer.plain ?? answer.text].join("\n\n"));
+        failures.push(...messages);
         // Without its page's part a model turn could only guess, so it is not spent. A failed agent,
         // peer, MCP or coded-tool call does not end the agent: the later calls may do without it.
         if (failed.some((r) => tools.targets.get(r.tool)?.kind === "site_action")) return finish(failures.join("\n\n"));

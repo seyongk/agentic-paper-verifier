@@ -46,6 +46,7 @@ function live() {
     text: (content: string) => choice({ content }),
     call: () => choice({ tool_calls: [{ index: 0, id: "c9", function: { name: "look", arguments: "{}" } }] }),
     finish: (reason: string) => choice({}, reason),
+    raw,
     end: (reason: string) => {
       choice({}, reason);
       raw("data: [DONE]\n\n");
@@ -309,6 +310,29 @@ test("a provider that sends comment lines and falls silent is given up after 60 
   await assert.rejects(run, (err: unknown) => err instanceof RuntimeError && err.code === "model_error" && /sent nothing for 60 s/.test(err.message));
 });
 
+test("a request without an answer is given up after 120 s, on OpenRouter only", async (t) => {
+  const { pass } = clock(t);
+  const wait = (profile: Pick<RouterProfile, "provider" | "baseUrl">) => {
+    const signals: AbortSignal[] = [];
+    const fetchFn = ((_url: unknown, init: RequestInit) => {
+      signals.push(init.signal!);
+      return signals.length > 1 ? Promise.resolve(answered()) : new Promise((_, no) => init.signal!.addEventListener("abort", () => no(init.signal!.reason)));
+    }) as unknown as typeof fetch;
+    const r = new OpenAICompatibleRouter({ mode: "byok", ...profile, model: FREE, apiKey: "k" }, { fetch: fetchFn });
+    return { signals, run: drain(r.complete({ model: FREE, messages: [user("Compare.")] }, new AbortController().signal)) };
+  };
+  const slow = wait(OPENROUTER);
+  await pass(119_000);
+  assert.ok(!slow.signals[0]!.aborted);
+  await pass(1_000);
+  await pass(1_000);
+  assert.equal(kinds(await slow.run), "retry text:done done:stop");
+  const other = wait({ provider: "openai", baseUrl: "https://api.openai.com/v1" });
+  other.run.catch(() => {});
+  await pass(600_000);
+  assert.ok(!other.signals[0]!.aborted);
+});
+
 test("any other provider may be silent while its model thinks", async (t) => {
   const { pass } = clock(t);
   for (const { model, ...profile } of OTHERS.filter((o) => o.provider !== "openrouter")) {
@@ -354,16 +378,35 @@ test("a slow reader is not taken for a silent provider", async (t) => {
   assert.equal(((await chunks.next()).value as ModelChunk).type, "done");
 });
 
-test("a stream that hangs after its finish reason still gives its turn", async (t) => {
+test("a stream that hangs after its finish reason still gives its turn, after 5 s and with any provider", async (t) => {
   const { pass } = clock(t);
+  for (const profile of [OPENROUTER, { provider: "openai", baseUrl: "https://api.openai.com/v1" } as const]) {
+    const s = live();
+    const r = router(profile, FREE, [s.response]);
+    const run = drain(r.complete({}));
+    s.text("all");
+    s.finish("stop");
+    await pass(3_000);
+    s.comment(); // signs of life do not make it wait longer
+    await pass(2_000);
+    assert.ok(s.state.cut, profile.provider);
+    assert.equal(kinds(await run), "text:all done:stop");
+  }
+});
+
+test("an answer with a piece that cannot be read is not used, and asked for once more", async () => {
   const s = live();
-  const r = router(OPENROUTER, FREE, [s.response]);
-  const run = drain(r.complete({}));
-  s.text("all");
-  s.finish("stop");
-  await pass(60_000);
-  assert.equal(kinds(await run), "text:all done:stop");
-  assert.ok(s.state.cut);
+  s.text("first row\n");
+  s.raw('data: {"choices":[{"delta":{"content":"the only difference\n\n');
+  s.text("last row");
+  s.end("stop");
+  const out = await drain(router(OPENROUTER, FREE, [s.response, answered("all rows")]).complete({}));
+  assert.equal(kinds(out), "text:first row\n retry text:all rows done:stop");
+  const late = live();
+  late.text("all rows");
+  late.finish("stop");
+  late.raw('data: {"usage":{"prompt\n\ndata: [DONE]\n\n');
+  assert.equal(kinds(await drain(router(OPENROUTER, FREE, [late.response]).complete({}))), "text:all rows done:stop", "after the finish reason nothing of the answer is lost");
 });
 
 test("a reader that leaves early stops the provider", async () => {
