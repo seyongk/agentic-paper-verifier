@@ -158,7 +158,7 @@ export function useSession() {
 
   const makeRouter = useCallback((runMode: RunMode): LlmRouter => {
     if (!apiKey) {
-      const policy = createDemoPolicy(() => paperRef.current);
+      const policy = createDemoPolicy(() => runPaperRef.current ?? paperRef.current);
       // The rule-based check streams long JSON between agents, so it skips the demo's typing pace.
       return runMode === "rules" ? new ScriptedRouter(policy, { model: RULE_MODEL, thinkMs: 250, chunkDelayMs: 0 }) : new ScriptedRouter(policy);
     }
