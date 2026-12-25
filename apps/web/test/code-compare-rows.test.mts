@@ -339,10 +339,76 @@ test("of two alike rows of one reader the confirmed one stays, whichever comes f
   }
 });
 
+test("what a shortened quotation may not do", () => {
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nThe weight alpha was 1 and the weight beta was 2 in every fit. The exclusion threshold was .5 units in both of the towns."), code: [{ path: "a.R", language: "r", content: "fit(2, 2)\nt.test(x, paired = TRUE)\nthreshold = .5\ntotal = sum(x) + sum(y)" }] };
+  const pack = buildPack(paper);
+  const doubts = (r: string) => checkRow(row(r), pack)!.doubts.length;
+  assert.equal(doubts("A1 | fit(2, 2) | S1 | the weight alpha was 2 in every fit | the weights differ | DIFFERENT"), 1, "a number of something else");
+  assert.equal(doubts("A3 | threshold = .5 | S2 | exclusion threshold was 5 units in both | the thresholds differ | DIFFERENT"), 1, "\".5\" is not 5");
+  assert.equal(doubts("A2 | `t.test(x` paired = FALSE | S1 | weight alpha was 1 | the test is unpaired | DIFFERENT"), 1, "code after a span in backticks is no remark");
+  assert.equal(doubts("A2 | `t.test(x` for the towns | S1 | weight alpha was 1 | a t test is run | DIFFERENT"), 0);
+});
+
+test("an ellipsis and a sign do not change a number", () => {
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nThe weight alpha was 1 and the weight beta was 2 in every fit. The lower cutoff was -2 standard deviations of the mean."), code: [{ path: "a.R", language: "r", content: "fit(2, 2)\ntotal = sum(x) + sum(y)" }] };
+  const pack = buildPack(paper);
+  const doubts = (r: string) => checkRow(row(r), pack)!.doubts.length;
+  assert.equal(doubts("A1 | fit(2, 2) | S1 | the weight alpha was … 2 in every fit | the weights differ | DIFFERENT"), 1);
+  assert.equal(doubts("A1 | fit(2, 2) | S1 | the weight alpha … in every fit | the weights differ | DIFFERENT"), 0);
+  for (const said of ["the lower cutoff was 2 standard deviations", "2 standard deviations of the mean", "the lower cutoff was … 2 standard deviations"]) assert.equal(doubts(`A1 | fit(2, 2) | S2 | ${said} | the cutoffs differ | DIFFERENT`), 1, said);
+  assert.equal(doubts("A1 | fit(2, 2) | S2 | cutoff was −2 standard deviations | the cutoffs differ | DIFFERENT"), 0);
+  assert.equal(doubts("A2 | `sum(x)` / `sum(y)` | S1 | the weight alpha was 1 | the code divides | DIFFERENT"), 1, "an operator between two spans");
+});
+
+test("a quotation over several lines shows all of these lines", () => {
+  const { findings, report } = compareTexts({ code_to_paper: "A5 | mass ~ town, data = d, var.equal = TRUE | S3 | a Wilcoxon rank-sum test | the code runs a t test with equal variances | DIFFERENT" }, PACK);
+  assert.deepEqual([findings[0]!.lines, findings[0]!.doubts], [["A5", "A6"], []]);
+  assert.ok(report.verdicts[0]!.evidence.some((e) => e.includes("var.equal")));
+});
+
+test("a finding written without columns is counted as left out", () => {
+  assert.equal(parseRows("A8 | S5 | SAME\nA4: log(d$mass) vs S2: base 10 logarithm - DIFFERENT\nThat is all for A4.", "code_to_paper").bad.length, 1);
+});
+
+test("two facts are told apart by what the sentence names, when the code names nothing", () => {
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nAlpha and beta were both set to 1 in every fit."), code: [{ path: "a.R", language: "r", content: "fit(2, 2)" }] };
+  const { answer } = compareTexts({ code_to_paper: "A1 | fit(2, 2) | S1 | Alpha and beta were both set to 1 | alpha is 2 instead of 1 | DIFFERENT", paper_to_code: "S1 | Alpha and beta were both set to 1 | A1 | fit(2, 2) | beta is 2 instead of 1 | DIFFERENT" }, buildPack(paper));
+  assert.match(answer, /alpha is 2 instead of 1\. Also: beta is 2 instead of 1\./);
+});
+
+test("an uncertain row of a reader does not take back its own SAME", () => {
+  const sure = "A5 | t.test(mass | S3 | a Wilcoxon rank-sum test | the code runs a t test | DIFFERENT";
+  const { findings } = compareTexts({ code_to_paper: sure, paper_to_code: "S3 | A5 | SAME\nS3 | a Wilcoxon rank-sum test | A5 | wilcox.exact(mass | the code runs a t test | DIFFERENT" }, PACK);
+  assert.deepEqual(findings.map((f) => f.doubts), [["the other reading finds this line and sentence alike"]]);
+});
+
+test("two facts of one line and sentence", () => {
+  const paper: PaperDocument = { ...parsePlainTextPaper("Title\nMethods\nModels were adjusted for age, sex and education in all of the towns."), code: [{ path: "a.R", language: "r", content: "m <- lm(y ~ age,\n  data = d)" }] };
+  const pack = buildPack(paper);
+  const rows = { code_to_paper: "A1 | lm(y ~ age | S1 | adjusted for age, sex and education | the model omits sex | DIFFERENT", paper_to_code: "S1 | adjusted for age, sex and education | A1 | lm(y ~ age | the model omits education | DIFFERENT" };
+  const { findings } = compareTexts(rows, pack);
+  assert.deepEqual(findings.map((f) => [f.note, f.doubts.length]), [["the model omits sex. Also: the model omits education", 0]]);
+  const disputed = compareTexts({ ...rows, paper_to_code: `S1 | A1 | SAME\n${rows.paper_to_code}` }, pack);
+  assert.equal(disputed.findings[0]!.doubts.length, 1, "each reader reports only one of the two, so a SAME still counts");
+  assert.deepEqual(checkRow(row("A1 | `lm(y ~ age`; `data = d` | S1 | adjusted for age, sex | x | DIFFERENT"), pack)!.lines, ["A1", "A2"], "the line of each piece is shown");
+});
+
+test("a line number past the end of the files makes a row uncertain, also when the paper has that number", () => {
+  const paper: PaperDocument = { ...PAPER, ...parsePlainTextPaper("Methods\nWe caught 312 moths and compared the towns with a Wilcoxon test."), code: PAPER.code! };
+  const doubts = (note: string) => checkRow(row(`A5 | t.test(mass | S1 | a Wilcoxon test | ${note} | DIFFERENT`), buildPack(paper))!.doubts;
+  assert.match(doubts("line 312 runs a t test")[0]!, /does not exist/);
+  assert.deepEqual(doubts("a t test is run on 312 moths"), []);
+});
+
+test("a file extension that every object has as a key is no language", () => {
+  for (const path of ["analysis.constructor", "analysis.valueOf"]) assert.match(buildPack({ ...PAPER, code: [{ path, content: "x = 1" }] }).text, /A1 x = 1/);
+});
+
 test("a truncated number is no quotation", () => {
   const paper = { ...PAPER, ...parsePlainTextPaper("Methods\nWe caught 1,000 moths in two towns with traps."), code: PAPER.code! };
   assert.match(checkRow(row("A3 | > 12 | S1 | caught 1 | other counts | DIFFERENT"), buildPack(paper))!.doubts[0]!, /not in this sentence/);
   assert.deepEqual(checkRow(row("A3 | > 12 | S1 | caught 1,000 moths | other counts | DIFFERENT"), buildPack(paper))!.doubts, []);
+  assert.equal(checkRow(row("A3 | > 12 | S1 | We caught 1 | other counts | DIFFERENT"), buildPack(paper))!.doubts.length, 1);
 });
 
 test("an uncertain fact beside a confirmed one is not lost", () => {
@@ -388,7 +454,7 @@ test("\"not in the paper\" is looked up in the parts the readers did not get", (
 
 test("the answer, in order", () => {
   const { answer } = compareTexts(BOTH, PACK);
-  const parts = ["3 differences found between the code and the paper, 1 step in the code that the paper does not describe, 1 point to check yourself.", "**The code differs from the paper**", "1. moths.R line 3:", "2. moths.R lines 5-6:", "3. moths.R line 7:", "**In the code, not described in the paper**", "**Less certain, check these yourself**", "**Described, but not in the attached code** (it may have been done elsewhere): “Two raters scored each photograph of a moth.”", "2 steps were read as the same in both. Not compared: moths.R line 10."];
+  const parts = ["3 differences found between the code and the paper, 1 step in the code that the paper does not describe, 1 described step not found in the code, 1 point to check yourself.", "**The code differs from the paper**", "1. moths.R line 3:", "2. moths.R lines 5-6:", "3. moths.R line 7:", "**In the code, not described in the paper**", "**Less certain, check these yourself**", "**Described, but not in the attached code** (it may have been done elsewhere): “Two raters scored each photograph of a moth.”", "2 steps were read as the same in both. Not compared: moths.R line 10."];
   parts.reduce((from, p) => {
     const at = answer.indexOf(p, from);
     assert.ok(at >= 0, p);
@@ -472,6 +538,11 @@ test("hostile rows cost no time", () => {
   const began = performance.now();
   for (const unit of ["| ", "A1, ", "A1 | ", "\"", "(", "SAME ", "1,", "… ", "NOT IN "]) for (const start of ["", "A3 | ", "A3 | d$wing | S1 | "]) readRows(`${start}${unit.repeat(100_000 / unit.length)} | DIFFERENT`, "code_to_paper", PACK);
   assert.ok(performance.now() - began < 20_000);
+  const again = { ...PAPER, ...parsePlainTextPaper(`Methods\n${"alpha beta gamma ".repeat(500)}ends here.`), code: PAPER.code! };
+  const pack = buildPack(again);
+  const start = performance.now();
+  assert.equal(checkRow(row(`A3 | > 12 | S1 | ${"alpha beta gamma ".repeat(4)}missing | x | DIFFERENT`), pack)!.doubts.length, 1);
+  assert.ok(performance.now() - start < 2000, "a sentence that repeats itself");
 });
 
 // ── The site actions ──
@@ -559,10 +630,12 @@ test("a quotation of a sentence may leave words out, but none that turns it roun
   assert.deepEqual(doubts("Participants older than 65 years were excluded from all later analyses"), [], "words in the middle are left out");
   assert.deepEqual(doubts("older than 65 years ... before the mixed model was fitted"), [], "parts of two cited sentences");
   assert.deepEqual(doubts("before the mixed model was fitted, older than 65 years"), []);
+  assert.deepEqual(doubts("Participants older were excluded from analyses"), [], "one sentence, shortened in several places");
   for (const said of [
     "remaining answers were log transformed before", // "not" is left out
     "older than 70 years were excluded from all later analyses", // another number
-    "Participants older were excluded from", // too few words in a row
+    "Participants older were excluded", // too few words
+    "remaining answers were ... log transformed before", // "…" stands for "not"
     "older than 65 years were removed from all later analyses", // another word
     "Participants older than 65 years (n > 12, see Table 1) were excluded", // another sign
     "excluded from all later analyses, participants older than 65 years", // another order

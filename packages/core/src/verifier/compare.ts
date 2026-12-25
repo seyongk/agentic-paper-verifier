@@ -241,7 +241,7 @@ const SAS: Syntax = { comment: [], block: ["/*", "*/"], star: ";", quotes: "\"'"
 const SPSS: Syntax = { comment: [], block: ["/*", "*/"], star: true, quotes: "\"'", goesOn: /[^.]$/ };
 const STAN: Syntax = { comment: ["//", "#"], block: ["/*", "*/"], quotes: '"', goesOn: /[^;{}]$/, blocks: true };
 /** By file extension, else by the name a paper gives the language. */
-const SYNTAX: Record<string, Syntax> = { r: R, rmd: R, qmd: R, quarto: R, py: PYTHON, python: PYTHON, jl: JULIA, julia: JULIA, m: MATLAB, matlab: MATLAB, do: STATA, stata: STATA, sas: SAS, sps: SPSS, spss: SPSS, stan: STAN };
+const SYNTAX: Record<string, Syntax> = { __proto__: null as never, r: R, rmd: R, qmd: R, quarto: R, py: PYTHON, python: PYTHON, jl: JULIA, julia: JULIA, m: MATLAB, matlab: MATLAB, do: STATA, stata: STATA, sas: SAS, sps: SPSS, spss: SPSS, stan: STAN };
 const extension = (path: string) => /\.(\w+)$/.exec(path.slice(-12))?.[1]?.toLowerCase() ?? "";
 const syntaxOf = (f: PaperCodeFile): Syntax => SYNTAX[extension(f.path)] ?? SYNTAX[(f.language ?? "").toLowerCase()] ?? R;
 
@@ -489,6 +489,8 @@ const VERDICT = "SAME|DIFFERENT|NOT[ _-]IN[ _-](?:THE[ _-])?(?:PAPER|CODE)|UNCLE
 const VERDICT_ONLY = new RegExp(`^(${VERDICT})$`, "i");
 /** A verdict with a remark after it. In capitals only: a description can start with "different". */
 const VERDICT_FIRST = new RegExp(`^(${VERDICT})(?![\\w-])`);
+/** A line without "|" that names an id and a verdict: a row in a form nobody asked for. */
+const VERDICT_LOOSE = new RegExp(`^[^\\n]{0,300}\\b[A-S]\\d+\\b[^\\n]{0,1500}\\b(?:${VERDICT})(?![\\w-])`);
 /** "SMALL DIFFERENT", "DIFFERENT, SMALL" or "DIFFERENT (small)". */
 const SMALL = new RegExp(`^SMALL[ _:,-]+(?=(?:${VERDICT})(?![\\w-]))|^(?:${VERDICT})[ ,:(-]+SMALL\\)?$`, "i");
 const isDash = (c: string) => /^(?:[-–—]*|none|n\/a)$/i.test(c);
@@ -550,8 +552,12 @@ export function parseRows(text: string, from: Direction): { rows: Row[]; bad: st
   const seen = new Set<string>();
   for (const raw of text.split("\n")) {
     const l = raw.trim().replace(/^(?:[-*•]|\d+[.)])\s+/, "").replace(/^\|/, "").replace(/\|$/, "").trim();
-    if (!l.includes("|") || seen.has(l)) continue;
+    if (seen.has(l)) continue;
     seen.add(l);
+    if (!l.includes("|")) {
+      if (VERDICT_LOOSE.test(l)) bad.push(l);
+      continue;
+    }
     if (l.length > MAX_ROW) {
       bad.push(l.slice(0, 200));
       continue;
@@ -622,10 +628,12 @@ const isWord = (c: string | undefined) => c !== undefined && /[\p{L}\p{N}_]/u.te
 /**
  * Whether `text` holds `words`, whose parts around "…" may stand apart but in order. A number or a
  * word is never found inside a longer one: "paired t tests" is not in "unpaired t tests". In a
- * `sentence`, the number of a footnote can stand right after a word.
+ * `sentence`, the number of a footnote can stand right after a word, and "…" stands only for what a
+ * quotation may leave out.
  */
 function holds(text: string, words: string, sentence = false): boolean {
   let from = 0;
+  let last = "";
   for (const w of words.split(/\s?(?:…|\.{3,})\s?/)) {
     if (!w) continue;
     let at = text.indexOf(w, from);
@@ -634,11 +642,13 @@ function holds(text: string, words: string, sentence = false): boolean {
       if (/[\d.]/.test(w[0]!) && /[\d.]/.test(before ?? "")) continue;
       if (/[\d.]/.test(w.at(-1)!) && (/\d/.test(after ?? "") || (after === "." && /\d/.test(text[at + w.length + 1] ?? "")))) continue;
       if (sentence && /\d$/.test(w) && /^,\d{3}(?!\d)/.test(text.slice(at + w.length, at + w.length + 5))) continue; // "1" is not in "1,000"
+      if (sentence && /[\d.]/.test(w[0]!) && before === "-" && !isWord(text[at - 2])) continue; // "2 SD" is not in "-2 SD"
       if ((isWord(w[0]) && isWord(before)) || (isWord(w.at(-1)) && isWord(after) && !(sentence && /\d/.test(after!)))) continue;
       break;
     }
-    if (at < 0) return false;
+    if (at < 0 || (sentence && last && !mayOmit(last, wordsOf(text.slice(from, at)), wordsOf(w)))) return false;
     from = at + w.length;
+    last = wordsOf(w).at(-1) ?? "";
   }
   return true;
 }
@@ -666,7 +676,9 @@ const uncut = (s: string) => !/["']/.test(s.replace(/"[^"]*"|'[^']*'/g, ""));
  * brackets. All pieces of one way have to be in the cited lines. "/" alone is a division.
  */
 function piecesOf(cell: string): string[][] {
-  const spans = [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
+  // What stands around the spans has to be a remark: "`t.test(x` paired = FALSE" is code of the model's own.
+  const around = cell.replace(/(`+)(.+?)\1/g, " ");
+  const spans = /[=<>~()[\]{}/*+]|\s-\s/.test(around) ? [] : [...cell.matchAll(/(`+)(.+?)\1/g)].map((m) => m[2]!);
   const statements = (x: string) => x.split(/;\s+(?:\/\s+)?/);
   const any = () => true;
   const ways: Array<[string[], (x: string) => boolean]> = [
@@ -684,7 +696,18 @@ function piecesOf(cell: string): string[][] {
 
 const NEGATION = /^(?:not?|nor|never|neither|without|except|excluding|unless|only)$/;
 /** Words and numbers, with the signs that change what a number says. */
-const wordsOf = (s: string) => s.match(/[\p{L}\p{N}_]+(?:\.\d+)*|[<>≤≥=≠±%]|-(?=[\d.])/gu) ?? [];
+const wordsOf = (s: string): string[] => s.match(/(?<![\p{L}\p{N}_.])\d{1,3}(?:,\d{3})+(?:\.\d+)?(?![\p{L}\p{N}_])|(?<![\p{L}\p{N}_])\.\d+|[\p{L}\p{N}_]+(?:\.\d+)*|[<>≤≥=≠±%]|-(?=[\d.])/gu) ?? [];
+const isNumber = (w: string) => /^\.?\d/.test(w);
+const turns = (words: string[]) => words.some((w) => NEGATION.test(w));
+/** Whether a number loses the sign right before it: "2 SD" of "-2 SD". */
+const losesSign = (out: string[], next: string) => isNumber(next) && /^[-<>≤≥=≠±]$/.test(out.at(-1) ?? "");
+/**
+ * Whether a quotation may leave `out` between the word `before` and the words `after`: nothing that
+ * turns the meaning round, no sign of a number, and no number when it quotes one right before or
+ * anywhere after ("alpha was 2" is not in "alpha was 1 and beta was 2").
+ */
+const mayOmit = (before: string, out: string[], after: string[]) =>
+  !turns(out) && !(out.some(isNumber) && (isNumber(before) || after.some(isNumber))) && !losesSign(out, after[0] ?? "");
 /**
  * The sentences a quotation is put together from, or null. A model asked to copy one passage often
  * leaves words out or joins passages of several sentences. Each part must be three words or more
@@ -694,15 +717,18 @@ const wordsOf = (s: string) => s.match(/[\p{L}\p{N}_]+(?:\.\d+)*|[<>≤≥=≠±
 function partsOf(said: string, sentences: Array<[id: string, text: string]>): string[] | null {
   const words = wordsOf(said);
   const texts = sentences.map(([id, text]) => ({ id, words: wordsOf(text) }));
+  // A text that repeats itself has countless ways to take a quotation apart.
+  let steps = 200_000;
   const from = (i: number, left: number, ends: Map<string, number>): string[] | null => {
     if (i === words.length) return [];
     if (!left) return null;
     for (const t of texts) {
       const end = ends.get(t.id);
-      for (let at = end ?? 0; at < t.words.length; at++) {
+      for (let at = end ?? 0; at < t.words.length && steps-- > 0; at++) {
         let n = 0;
         while (i + n < words.length && t.words[at + n] === words[i + n]) n++;
-        if (n < 3 || (end !== undefined && t.words.slice(end, at).some((w) => NEGATION.test(w)))) continue;
+        const out = t.words.slice(end ?? 0, at);
+        if (n < 3 || (end === undefined ? losesSign(out, words[i]!) : !mayOmit(t.words[end - 1]!, out, words.slice(i, i + n)))) continue;
         for (let take = n; take >= 3; take--) {
           const rest = from(i + take, left - 1, new Map(ends).set(t.id, at + take));
           if (rest) return [t.id, ...rest];
@@ -712,6 +738,22 @@ function partsOf(said: string, sentences: Array<[id: string, text: string]>): st
     return null;
   };
   return from(0, 4, new Map());
+}
+
+/**
+ * Whether a quotation is a sentence with words left out here and there, which is how a model shortens
+ * one: five words or more, all of them in the sentence and in its order. The page shows the whole
+ * sentence.
+ */
+function shortens(said: string, sentence: string): boolean {
+  const [words, all] = [wordsOf(said), wordsOf(sentence)];
+  let end = 0;
+  return words.length >= 5 && words.every((w, i) => {
+    const at = all.indexOf(w, end);
+    const out = all.slice(end, Math.max(end, at));
+    end = at + 1;
+    return at >= 0 && (i === 0 ? !losesSign(out, w) : mayOmit(words[i - 1]!, out, [w]));
+  });
 }
 
 interface Index {
@@ -740,6 +782,17 @@ function indexOf(pack: Pack): Index {
   return x;
 }
 
+/** The fewest lines in a row whose code together holds `words`. */
+function runOf(lines: CodeLine[], words: string): string[] | undefined {
+  for (let n = 2; n <= lines.length; n++) {
+    for (let i = 0; i + n <= lines.length; i++) {
+      const part = lines.slice(i, i + n);
+      if (holds(squeeze(part.map((l) => l.code).join(" ")), words)) return part.filter((l) => l.code.trim()).map((l) => l.id);
+    }
+  }
+  return undefined;
+}
+
 /**
  * Holds a row against the files. Ids that do not exist are dropped. A wrong id is replaced only
  * when the words copied with it are telling and stand in exactly one other place; words found
@@ -764,8 +817,10 @@ export function checkRow(row: Row, pack: Pack): Row | null {
     const across = /…|\.{3}/.test(words) && holds(squeeze(cited.map((l) => l.code).join(" ")), words);
     const pieces = own || across || [...stmts].some((n) => inStatement(n, words)) ? [words] : piecesOf(row.codeWords).find(standing);
     // The line that holds the words comes first: the answer shows that one.
-    const first = own ?? (pieces && lineOf(pieces[0]!));
-    if (first) r.lines = [first.id, ...r.lines.filter((x) => x !== first.id)];
+    const found = own ? [own.id] : (pieces ?? []).flatMap((x) => lineOf(x)?.id ?? []);
+    // Words that run over several lines of a statement: all of these lines.
+    const run = pieces && !found.length ? [...stmts].map((n) => runOf(cited.filter((l) => l.stmt === n), words)).find((x) => x) : undefined;
+    r.lines = [...new Set([...found, ...(run ?? []), ...r.lines])];
     if (!pieces) {
       const inComment = cited.some((l) => holds(squeeze(l.text), words));
       const telling = words.length >= 12 || (words.length >= 6 && /[^\w.]/.test(words));
@@ -785,7 +840,8 @@ export function checkRow(row: Row, pack: Pack): Row | null {
   if (stated) r.sentences = [...new Set([stated, ...others])];
   else if (said) {
     const hits = said.length >= 15 && said.split(" ").length >= 3 ? pack.sentences.filter((s) => holds(at.said.get(s.id)!, said, true)) : [];
-    const parts = hits.length === 1 ? null : partsOf(said, r.sentences.map((x) => [x, at.said.get(x)!]));
+    const short = r.sentences.find((x) => shortens(said, at.said.get(x)!));
+    const parts = hits.length === 1 ? null : short ? [short] : partsOf(said, r.sentences.map((x) => [x, at.said.get(x)!]));
     if (hits.length === 1) {
       r.fixed.push(`${row.sentences[0] ?? "-"} -> ${hits[0]!.id}`);
       r.sentences = [hits[0]!.id];
@@ -820,13 +876,18 @@ function checkNote(row: Row, r: Row, pack: Pack): string {
   });
 
   const own = new Set(r.lines.map((x) => at.line.get(x)!.line));
-  const rest = note.replace(LINE_NUMBERS, (m) => (m.match(/\d+/g)!.every((n) => own.has(Number(n))) ? "" : m));
+  const last = Math.max(...pack.lines.map((l) => l.line));
+  let unreal = false;
+  const rest = note.replace(LINE_NUMBERS, (m) => {
+    const named = m.match(/\d+/g)!.map(Number);
+    unreal ||= named.some((n) => n > last);
+    return named.every((n) => own.has(n)) ? "" : m;
+  });
   // A share can be printed as a percentage on the other side.
   const known = (n: number, share: boolean) => [n, ...(share ? [n / 100] : []), ...(n <= 1 ? [n * 100] : [])].some((x) => pack.numbers.has(tidy(x)));
   const numbers = [...rest.matchAll(/(?<![\w.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e-?\d+)?(\s?%|\s?per ?cent)?/gi)].map((m) => ({ read: readings(m[0].slice(0, m[0].length - (m[1]?.length ?? 0))), share: m[1] !== undefined }));
   if (!numbers.every(({ read: [one, several], share }) => known(one, share) || several.every((n) => known(n, share)))) r.doubts.push("the description names a number that is in neither the code nor the paper's text");
 
-  let unreal = false;
   const text = note.replace(/(?:\b(?:lines?|(?:the )?sentences?) )?\b([A-S]\d+)\b(?!\.\w)/g, (whole, id: string) => {
     const cited = row.lines.includes(id) || row.sentences.includes(id);
     // "C3" can also be an electrode or a variable.
@@ -882,7 +943,7 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
    * if both name the same or quote the same words, most of its words are there already; nearly all
    * of them when the two quote different words, since the two ends of a range are described alike.
    */
-  const adds = (a: string, b: string, code: string, sameFact = true) => {
+  const adds = (a: string, b: string, { code, said }: { code: string; said: string }, sameFact = true) => {
     const had = noteWords(a);
     const words = [...noteWords(b)];
     const numbers = numbersIn(a);
@@ -892,17 +953,24 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
     const options = [...code.matchAll(/(?:["']([^"']+)["']\]+|([\p{L}_][\p{L}\p{N}_.]*))\)*\s*(?:<-|[<>=!]=?)/gu)].map((m) => m[1] ?? m[2]!);
     const [inA, inB] = [a, b].map((note) => options.filter((o) => holds(note.toLowerCase(), o.toLowerCase())));
     if (inA!.length && inB!.some((o) => !inA!.includes(o))) return true;
+    // The same where only the sentence names them: "omits sex" and "omits education", or two weights of fit(2, 2).
+    const things = noteWords(said);
+    const [ofA, ofB] = [[...had], words].map((note) => note.filter((w) => things.has(w)));
+    if (ofA!.some((w) => !ofB!.includes(w)) && ofB!.some((w) => !ofA!.includes(w))) return true;
     return !(sameFact && named.length) && words.filter((w) => !had.has(w)).length > words.length * (sameFact ? 0.5 : 0.2);
   };
-  const quotes = (a: Row, b: Row) => `${a.codeWords} ${b.codeWords}`;
+  const quotes = (a: Row, b: Row) => ({ code: `${a.codeWords} ${b.codeWords}`, said: `${a.paperWords} ${b.paperWords}` });
   const withNote = (a: Row, b: Row, sameFact: boolean) => (!a.note || !b.note || a.note === b.note ? a.note || b.note : adds(a.note, b.note, quotes(a, b), sameFact) ? `${sentenceEnd(a.note)} Also: ${b.note}` : a.note);
   const alikeSure = (a: Row, b: Row) => !a.doubts.length === !b.doubts.length;
 
   let findings: Finding[] = [];
+  /** Findings that hold a different fact of each reading. */
+  const mixed = new Set<Finding>();
   const join = (m: Finding, r: Row) => {
     const good = m.doubts.length && !r.doubts.length ? r : m;
     const both = alikeSure(m, r);
     const note = both ? withNote(m, r, sameQuotes(m, r)) : good.note;
+    if (both && m.note && r.note && ![m.note, r.note].includes(note)) mixed.add(m);
     Object.assign(m, {
       codeWords: good.codeWords,
       paperWords: good.paperWords,
@@ -949,7 +1017,9 @@ export function mergeRows(rows: Row[], pack: Pack): { findings: Finding[]; same:
 
   const same = rows.filter((r) => r.verdict === "SAME");
   for (const f of findings) {
-    const others = rows.filter((r) => !f.by.includes(r.from));
+    // A SAME counts, unless its reader stands behind the whole finding: with a certain row of its own, and not with one of two facts.
+    const behind = f.doubts.length ? f.by : mixed.has(f) ? [] : f.by.filter((d) => rows.some((r) => r.from === d && r.verdict === f.verdict && !r.doubts.length && onePlace(r, f)));
+    const others = rows.filter((r) => !behind.includes(r.from));
     if (f.verdict === "DIFFERENT" && others.some((s) => s.verdict === "SAME" && meet(f, s) && share(f, s))) f.doubts = [...f.doubts, "the other reading finds this line and sentence alike"];
     if (f.verdict === "NOT_IN_PAPER") f.near = union([], others.filter((r) => r.verdict === "SAME" && meet(f, r)).flatMap((r) => r.sentences));
     if (f.verdict === "NOT_IN_CODE") {
@@ -1043,8 +1113,10 @@ function groupsOf(findings: Finding[]) {
   return { different: sure("DIFFERENT"), extra: sure("NOT_IN_PAPER"), small: [...sure("DIFFERENT", true), ...sure("NOT_IN_PAPER", true)], check: findings.filter((f) => f.verdict === "UNCLEAR" || f.doubts.length), gone: [...sure("NOT_IN_CODE"), ...sure("NOT_IN_CODE", true)] };
 }
 
+/** Several facts of one sentence can be missing from the code; the sentence counts once. */
+const sentencesOf = (findings: Finding[]) => [...new Set(findings.flatMap((f) => f.sentences))];
 const headline = (g: ReturnType<typeof groupsOf>) =>
-  `${count(g.different.length, "difference")} found between the code and the paper, ${count(g.extra.length, "step")} in the code that the paper does not describe${g.small.length ? `, ${count(g.small.length, "small point")}` : ""}${g.check.length ? `, ${count(g.check.length, "point")} to check yourself` : ""}.`;
+  `${count(g.different.length, "difference")} found between the code and the paper, ${count(g.extra.length, "step")} in the code that the paper does not describe${g.gone.length ? `, ${count(sentencesOf(g.gone).length, "described step")} not found in the code` : ""}${g.small.length ? `, ${count(g.small.length, "small point")}` : ""}${g.check.length ? `, ${count(g.check.length, "point")} to check yourself` : ""}.`;
 const NO_PROOF = "A step not listed here is not a confirmed match.";
 /** What the answer cannot show when one reading is missing. */
 const MISSING: Record<Direction, string> = {
@@ -1080,8 +1152,7 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
     ].join("\n");
   };
   const g = groupsOf(merged.findings);
-  // Several facts of one sentence can be missing from the code; the sentence is printed once.
-  const gone = [...new Set(g.gone.flatMap((f) => f.sentences))];
+  const gone = sentencesOf(g.gone);
   const part = (title: string, all: Finding[]) => (all.length ? [`**${title}**`, all.map(item).join("\n")] : []);
   const listedStmts = new Set<number>();
   const open = merged.open.filter((l) => !listedStmts.has(l.stmt) && listedStmts.add(l.stmt));
