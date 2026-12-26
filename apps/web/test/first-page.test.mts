@@ -66,3 +66,12 @@ test("?spec-checks opens the inspector on the specification's checks and runs th
   assert.match(app, /searchParams\.delete\("spec-checks"\)/);
   assert.match(read("../src/components/Inspector.tsx"), /specChecks \? "interop"/);
 });
+
+// Checked in Chromium on 2026-12-26: with a window 1024 to 1535 px wide the Paper column is 260 to 292 px, and
+// "Paste" began at 285 px, past the edge the panel cuts at. The buttons now go to a second row there,
+// without their icons.
+test("a panel's buttons wrap to a second row instead of being cut off", () => {
+  const header = /<header className="([^"]+)"/.exec(read("../src/components/ui.tsx"))![1]!.split(" ");
+  assert.ok(header.includes("@container") && header.includes("flex-wrap") && header.includes("min-h-10") && !header.includes("h-10"), header.join(" "));
+  assert.equal(read("../src/components/PaperPanel.tsx").match(/@max-\[346px\]:hidden/g)?.length, 3);
+});

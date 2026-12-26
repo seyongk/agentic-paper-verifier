@@ -48,10 +48,11 @@ export function Badge({ tone = "muted", children, className }: { tone?: Tone; ch
 export function Panel({ title, icon, actions, children, className, bodyClassName }: { title: ReactNode; icon?: ReactNode; actions?: ReactNode; children: ReactNode; className?: string | undefined; bodyClassName?: string | undefined }) {
   return (
     <section className={cx("flex min-h-0 flex-col overflow-hidden rounded-xl border border-line bg-surface shadow-card", className)}>
-      <header className="flex h-10 shrink-0 items-center gap-2 border-b border-line px-3">
+      {/* Wraps, and a container so that buttons can drop their icons: in a 260px column the last of the Paper buttons would be cut off. */}
+      <header className="@container flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-3 py-1">
         {icon && <span className="text-muted">{icon}</span>}
         <h2 className="text-[13px] font-semibold tracking-tight">{title}</h2>
-        <div className="ml-auto flex items-center gap-1">{actions}</div>
+        <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">{actions}</div>
       </header>
       <div className={cx("min-h-0 flex-1", bodyClassName)}>{children}</div>
     </section>
