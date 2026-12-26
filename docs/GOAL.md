@@ -403,6 +403,8 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 리포 공개 전 점검을 다시 했다(2026-12-27). 전체 이력 397개 커밋을 gitleaks와 이름 검색으로 살폈고, 키, 로컬 경로, 개인 이메일, 회사 이름은 0건이다(gitleaks 1건은 시험용으로 지어낸 키). 문서에 남은 컴퓨터 이름 한 곳을 지웠다
 - [ ] 사용자(선택): Chrome의 WebMCP origin trial에 본 사이트 주소를 등록하면(Google 로그인 필요) 플래그 없이도 Chrome 방문자의 에이전트가 검사를 쓸 수 있다. 토큰을 주면 `index.html`에 넣는다
 - [x] 외부 호출을 모두 거절한 방문자의 화면을 다시 봤다(2026-12-27, `78d0770`, `3d88cc2`). 규칙 검사 답변이 검사하지 못한 숫자를 두 번 세던 것, 보고서 첫 줄이 검사하지 못한 항목까지 "checked items"로 세던 것, 공개 기록 행이 모델용 도구 설명문을 통째로 옮기던 것을 고쳤다. 샘플, 실제 논문, Methods Critic, Replication Desk 네 흐름을 거절 상태로 끝까지 돌려 확인했다. 정적 페이지 다섯 장의 HTML 검사 지적은 0건, 링크 49개에 깨진 것은 없다(DOI 7개는 이 점검 명령에 403·406·503으로 답해 doi.org 등록 정보로 확인)
+- [x] 링크 미리보기 그림과 Devpost 썸네일을 만들었다(2026-12-27, `e849a7a`). 사이트 주소를 공유해도 그림이 없었고, 2026-12-19 초안의 썸네일 칸도 비어 있었다. 한 원본(`docs/devpost/src/thumbnail.html`)에서 두 크기로 찍고, 태그가 가리키는 파일과 크기가 맞는지 시험이 확인한다. YouTube 제목과 설명은 `docs/DEMO.md`에 적었다
+- [x] 사용자가 할 일을 한 장에 모은 제출 도우미를 만들었다(2026-12-27, 리포 밖 `~/workspace/apv-private-notes/submit/out/index.html`). 답할 결정, 녹음 대본, YouTube, 리포 공개, Devpost 칸별 글과 그림에 복사 단추가 있고, 붙여 넣은 뒤 내용이 바뀌면 표시된다. `docs/DEVPOST.md`나 `docs/DEMO.md`, 갤러리를 바꾼 바퀴에는 같은 폴더의 `node build.mjs`를 다시 돌린다. 글과 대본이 확정되면 `node build.mjs --final <날짜>`로 만든다
 
 ## 열린 결정
 
