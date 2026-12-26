@@ -1,23 +1,24 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
 body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",sans-serif;position:relative}
-h1{position:absolute;left:56px;top:36px;font-size:54px;letter-spacing:-1px}
-.k{position:absolute;left:56px;font-size:23px;font-weight:bold;color:#475569}
-.k b{color:#4f46e5}
-img{position:absolute;border:2px solid #cbd5e1;border-radius:14px;background:#fff}
-.note{position:absolute;left:1112px;top:908px;width:752px;font-size:22px;line-height:1.45;color:#334155}
-.note p+p{margin-top:16px}
-.foot{position:absolute;left:56px;right:56px;bottom:32px;font-size:20px;color:#475569}
+h1{position:absolute;left:56px;top:34px;font-size:56px;letter-spacing:-1px}
+.k{position:absolute;font-size:24px;font-weight:bold;color:#334155}
+.card{position:absolute;background:#fff;border:2px solid #cbd5e1;border-radius:16px;overflow:hidden}
+.card img{display:block;position:absolute}
+.q{font-size:33px;line-height:1.42;padding:28px 34px}
+.q mark{background:#fde68a;color:inherit;padding:2px 4px}
+.ask{font-size:25px;line-height:1.55;padding:26px 32px;color:#1e293b}
+.ask b{color:#0f172a}
+.foot{position:absolute;left:56px;right:56px;bottom:30px;font-size:20px;line-height:1.45;color:#475569}
 </style></head><body>
 <h1>The paper says Wilcoxon. Its script runs t tests.</h1>
-<div class="k" style="top:128px"><b>1</b>&ensp;What the agents answered when a free live model read a published paper and its R script</div>
-<img src="1-answer.png" style="left:56px;top:170px;width:1808px">
-<div class="k" style="top:524px"><b>2</b>&ensp;In the report, each difference shows its evidence</div>
-<img src="1-row.png" style="left:56px;top:566px;width:1808px">
-<div class="k" style="top:870px"><b>3</b>&ensp;One click opens the line in the script</div>
-<img src="1-code.png" style="left:56px;top:912px;width:1010px">
-<div class="note">
-<p>Paper: doi:10.1371/journal.pone.0326750 (CC BY 4.0). We asked one general question. NVIDIA Nemotron 3.5 Super, free on OpenRouter, answered in <b>43 seconds</b> on 2026-12-26. Asked three times, it named both differences each time.</p>
-<p>The agents were developed on this paper, among others. In 12 papers new to them they found 26 of 36 planted changes.</p></div>
-<div class="foot">Cropped screens of the page with that run's answer; the answer also lists three steps it did not find in the script. A difference does not say which side is right.</div>
+<div class="k" style="left:56px;top:130px">A published paper’s Methods</div>
+<div class="card q" style="left:56px;top:170px;width:820px;height:264px">“A <mark>Pairwise Wilcox test</mark> within the “rstatix” package was achieved to detect which group had a significant statistical difference from other groups.”</div>
+<div class="k" style="left:900px;top:130px">The R script its authors share, S3.R</div>
+<div class="card" style="left:900px;top:170px;width:964px;height:264px"><img src="1-code.png" style="left:14px;top:14px;width:936px"></div>
+<div class="k" style="left:56px;top:466px">What the agents answered, with a free live model, in 43 seconds</div>
+<div class="card" style="left:56px;top:506px;width:1808px;height:354px"><img src="1-row.png" style="left:4px;top:8px;width:1796px"></div>
+<div class="k" style="left:56px;top:892px">The question that button copies</div>
+<div class="card ask" style="left:56px;top:932px;width:1808px;height:200px">I have a question about the analysis code of “Analysing genome sequences […]” (doi:10.1371/journal.pone.0326750). The section “Methods” says: “A Pairwise Wilcox test […]” In S3.R, line 64 reads: pairwise.t.test(sq, CovF$City, p.adjust.method = "none") […] <b>Do the paper and the code describe the same step here? If so, which of the two was used for the reported results?</b></div>
+<div class="foot">Paper: doi:10.1371/journal.pone.0326750 (CC BY 4.0). Model: NVIDIA Nemotron 3.5 Super, free on OpenRouter, 2026-12-26; three runs of one general question all named line 64. Shown: one of the five points in the first run’s stored answer, on today’s page. The agents were developed on this paper, among others. The journal’s S1 File is the same script. A difference does not say which side is right.</div>
 </body></html>

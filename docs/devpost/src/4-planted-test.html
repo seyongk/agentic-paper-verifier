@@ -19,16 +19,16 @@ h1{position:absolute;left:56px;top:40px;font-size:50px;letter-spacing:-1px}
 .st:first-child{border:0;margin:0;padding:0}
 .foot{position:absolute;left:56px;right:56px;bottom:34px;font-size:20px;color:#475569;line-height:1.45}
 </style></head><body>
-<h1>We planted 36 contradictions. The agents found 26.</h1>
+<h1>36 planted contradictions: 23 found, 3 more marked uncertain.</h1>
 <div class="sub">12 published papers new to the agents, each with its authors’ own analysis scripts. We froze the agents and committed the rules, then ran each paper once on the public site with one general question and a free live model (NVIDIA Nemotron 3.5 Super on OpenRouter), 2026-12-26.</div>
 <div class="card" style="left:56px;top:236px;width:560px;height:520px"><div class="big">26 of 36</div><div class="lab">planted contradictions found</div><div class="ci">72%, 95% interval 53–86%</div><div class="grid" id="g1"></div>
 <div class="leg"><span><i class="c s" style="font-style:normal">✓</i>23 found</span><span><i class="c u" style="font-style:normal">?</i>3 found, marked uncertain</span><span><i class="c m"></i>10 missed</span></div></div>
-<div class="card" style="left:640px;top:236px;width:560px;height:520px"><div class="big">6 of 36</div><div class="lab">false alarms where paper and code agree</div><div class="ci">17%, 95% interval 7–35%</div><div class="grid" id="g2"></div>
+<div class="card" style="left:640px;top:236px;width:560px;height:520px"><div class="big">6 of 36</div><div class="lab">false alarms on steps where paper and code agree</div><div class="ci">17%, 95% interval 7–35%</div><div class="grid" id="g2"></div>
 <div class="leg"><span><i class="c a" style="font-style:normal">!</i>6 wrongly reported</span><span><i class="c o"></i>30 not reported</span></div></div>
 <div class="card" style="left:1224px;top:236px;width:640px;height:520px">
-<div class="st"><b>40 to 112 seconds a paper</b>All 12 answered. In 2 of them one of the two readings was cut short, and the page said so.</div>
-<div class="st"><b>0 quotations or line numbers not in the files</b>A program checks each one. Where the model misquotes, the point is marked uncertain.</div>
-<div class="st"><b>17 of 30 other claims confirmed</b>by two judge models. No person has checked them yet.</div></div>
+<div class="st"><b>40 to 112 seconds a paper</b>All 12 got an answer. In 2 of them one of the two readings was cut short, and the page said so.</div>
+<div class="st"><b>0 quotations or line numbers not in the files</b>A program checks them (quotations from 8 characters up). A point with a misquote is marked uncertain.</div>
+<div class="st"><b>30 other definite claims, outside these 72 places</b>Two judge models agreed with 17. No person has checked them yet.</div></div>
 <div class="card" style="left:56px;top:780px;width:1808px;height:376px"><div style="font-size:23px;font-weight:bold;margin-bottom:12px">Found, by the kind of change we planted</div><div id="k" style="display:grid;grid-template-columns:1fr 1fr;column-gap:72px;grid-auto-flow:column;grid-template-rows:repeat(4,auto);row-gap:22px;margin-top:22px"></div></div>
 <div class="foot">Planted changes are probably easier to find than real ones, and these papers describe their analysis clearly. An answer is a list of places to look at, not a verdict.</div>
 <script>
