@@ -46,11 +46,13 @@ async function mountChat(): Promise<void> {
   try {
     const { boot } = await import(/* @vite-ignore */ `${base}runtime/index.js`);
     await boot("#agent-app", { originUrl: base, sandboxWorkerUrl: `${base}runtime/sandbox-worker.js` });
+    $("agent-app").style.minHeight = "0";
     // The runtime's message list scrolls but takes no focus, so a keyboard could not reach its end.
     document.getElementById("ns-msgs")?.setAttribute("tabindex", "0");
     $("assistant-status").textContent = "The chat runs in this browser on your own AI key, which you add under “AI model settings”.";
   } catch (err) {
     $("assistant-status").textContent = "The chat could not load. The calculator above still works.";
+    $("agent-app").hidden = true;
     console.error(err);
   }
 }
