@@ -324,7 +324,7 @@ const fmtP = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
 const reason = (raw: string) => raw.replace(/^Error from .*?: /, "");
 
 /** Does the reported p fit the one-tailed p (half the two-tailed range), by the rule check_p_value applies? */
-function fitsOneTailed(x: Extract<ReportedNumber, { kind: "test" }>, range: [number, number]): boolean {
+export function fitsOneTailed(x: Omit<TestNumber, "index">, range: [number, number]): boolean {
   if (x.test !== "t" && x.test !== "z" && x.test !== "r") return false;
   const [lo, hi] = [range[0] / 2, range[1] / 2];
   const reported = Number(x.reportedP);
@@ -359,7 +359,7 @@ function criterionBefore(sentence: string, at: number, re: RegExp): RegExpExecAr
   if (at < 0) return null;
   const before = sentence.slice(Math.max(0, at - 80), at);
   const m = [...before.matchAll(new RegExp(re.source, `${re.flags}g`))].at(-1);
-  return m && /^\s*(?:=\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?[,;:]?\s*$/.test(before.slice(m.index! + m[0].length)) ? (m as RegExpExecArray) : null;
+  return m && /^\s*(?:=\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?[)\]]?\s*[,;:]?\s*[([]?\s*$/.test(before.slice(m.index! + m[0].length)) ? (m as RegExpExecArray) : null;
 }
 
 /**
@@ -402,7 +402,7 @@ function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; fit: Wi
   if (!eta && /η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!)) return { w, fit: null };
   const fits = wilksRaoF(w[1]!, x.df1, x.df2);
   if (fits.some((f) => overlaps(f.fRange, fRangeOf(x.value)))) return { w, fit: null };
-  const roundsTo = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) + 1e-12;
+  const roundsTo = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) * (1 + 1e-9);
   const lam = Number(w[1]);
   const half = 0.5 * 10 ** -decimalsOf(w[1]!);
   const df1 = x.df1;
@@ -426,7 +426,7 @@ function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; fit: Wi
  * printed number the statistic backs (wilksBlame). Either way the finding must not say significance
  * changes, as that comes from F alone.
  */
-function multivariateNote(sentence: string, x: TestNumber, at: number): string | null {
+function multivariateNote(sentence: string, x: Omit<TestNumber, "index">, at: number): string | null {
   if (x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return null;
   const blame = wilksBlame(sentence, at);
   if (blame?.fit) {
@@ -436,6 +436,16 @@ function multivariateNote(sentence: string, x: TestNumber, at: number): string |
   if (blame) return `The sentence also prints “${blame.w[0]}”, ${SIGNIFICANCE_UNDECIDED}`;
   const m = criterionBefore(sentence, at, MULTIVARIATE_EVIDENCE);
   return m ? `The sentence also prints “${m[0]}”, ${SIGNIFICANCE_UNDECIDED}` : null;
+}
+
+/** How `besideF` starts when Λ fits the printed p and the F does not. */
+export const LAMBDA_FITS_P = "But the same sentence prints ";
+
+/** What the statistic printed right before an F that disagrees with its p says about it, in a few words for the chat, or null. */
+export function besideF(sentence: string, x: Omit<TestNumber, "index">, at: number): string | null {
+  const blame = x.test === "F" ? wilksBlame(sentence, at) : null;
+  if (!blame?.fit) return multivariateNote(sentence, x, at);
+  return `${LAMBDA_FITS_P}${blame.w[0]}, which F is converted from. If the design has ${effectWords(blame.fit)}, that Λ gives p = ${fmtP(blame.fit.p)} (range ${fmtP(blame.fit.pRange[0])}–${fmtP(blame.fit.pRange[1])} after rounding), which fits the printed p. So the F, not the p, may be the misprint.`;
 }
 
 /**

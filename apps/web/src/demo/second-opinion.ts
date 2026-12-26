@@ -1,6 +1,7 @@
 import type { JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
 import { findReportedTests, sentenceAround, type PaperDocument, type ReportedTest } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./paper.ts";
+import { besideF, fitsOneTailed, LAMBDA_FITS_P } from "./rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 // A second opinion on one printed test result from Replication Desk, a site of another team,
@@ -27,11 +28,11 @@ export function secondOpinion(req: ModelRequest, agent: string | null, paper: Pa
 
 const same = (a: ReportedTest) => (b: ReportedTest) => a.test === b.test && a.df1 === b.df1 && a.df2 === b.df2 && a.value === b.value && a.comparator === b.comparator && a.reportedP === b.reportedP;
 
-/** The paper's sentence that prints the result, from its body before its abstract. */
-function passageOf(asked: ReportedTest, paper: PaperDocument): string | null {
+/** Where the paper prints the result, in its body before its abstract. */
+function placeOf(asked: ReportedTest, paper: PaperDocument): { text: string; hit: ReportedTest } | null {
   for (const s of [...paper.sections].sort((a, b) => Number(a.id === "abstract") - Number(b.id === "abstract"))) {
     const hit = findReportedTests(s.text).find(same(asked));
-    if (hit) return sentenceAround(s.text, hit.index, hit.text.length);
+    if (hit) return { text: s.text, hit };
   }
   return null;
 }
@@ -42,10 +43,11 @@ function lead(req: ModelRequest, input: string, paper: PaperDocument): ScriptedT
   const named = findReportedTests(input);
   const asked = named[0];
   if (asked && !named.every(same(asked))) return { text: "Name one printed test result at a time, so that I send the right sentence." };
-  const passage = asked && passageOf(asked, paper);
-  if (asked && !passage) return { text: `The paper does not print “${asked.text}” in its text. Name a test result as the paper prints it.` };
+  const place = asked && placeOf(asked, paper);
+  if (asked && !place) return { text: `The paper does not print “${asked.text}” in its text. Name a test result as the paper prints it.` };
   if (!asked) return { text: "Name the printed test result to check, such as “t(58) = 2.10, p = .02”. After you agree, I send Replication Desk only the sentence that prints it." };
   if (stepOf(after) === 0) {
+    const passage = sentenceAround(place!.text, place!.hit.index, place!.hit.text.length);
     return {
       toolCalls: [
         { id: id("own"), name: "evidence_verifier", arguments: { claims: `${RECHECK}${asked.text}` } },
@@ -55,12 +57,28 @@ function lead(req: ModelRequest, input: string, paper: PaperDocument): ScriptedT
   }
   const reason = (text: string) => text.replace(/^Error from .*?: /, "");
   const desk = lastToolText(after, "desk");
+  const own = reason(lastToolText(after, "own"));
   const theirs = !desk.startsWith("Error")
-    ? `**Replication Desk, another team's site:** ${desk}\n\nIts answer is advice from another site, not evidence about this paper.`
+    ? `**Replication Desk, another team's site:** ${desk}\n\nIts answer is advice from another site, not evidence about this paper.${own.includes(LAMBDA_FITS_P) ? " It covers only the numbers it quotes, so read it together with what this page says about Λ." : ""}`
     : desk.startsWith(DECLINED)
       ? "You declined, so I did not ask Replication Desk, and nothing was sent to its site."
       : `I could not ask Replication Desk: ${reason(desk) || "the call failed."}`;
-  return { text: `**This page:** ${reason(lastToolText(after, "own"))}\n\n${theirs}` };
+  return { text: `**This page:** ${own}\n\n${theirs}` };
+}
+
+/** The smallest p that a one-tailed test, a correction for several tests, or both could give, from the lowest two-tailed p. */
+export const smallestExplained = (t: ReportedTest, lowest: number) => (t.test === "F" || t.test === "chi2" ? lowest : lowest / 2);
+
+/** What the sentence or the p itself says about a result that does not fit, beyond the arithmetic, or null. */
+function context(t: ReportedTest, paper: PaperDocument, range: JsonValue): string | null {
+  const place = placeOf(t, paper);
+  // The section as printed: with line breaks made spaces, "p = .049" before "95% CI" no longer reads as a p.
+  const beside = place && besideF(place.text, t, place.hit.index);
+  if (beside) return beside;
+  if (!Array.isArray(range) || typeof range[0] !== "number" || typeof range[1] !== "number") return null;
+  if (Number(t.reportedP) > 0 && fitsOneTailed(t, [range[0], range[1]])) return "It fits the one-tailed p after rounding, so it may be right if the test was one-tailed and the result lies on the predicted side.";
+  if (Number(t.reportedP) > range[1]) return "A correction, such as one for several tests, makes p larger and could explain it.";
+  return Number(t.reportedP) >= smallestExplained(t, range[0]) ? "It lies between the one-tailed and the two-tailed p, so a one-tailed test with a correction for several tests could explain it." : null;
 }
 
 /** This page's half: the result recomputed and, for the sample paper's main result, the line of code that ran the test. */
@@ -82,6 +100,12 @@ function recheck(req: ModelRequest, input: string, paper: PaperDocument): Script
   const code = result(after, "code");
   const line = String(field(code?.data ?? null, "content") ?? "").split("\n").find((l) => l.includes('alternative="greater"'))?.trim().split(/\s+/)[0];
   const parts = [p?.ok ? String(field(p.data, "explanation") ?? p.raw) : `The p value could not be recomputed: ${p?.raw.replace(/^Error.*?: /, "") ?? "no result."}`];
+  if (field(p?.data ?? null, "consistent") === false && !main) {
+    const undecided = context(t, paper, field(p!.data, "pRange") ?? null);
+    // What else could explain the p also leaves open whether significance changes.
+    if (undecided) parts.splice(0, 1, parts[0]!.replace(/; this changes significance at α = [\d.]*\d/, ""), undecided);
+  }
+  if (t.comparator === "=" && Number(t.reportedP) === 0) parts.push("A p of exactly 0 is not possible: the paper should print its value, or p < .001 if it is smaller than that.");
   if (line) parts.push(`analysis/main.py line ${line} runs a one-tailed test (alternative="greater"); Methods says two-tailed.`);
   return { text: parts.join(" ") };
 }
