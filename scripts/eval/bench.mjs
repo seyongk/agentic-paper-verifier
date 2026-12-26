@@ -13,6 +13,9 @@
 // --stars         on (as published) or off: the marks on lines that probably decide something
 // --model         default nvidia/nemotron-3.5-super-vl:free
 // --prompt-file   text that takes the place of the reader's instructions
+// --ask           text that takes the place of the closing line after the numbered text
+// --max-tokens    output limit in place of the published one
+// --max-seconds   give up after this time, --max-requests: after this many model requests. The run then has no rows
 // --run           number of the repeat (default 1); a result that exists is never overwritten or paid for
 //                 twice. A replay has a file name of its own. A run refused before the first token is stored as *.refused-<time>.json and can be repeated
 // --min-left      stop when fewer free requests than this are left today (default 5; one paper takes
@@ -56,6 +59,10 @@ try {
       stars: { type: "string", default: "on" },
       model: { type: "string", default: "nvidia/nemotron-3.5-super-vl:free" },
       "prompt-file": { type: "string" },
+      ask: { type: "string" },
+      "max-tokens": { type: "string" },
+      "max-seconds": { type: "string" },
+      "max-requests": { type: "string" },
       run: { type: "string", default: "1" },
       "min-left": { type: "string", default: "5" },
       "reply-file": { type: "string" },
@@ -71,6 +78,7 @@ if (!["medium", "off", "default"].includes(opt.effort)) fail("--effort is medium
 if (!["on", "off"].includes(opt.stars)) fail("--stars is on or off");
 if (!/^[1-9]\d*$/.test(opt.run)) fail("--run is a positive integer");
 if (!/^\d+$/.test(opt["min-left"])) fail("--min-left is a whole number");
+for (const n of ["max-tokens", "max-seconds", "max-requests"]) if (opt[n] && !/^[1-9]\d*$/.test(opt[n])) fail(`--${n} is a positive integer`);
 const out = resolve(opt.out);
 if (!relative(REPO, out).startsWith("..")) fail("--out must be outside the repository: results quote the papers.");
 const key = process.env.OPENROUTER_API_KEY;
@@ -126,7 +134,7 @@ const network = await loadNetwork(await loadSite(`${PAGE}/`, publicFetch), "pape
 const published = network.agents.get(opt.reader);
 const { effort: _, ...turn } = published["x-turn"];
 const prompt = opt["prompt-file"] ? await readFile(opt["prompt-file"], "utf8") : null;
-const reader = { ...published, ...(prompt === null ? {} : { instructions: prompt }), "x-turn": { ...turn, ...(opt.effort === "default" ? {} : { effort: opt.effort }) } };
+const reader = { ...published, ...(prompt === null ? {} : { instructions: prompt }), "x-turn": { ...turn, ...(opt["max-tokens"] ? { max_tokens: Number(opt["max-tokens"]) } : {}), ...(opt.effort === "default" ? {} : { effort: opt.effort }) }, ...(opt.ask ? { "x-ask": opt.ask } : {}) };
 // The reader answers the visitor itself: the lead and code_checker only pass the question on.
 const alone = { ...network, frontMan: reader.name, agents: new Map(network.agents).set(reader.name, reader) };
 
@@ -138,6 +146,7 @@ async function ask(dir) {
 
   /** Keeps every byte the router reads, also of a stream it gives up. */
   const recordingFetch = async (url, init) => {
+    if (opt["max-requests"] && requests.length >= Number(opt["max-requests"])) throw new Error("--max-requests reached");
     const { messages, ...settings } = JSON.parse(init.body);
     const r = { started: seconds(), settings, messages: { chars: messages.reduce((n, m) => n + m.content.length, 0), sha256: sha256(JSON.stringify(messages)) }, raw: "" };
     requests.push(r);
@@ -161,7 +170,7 @@ async function ask(dir) {
     pageOrigin: PAGE,
     router: new OpenAICompatibleRouter({ mode: "byok", provider: "openrouter", baseUrl: OPENROUTER, model: opt.model, apiKey: key || "none" }, { fetch: recordingFetch }),
     consent: { request: async () => ({ approved: false, scope: "once" }) },
-    limits: resolveLimits({ maxElapsedMs: MAX_LIMITS.maxElapsedMs }),
+    limits: resolveLimits({ maxElapsedMs: opt["max-seconds"] ? Number(opt["max-seconds"]) * 1000 : MAX_LIMITS.maxElapsedMs }),
     actions: createVerifierActions({ origin: PAGE, getPaper: () => paper, onReport: () => {} }).map((a) =>
       a.name === "get_code_comparison_text" && opt.stars === "off" ? { ...a, handler: async () => ({ outcome: "succeeded", data: buildPack(paper, false).text }) }
       : a.name === "check_code_rows" ? { ...a, handler: (given, ctx) => ((rows = given.rows), a.handler(given, ctx)) }
@@ -195,13 +204,16 @@ async function ask(dir) {
       instructions_sha256: sha256(reader.instructions),
       turn: reader["x-turn"],
       question: QUESTION,
+      ask: reader["x-ask"],
+      max_seconds: opt["max-seconds"] ?? null,
+      max_requests: opt["max-requests"] ?? null,
       ...(reply === null ? {} : { reply_file: basename(opt["reply-file"]) }),
     },
     status: res.status,
     error: res.error ? clean(res.error.message) : null,
     seconds: seconds(),
     /** What the reader wrote, as the checks got it; null when it gave no text. */
-    rows: rows === null ? null : clean(rows),
+    rows: rows === null || res.status !== "completed" ? null : clean(rows),
     checked: clean(res.answer),
     requests,
   };
@@ -223,7 +235,9 @@ for (const dir of papers) {
     if (left < least) fail(`${left} free requests left today, fewer than --min-left ${least}: stopped before ${name}.`, 3);
   }
   const result = await ask(dir);
-  const answered = result.requests.some((r) => events(r.raw).some((e) => e.choices));
+  // Refused: the provider answered with an error and no token was written. Any other failure counts as a run.
+  const wrote = result.requests.some((r) => events(r.raw).some((e) => e.choices?.some((c) => c.delta?.content || c.delta?.reasoning || c.delta?.reasoning_details?.length || c.delta?.tool_calls?.length)));
+  const answered = wrote || !result.requests.some((r) => r.status >= 400 || events(r.raw).some((e) => e.error));
   await writeFile(answered ? file : join(out, `${name}.refused-${result.at.replace(/\W/g, "")}.json`), `${JSON.stringify(result, null, 1)}\n`, { flag: "wx" });
   const tokens = (get) => result.requests.reduce((n, r) => n + (get(r.usage ?? {}) ?? 0), 0);
   console.log(`${name}: ${result.rows === null ? `no rows (${result.error ?? result.checked})` : result.checked} ${result.requests.length} request(s), ${result.seconds} s, ${tokens((u) => u.completion_tokens)} output tokens, ${tokens((u) => u.completion_tokens_details?.reasoning_tokens)} of them hidden`);
