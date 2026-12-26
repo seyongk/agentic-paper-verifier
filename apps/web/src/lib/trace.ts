@@ -322,7 +322,9 @@ function readData(d: JsonValue, tool: string | null): string {
         // Two records share the title, one retracted: neither is shown, only why nothing is known.
         if (byTitle && !hasText(d["title"]) && hasText(d["note"])) return flat(d["note"]);
         const head = hasText(d["title"]) ? `${byTitle ? "Found by title only" : "Found"} “${flat(d["title"])}”` : byTitle ? "Found by title only, a record" : "Found a record";
-        return [head, ...fields, cited, retracted, byTitle ? "may be another work with this title" : null].filter((x) => x !== null).join(", ");
+        const refs = isObject(d["references"]) ? d["references"] : {};
+        const cites = typeof refs["retracted_count"] === "number" && typeof refs["listed"] === "number" ? `OpenAlex marks ${refs["retracted_count"] || "none"} of the ${plural(refs["listed"], "reference")} it lists as retracted` : null;
+        return [head, ...fields, cited, retracted, cites, byTitle ? "may be another work with this title" : null].filter((x) => x !== null).join(", ");
       }
       break;
     case "read_code_file":

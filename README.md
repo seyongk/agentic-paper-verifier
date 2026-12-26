@@ -21,7 +21,7 @@ A Verification Lead plans the check and delegates to four agents:
 | Agent | What it does |
 | - | - |
 | Claim Extractor | Reads the paper and lists the claims that can be checked |
-| Evidence & Code Verifier | Recomputes reported test results, ratios against their confidence intervals, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up the DOI on OpenAlex |
+| Evidence & Code Verifier | Recomputes reported test results, ratios against their confidence intervals, GRIM and percentages with sandboxed statistics tools, reads attached analysis code, and looks up on OpenAlex whether the paper, or a work it cites, was retracted |
 | Code Checker | Compares all attached analysis code with the paper: one reader goes from the code to the paper and one from the paper to the code, at the same time, and a program checks every line and sentence they cite before it lists the differences |
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
