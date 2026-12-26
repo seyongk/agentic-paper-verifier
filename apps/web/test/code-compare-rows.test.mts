@@ -417,6 +417,24 @@ test("the report names the sentence that may cover a step, as the answer does", 
   assert.ok(card.evidence.every((e) => !e.includes("Pearson")), "it is a pointer, not evidence");
 });
 
+test("the report leaves out nothing that the answer's list says, since the page folds that list", () => {
+  const { answer, report } = compareTexts({ code_to_paper: "A3, A4, A5, A7, A11 | pairwise.t.test | S4 | Holm’s correction | the code corrects nothing | DIFFERENT", paper_to_code: "S6 | Two raters scored each photograph | - | - | no line reads two scores | NOT_IN_CODE" }, PACK);
+  assert.match(answer, /moths\.R lines 3-5, 7, 11: /);
+  assert.match(answer, /it may have been done elsewhere/);
+  const [differs, gone] = report.verdicts;
+  assert.deepEqual(differs!.evidence.slice(0, 3).map((e) => e.split(":")[0]), ["moths.R line 7", "moths.R line 3", "moths.R line 4"], "the quoted line first");
+  assert.equal(differs!.rationale, "the code corrects nothing. Other lines cited: moths.R lines 5, 11.");
+  assert.equal(gone!.rationale, "no line reads two scores. It may have been done elsewhere.");
+  // Words from three sentences, none of which the code does.
+  const quote = "Body mass was transformed with ... A mixed model held town as ... Two raters scored each photograph";
+  const [three] = compareTexts({ paper_to_code: `S2, S5, S6 | ${quote} | - | - | no line does these | NOT_IN_CODE` }, PACK).report.verdicts;
+  assert.deepEqual(three!.evidence.map((e) => e.slice(0, 24)).sort(), ["Methods: “A mixed model ", "Methods: “Body mass was ", "Methods: “Two raters sco"]);
+  const [unsure] = compareTexts({ code_to_paper: "A3 | d$wing > 12 | - | - | - | SMALL UNCLEAR" }, PACK).report.verdicts;
+  assert.match(unsure!.rationale, /Not certain: check this one yourself\.$/, "a point the answer lists as less certain is not called small");
+  const [doubted] = compareTexts({ paper_to_code: "S6 | - | - | - | - | NOT_IN_CODE" }, PACK).report.verdicts;
+  assert.match(doubted!.rationale, /^No line of the attached code does this\. It may have been done elsewhere\. Not certain: /);
+});
+
 test("a file extension that every object has as a key is no language", () => {
   for (const path of ["analysis.constructor", "analysis.valueOf"]) assert.match(buildPack({ ...PAPER, code: [{ path, content: "x = 1" }] }).text, /A1 x = 1/);
 });

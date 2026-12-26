@@ -24,6 +24,7 @@ import {
 import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./demo/paper.ts";
 import { createDemoPolicy } from "./demo/script.ts";
+import { answerParts, type AnswerParts } from "./lib/answer-parts.ts";
 import { chatHistory } from "./lib/chat-history.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
 import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
@@ -43,6 +44,8 @@ export interface ChatEntry {
   /** Origin of the simulated caller site whose call this message belongs to. */
   caller?: string;
   report?: PublishedReport;
+  /** Set when the report shows the list of findings in `text` too, so that the page need not print it twice. */
+  parts?: AnswerParts;
   /** On a question, the id of the paper it asked about. */
   paperId?: string;
   /** On a report, the paper as the run checked it; evidence links work only where the loaded one is still the same. */
@@ -244,6 +247,7 @@ export function useSession() {
       setRunning(true);
       const controller = new AbortController();
       abortRef.current = controller;
+      const events: RuntimeEvent[] = []; // this run's, while `buffer` here is the last render's
       const runtime = new AgentRuntime(
         {
           pageOrigin: opts.pageOrigin ?? location.origin,
@@ -259,7 +263,10 @@ export function useSession() {
           links: userLinks,
           codedTools: codedToolSandbox,
           sharedActions,
-          onEvent: buffer.push,
+          onEvent: (e) => {
+            events.push(e);
+            buffer.push(e);
+          },
         },
         { consentMemory },
       );
@@ -267,7 +274,10 @@ export function useSession() {
         const result = await runtime.run({ network: target, input, history, signal: controller.signal });
         if (result.status === "completed") {
           const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs, ...caller };
-          if (reportRef.current) Object.assign(entry, { report: reportRef.current }, runPaper ? { checked: runPaper } : {});
+          if (reportRef.current) {
+            const parts = answerParts(result.answer, events);
+            Object.assign(entry, { report: reportRef.current }, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
+          }
           setChat((c) => [...c, entry]);
         } else {
           setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...caller }]);

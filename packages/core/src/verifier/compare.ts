@@ -1219,7 +1219,10 @@ export function renderAnswer(merged: ReturnType<typeof mergeRows>, state: Readin
   ].join("\n\n");
 }
 
-/** The same findings as the page's report. Evidence strings have the forms the page links and checks: "path line N: code" and "Heading: “sentence”". */
+/** How many of a finding's lines its evidence quotes; the rationale names the others. */
+const CITED = 3;
+
+/** The same findings in the form of the page's report. It says all that the answer says of each, since the page folds the answer's list. Evidence strings have the forms the page links and checks: "path line N: code" and "Heading: “sentence”". */
 export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
   const { line: byLine, sentence: byId } = indexOf(pack);
   const g = groupsOf(findings);
@@ -1231,17 +1234,20 @@ export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
   const verdicts = [...g.different, ...g.extra, ...g.small, ...g.check, ...g.gone].map((f, i) => {
     const sentence = f.sentences.length ? byId.get(f.sentences[0]!)! : null;
     const line = f.lines.length ? byLine.get(f.lines[0]!)! : null;
-    const why = f.note || (f.verdict === "NOT_IN_CODE" ? "No line of the attached code does this; it may have been done elsewhere." : "See the quoted line.");
+    const gone = f.verdict === "NOT_IN_CODE";
+    const why = f.note || (gone ? "No line of the attached code does this." : "See the quoted line.");
     return {
       claim_id: `C${i + 1}`,
       claim: f.verdict !== "NOT_IN_PAPER" && sentence ? start(sentence.text, 300) : `Step in the code: ${start(line!.text.trim(), 160)}`,
       status: statusOf(f),
       rationale: [
         why,
-        ...(f.doubts.length ? [`Not certain: ${f.doubts.join("; ")}.`] : f.small ? ["Small: no reported result should change by it."] : []),
+        ...(gone ? ["It may have been done elsewhere."] : []),
+        ...(f.lines.length > CITED ? [`Other lines cited: ${whereOf(f.lines.slice(CITED).map((x) => byLine.get(x)!))}.`] : []),
+        ...(f.doubts.length ? [`Not certain: ${f.doubts.join("; ")}.`] : f.verdict === "UNCLEAR" ? ["Not certain: check this one yourself."] : f.small ? ["Small: no reported result should change by it."] : []),
         ...otherMentions(f, pack).slice(0, 1).map((s) => `A sentence that may cover it, ${quoteOf(s, 200)}`),
       ].reduce((a, b) => `${sentenceEnd(a)} ${b}`),
-      evidence: [...f.lines.slice(0, 3).map((x) => cite(byLine.get(x)!)), ...f.sentences.slice(0, 2).map((x) => `${byId.get(x)!.heading}: “${cut(byId.get(x)!.text, 300)}”`)],
+      evidence: [...f.lines.slice(0, CITED).map((x) => cite(byLine.get(x)!)), ...f.sentences.slice(0, gone ? f.sentences.length : 2).map((x) => `${byId.get(x)!.heading}: “${cut(byId.get(x)!.text, 300)}”`)],
     };
   });
   return { title: "Code compared with the paper", summary: `${headline(g)} ${NO_PROOF}`, verdicts };
