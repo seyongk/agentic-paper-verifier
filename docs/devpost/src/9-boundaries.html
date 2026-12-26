@@ -1,79 +1,32 @@
 <!DOCTYPE html><html><head><meta charset="utf-8"><style>
 *{box-sizing:border-box;margin:0}
-body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",system-ui,sans-serif;padding:56px 64px;position:relative}
-h1{font-size:46px;letter-spacing:-.5px}
-.sub{font-size:24px;color:#475569;margin-top:10px}
-.card{position:absolute;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:22px 26px}
-.card h2{font-size:27px}
-.card .o{font-family:"DejaVu Sans Mono",monospace;font-size:17px;color:#64748b;margin-top:6px}
-.card p{font-size:20px;color:#334155;margin-top:10px;line-height:1.35}
-.browser{left:560px;top:230px;width:760px;height:630px;border:3px solid #2563eb;background:#eff6ff}
-.browser>h2{color:#1d4ed8}
-.agents{display:grid;grid-template-columns:1fr 1fr;gap:12px;margin-top:18px}
-.ag{background:#fff;border:1.5px solid #93c5fd;border-radius:12px;padding:12px 14px;font-size:20px}
-.ag b{display:block;font-size:21px}
-.ag span{color:#475569;font-size:17px;line-height:1.3;display:block}
-.sand{margin-top:16px;background:#fff7ed;border:2px dashed #f59e0b;border-radius:12px;padding:14px 16px;font-size:19px;line-height:1.35}
-.sand b{color:#b45309}
-.prov{left:64px;top:380px;width:380px}
-.r{left:1440px;width:416px}
-.mc{top:230px}.mcp{top:470px}.oa{top:710px}
-.callers{left:560px;top:960px;width:760px;height:200px}
-.never{left:64px;top:770px;width:380px;border-color:#fca5a5;background:#fef2f2}
-.never h2{color:#b91c1c;font-size:24px}
-.never ul{margin-top:10px;padding-left:24px;font-size:20px;line-height:1.5;color:#334155}
+body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",system-ui,sans-serif;padding:44px 56px;position:relative}
+h1{font-size:52px;letter-spacing:-1px}
+.lab{position:absolute;font-size:23px;font-weight:bold;color:#334155}
+.lab span{font-weight:normal;color:#475569}
+.card{position:absolute;top:150px;height:200px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;display:flex;flex-direction:column;justify-content:center;padding:0 28px}
+.card b{font-size:30px}
+.card span{font-size:22px;color:#334155;margin-top:8px;line-height:1.35}
+.you{left:640px;width:560px;border:3px solid #4f46e5;background:#eef2ff}
+.you b{color:#4338ca}
+.on{position:absolute;font-size:22px;font-weight:bold;text-align:center}
 svg{position:absolute;left:0;top:0;pointer-events:none}
-.lab{position:absolute;font-size:17.5px;line-height:1.3;color:#15803d;background:#f8fafc;padding:2px 4px}
-.lab.in{color:#1e40af}
-.consent{display:inline-block;background:#dcfce7;color:#166534;border-radius:999px;padding:2px 10px;font-size:15px;font-weight:bold;margin-left:6px;vertical-align:2px}
+.crop{position:absolute;top:470px;width:892px}
+.foot{position:absolute;left:56px;right:56px;top:1222px;font-size:20px;color:#475569}
 </style></head><body>
-<h1>What crosses between sites, and what never does</h1>
-<div class="sub">Paper &amp; Pipeline Verifier runs its agents in the visitor's browser. These are the origins it contacts, and what passes each boundary.</div>
-
-<div class="card browser"><h2>Visitor's browser</h2><div class="o">agentic-paper-verifier.pages.dev · TypeScript runtime</div>
-<p>The runtime validates each network before any model call and enforces depth, step and remote-call limits.</p>
-<div class="agents">
-<div class="ag"><b>Lead</b><span>delegates and answers</span></div>
-<div class="ag"><b>Claim Extractor</b><span>lists checkable claims</span></div>
-<div class="ag"><b>Evidence &amp; Code Verifier</b><span>recomputes numbers, compares code with Methods</span></div>
-<div class="ag"><b>Synthesis</b><span>writes the claim-by-claim report</span></div>
-<div class="ag"><b>Effect Size Checker</b><span>helper, calls the MCP server</span></div>
-<div class="ag" style="border-color:#a78bfa;background:#f5f3ff"><b>The other site's network</b><span>loaded after consent, run here; gets the question and only the private context a rule allows</span></div>
-</div>
-<div class="sand"><b>Code from another site</b> runs in its own Web Worker, checked first against its Subresource Integrity digest when its site publishes one. Its Content-Security-Policy blocks network access; network, storage and BroadcastChannel APIs are removed before its code loads.</div>
-</div>
-
-<div class="card prov"><h2>Model provider</h2><div class="o">the one the visitor picks</div><p>Gets the visitor's key and the text the agents read. No other site gets the key.</p><p style="color:#64748b;font-size:18px">Without a key, the sample paper's model part is a labelled replay and other papers get a rule-based check; tools, consent and limits still run.</p></div>
-
-<div class="card r mc"><h2>Other agent sites<span class="consent">consent</span></h2><div class="o">replication-desk.pages.dev, …</div><p>Replication Desk, by another team: its agent runs in the visitor's browser, its own check on its own page in a hidden frame.</p></div>
-<div class="card r mcp"><h2>Effect Size MCP<span class="consent">consent</span></h2><div class="o">Cloudflare Worker · Streamable HTTP</div><p>Checks d, η² and V against their tests; sensitivity of a t test. Our code keeps no data.</p></div>
-<div class="card r oa"><h2>OpenAlex<span class="consent">consent</span></h2><div class="o">api.openalex.org</div><p>The paper's public record, including whether it was retracted.</p></div>
-
-<div class="card callers"><h2>Sites that call us</h2><div class="o">any origin</div><p>Can list our network as a tool. In a runtime that supports coded-tool bundles, our statistics checks then run in <i>their</i> visitor's browser, from a bundle published with its integrity digest.</p></div>
-
-<div class="card never"><h2>Never reaches other agent sites</h2><ul><li>the key: only the chosen model provider gets it</li><li>this page's cookies</li><li>the page itself</li><li>private context (<span style="font-family:monospace">sly_data</span>) unless a rule names the field</li></ul></div>
-
-<svg width="1920" height="1280"><defs>
-<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#16a34a"/></marker>
-<marker id="b" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#2563eb"/></marker></defs>
-<g stroke-width="3" fill="none">
-<path d="M560 470 L446 470" stroke="#16a34a" marker-end="url(#g)"/>
-<path d="M446 530 L558 530" stroke="#2563eb" marker-end="url(#b)"/>
-<path d="M1320 298 L1438 298" stroke="#16a34a" marker-end="url(#g)"/>
-<path d="M1438 346 L1322 346" stroke="#2563eb" marker-end="url(#b)"/>
-<path d="M1320 530 L1438 530" stroke="#16a34a" marker-end="url(#g)"/>
-<path d="M1438 590 L1322 590" stroke="#2563eb" marker-end="url(#b)"/>
-<path d="M1320 770 L1438 770" stroke="#16a34a" marker-end="url(#g)"/>
-<path d="M1438 830 L1322 830" stroke="#2563eb" marker-end="url(#b)"/>
-<path d="M940 862 L940 958" stroke="#16a34a" stroke-dasharray="8 6" marker-end="url(#g)"/>
-</g></svg>
-<div class="lab" style="left:452px;top:420px;width:104px">key + text</div>
-<div class="lab in" style="left:452px;top:540px;width:104px">replies</div>
-<div class="lab" style="left:1326px;top:232px;width:112px">the request shown</div>
-<div class="lab in" style="left:1326px;top:360px;width:112px">its files, its tool's result</div>
-<div class="lab" style="left:1326px;top:460px;width:112px">numbers to check</div>
-<div class="lab in" style="left:1326px;top:598px;width:110px">verdict</div>
-<div class="lab" style="left:1326px;top:716px;width:112px">DOI or title</div>
-<div class="lab in" style="left:1326px;top:838px;width:110px">record</div>
-<div class="lab" style="left:952px;top:884px;width:470px">they fetch our network definition and statistics bundle from agentic-paper-verifier.pages.dev</div>
+<h1>Your key goes to your model. Other sites wait for a yes.</h1>
+<div class="card" style="left:56px;width:380px"><b>Your model provider</b><span>gets the key and the text</span></div>
+<div class="card you"><b>Your browser</b><span>runs every agent, another site's too, inside depth, step and call limits</span></div>
+<div class="card" style="left:1404px;width:460px"><b>Other agent sites, MCP server, OpenAlex</b><span>get what the question shows</span></div>
+<svg width="1920" height="420"><defs>
+<marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#4f46e5"/></marker>
+<marker id="a" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto"><path d="M0,0L10,5L0,10z" fill="#15803d"/></marker></defs>
+<g stroke-width="5" fill="none"><path d="M636 262 L442 262" stroke="#4f46e5" marker-end="url(#g)"/><path d="M1204 262 L1398 262" stroke="#15803d" marker-end="url(#a)"/></g></svg>
+<div class="on" style="left:440px;width:196px;top:218px;color:#4338ca">key + text</div>
+<div class="on" style="left:1204px;width:196px;top:218px;color:#15803d">after a yes</div>
+<div class="on" style="left:1204px;width:196px;top:282px;color:#b91c1c">never the key</div>
+<div class="lab" style="left:56px;top:410px">Eight checks of the runtime, live on the page: 8 of 8 passed <span>(Agent Inspector, Spec checks)</span></div>
+<img class="crop" style="left:56px" src="9-checks-a.png">
+<img class="crop" style="left:972px" src="9-checks-b.png">
+<div class="foot">Real screen, two halves side by side. The checks run the page's own runtime against stand-in sites that the page serves itself, with a made-up key.</div>
 </body></html>
