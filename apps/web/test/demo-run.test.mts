@@ -83,6 +83,12 @@ assert.equal((report as any)?.verdicts?.map((v: any) => `${v.claim_id}:${v.statu
   const flagged = (report as any).verdicts.flatMap((v: any) => v.evidence.filter((ev: string) => evidenceQuoteFound(ev, DEMO_PAPER) === false));
   assert.deepEqual(flagged, []);
   assert.ok((report as any).verdicts.flatMap((v: any) => v.evidence).filter((ev: string) => evidenceQuoteFound(ev, DEMO_PAPER) === true).length >= 3, "the Methods, waiting-list and availability quotes are checked");
+  // The row the report opens with offers the question for the authors.
+  const { groupVerdicts, problemsFirst } = await import("../src/lib/report-groups.ts");
+  const { authorQuestion } = await import("../src/lib/plain.ts");
+  const { first } = problemsFirst(groupVerdicts((report as any).verdicts));
+  assert.equal(first?.claim_id, "C1");
+  assert.match(authorQuestion(first!, DEMO_PAPER) ?? "", /two-tailed independent-samples t tests[\s\S]*analysis\/main\.py, line 16 reads: .*alternative="greater"/);
 }
 assert.equal(codedRuns, 5, "coded tool runs");
 // The Zero-Key demo has no AI model; the partner consent once said "with your current AI model" (judge-view review 7).
@@ -92,6 +98,33 @@ assert.match(runs[1]!.answer, /^Methods Critic, a partner agent site, reviewed t
 // The partner network is loaded only after the visitor agreed to contact it.
 const asked = order.indexOf("consent peer_network http://localhost:5174");
 assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), order.join(" | "));
+
+// When the check of the headline result fails, the answer does not call it a finding (review of 2026-12-26).
+assert.match(runs[0]!.answer, /C1 is the headline result, whose p value is one-tailed/);
+{
+  const failing: CodedToolExecutor = { execute: async (job) => { if ((job.args as { test?: string }).test === "t") throw new Error("the tool stopped"); return nodeExecutor.execute(job); } };
+  const r = await new AgentRuntime({
+    pageOrigin: "http://localhost:5173",
+    router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
+    consent: { request: async () => ({ approved: true, scope: "once" }) },
+    limits: resolveLimits({ maxStepsPerAgent: 12 }),
+    actions,
+    peerPolicy: site.manifest.peer_policy,
+    allowedPeers: site.manifest.allowed_peers ?? [],
+    fetch: fakeFetch,
+    codedTools: new CodedToolSandbox(failing, { fetch: fakeFetch }),
+    onEvent: () => {},
+  }).run({ network, input: "Verify the key claims of this paper." });
+  const [first, , third, , , , seventh] = (report as any).verdicts;
+  assert.equal(first.status, "inconclusive");
+  assert.match(first.rationale, /not recomputed/);
+  assert.doesNotMatch(first.rationale + first.evidence.join(), /one-tailed|p = /);
+  assert.match(third.rationale, /matches the reported p = \.016/);
+  assert.doesNotMatch(seventh.rationale + seventh.evidence.join(), /C1/);
+  assert.match(r.answer, /4 are contradicted by the paper's own numbers or code \(C2, C4, C5, C6\)\. /);
+  assert.doesNotMatch(r.answer, /headline|one-tailed/);
+  assert.match(r.answer, /waiting-list control \(C7\).* The statistics tool gave no result for C1\. /);
+}
 
 // A closed peer policy refuses a partner that is not listed, before any consent or request; a listed one is used.
 async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes", sharedActions?: SharedActionsRunner) {

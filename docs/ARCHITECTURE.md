@@ -419,6 +419,9 @@ These marks are part of the contract; renaming them, or hiding the key controls 
 - 1.2 s after a run ends with a report, the page unmounts the graph and hides the log column so the
   report gets their room; "Show agents" or a new run brings them back, and a visitor who pressed
   "Show agents" keeps them after later runs too, until they press "Wide report".
+- The report shows problems before what holds (`problemsFirst`), whatever order the agents published
+  the verdicts in. The first problem starts open, and each other row that is not supported shows the
+  start of its rationale.
 - Consent is a native `<dialog>` with buttons "Allow", "Allow this site for this visit" and "No".
   Escape means No.
 - The key is stored in `localStorage` only (`apv:key:<provider>`), never in a cookie or

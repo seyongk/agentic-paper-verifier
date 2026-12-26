@@ -2,7 +2,8 @@
 // the report (C5 and C6 on 2026-12-21). The report shows each sentence once, its checks under it.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { groupVerdicts } from "../src/lib/report-groups.ts";
+import { plainMeaning } from "../src/lib/plain.ts";
+import { groupVerdicts, problemsFirst } from "../src/lib/report-groups.ts";
 
 const v = (claim_id: string, claim: string, checks: string | null = `number in ${claim_id}`) => ({ claim_id, claim, status: "supported" as const, rationale: "", evidence: [], ...(checks && { checks }) });
 
@@ -20,4 +21,32 @@ test("verdicts that do not say what they check, or have no sentence, stay apart"
   // A live model's report has no `checks`: a grouped row would only repeat its id.
   const groups = groupVerdicts([v("C1", "Sample size", null), v("C2", "Sample size", null), v("C3", "", "x"), v("C4", " ", "y")]);
   assert.deepEqual(groups.map((g) => g.map((x) => x.claim_id)), [["C1"], ["C2"], ["C3"], ["C4"]]);
+});
+
+const s = (claim_id: string, status: "supported" | "contradicted" | "inconclusive" | "unverifiable", rationale = "", checks?: string) => ({ claim_id, claim: claim_id, status, rationale, evidence: [], ...(checks && { checks }) });
+const ids = (groups: Array<Array<{ claim_id: string }>>) => groups.map((g) => g.map((x) => x.claim_id).join("+")).join(" ");
+
+test("the report puts problems before what holds, each kind in paper order, and opens the first one", () => {
+  // Until 2026-12-26 the rows were in paper order, so the problems of a long report had to be looked for.
+  const { groups, first } = problemsFirst([[s("C1", "supported")], [s("C2", "unverifiable")], [s("C3", "contradicted")], [s("C4", "inconclusive")], [s("C5", "contradicted")]]);
+  assert.equal(ids(groups), "C3 C5 C4 C2 C1");
+  assert.equal(first?.claim_id, "C3");
+});
+
+test("a sentence with several checks is placed by its worst one, which comes first and is opened", () => {
+  const { groups, first } = problemsFirst([[s("C1", "inconclusive")], [s("C2", "supported"), s("C3", "contradicted")]]);
+  assert.equal(ids(groups), "C3+C2 C1");
+  assert.equal(first?.claim_id, "C3");
+});
+
+test("a mismatch that leaves significance as printed comes after one that does not", () => {
+  const same = s("C1", "contradicted", "t(20) = 2.50 gives p = 0.0212 (two-tailed), which is inconsistent with reported p = .012. Whether it is significant at α = .05 does not change.", "t(20) = 2.50, p = .012");
+  assert.match(plainMeaning(same) ?? "", /same side of \.05/);
+  assert.equal(ids(problemsFirst([[same], [s("C2", "contradicted")], [s("C3", "inconclusive")]]).groups), "C2 C1 C3");
+});
+
+test("a report with nothing to look at opens no row, and the given lists stay as they were", () => {
+  const given = [[s("C1", "supported")], [s("C2", "supported")]];
+  assert.deepEqual(problemsFirst(given), { groups: given, first: null });
+  assert.deepEqual(problemsFirst([]), { groups: [], first: null });
 });
