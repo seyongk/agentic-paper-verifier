@@ -174,6 +174,13 @@ hash; this site's runtime refuses a bundle that does not match. Reading a paper,
 report are site actions, which work only on this site. A calling site can therefore ask
 whether a reported result is consistent, but not have its own paper read.
 
+A browser with [WebMCP](https://developer.chrome.com/docs/ai/webmcp) can use the checks without
+any agent site: the page registers `check_paper_text`, `check_open_access_paper` and the four
+statistics tools for the browser's own agent. Chrome has it from version 149 behind a flag or an
+origin trial. Agents and registries find all of this in
+[`llms.txt`](https://agentic-paper-verifier.pages.dev/llms.txt) and
+[`.well-known/ard.json`](https://agentic-paper-verifier.pages.dev/.well-known/ard.json).
+
 ## Repository layout
 
 | Path | What it holds |

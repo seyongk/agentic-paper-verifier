@@ -1,0 +1,63 @@
+{
+  "specVersion": "1.0",
+  "host": { "displayName": "Paper & Pipeline Verifier" },
+  "entries": [
+    {
+      "identifier": "urn:air:agentic-paper-verifier.pages.dev:network:paper_verifier",
+      "displayName": "Paper & Pipeline Verifier",
+      "type": "application/json",
+      "url": "https://agentic-paper-verifier.pages.dev/agent-manifest.json",
+      "description": "The manifest of an open agent network (Neuro SAN data model) that checks a research paper against its own printed numbers, its analysis code and its public record. Another agent site lists https://agentic-paper-verifier.pages.dev/paper_verifier as a tool and runs it in its visitor's browser.",
+      "representativeQueries": [
+        "Is t(58) = 2.10, p = .02 reported correctly?",
+        "Does this paper's R script do what its Methods section says?",
+        "Do the statistics printed in this paper fit together?"
+      ],
+      "capabilities": ["check_p_value", "grim_check", "check_percentage", "check_ratio_ci"],
+      "tags": ["research", "statistics", "reproducibility"]
+    },
+    {
+      "identifier": "urn:air:agentic-paper-verifier.pages.dev:mcp:statistics",
+      "displayName": "Reported Statistics Checker",
+      "type": "application/mcp-server-card+json",
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+        "name": "dev.pages.agentic-paper-verifier/statistics",
+        "title": "Reported Statistics Checker",
+        "version": "0.1.0",
+        "description": "Check reported p values, means of whole numbers, percentages and ratios against their own numbers.",
+        "websiteUrl": "https://agentic-paper-verifier.pages.dev/",
+        "remotes": [{ "type": "streamable-http", "url": "https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp" }]
+      },
+      "description": "An MCP server without sign-in that checks statistics as printed in a paper: a p value against its test statistic, whether a mean of whole numbers is possible for its sample size (GRIM), a percentage against its count and total, and a ratio against its confidence interval.",
+      "representativeQueries": [
+        "Recompute the p value of F(2, 116) = 2.91",
+        "Is a mean age of 20.47 possible with 30 participants?",
+        "Does an odds ratio of 1.90 fit its interval of 1.14 to 3.16?"
+      ],
+      "capabilities": ["check_p_value", "grim_check", "check_percentage", "check_ratio_ci"],
+      "tags": ["research", "statistics"]
+    },
+    {
+      "identifier": "urn:air:agentic-paper-verifier.pages.dev:mcp:effect-size",
+      "displayName": "Effect Size Checker",
+      "type": "application/mcp-server-card+json",
+      "data": {
+        "$schema": "https://static.modelcontextprotocol.io/schemas/v1/server-card.schema.json",
+        "name": "dev.pages.agentic-paper-verifier/effect-size",
+        "title": "Effect Size Checker",
+        "version": "0.1.0",
+        "description": "Check a reported effect size against its own test result, and compute the power of a t test.",
+        "websiteUrl": "https://agentic-paper-verifier.pages.dev/",
+        "remotes": [{ "type": "streamable-http", "url": "https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp" }]
+      },
+      "description": "An MCP server without sign-in that checks a reported Cohen's d, partial eta squared or Cramér's V against its own test result and sample sizes, and computes the power of a t test.",
+      "representativeQueries": [
+        "Does d = 0.54 fit t(58) = 2.10 with 30 people per group?",
+        "What power does a t test with 30 people per group have for d = 0.5?"
+      ],
+      "capabilities": ["check_effect_size", "check_eta_squared", "check_cramers_v", "power_t_test"],
+      "tags": ["research", "statistics"]
+    }
+  ]
+}

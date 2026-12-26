@@ -70,6 +70,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 - **It asks before an agent contacts an outside site, tool or database.** Nothing is sent to Replication Desk, to our second agent site Methods Critic, to the OpenAlex catalogue or to our effect size MCP server until you agree.
 - **It works with sites we did not write.** On 26 December 2026 our runtime could fetch and validate a network from 327 of the 335 entries of the specification's site list. Replication Desk is one that our agents call.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
+- **So can the browser's own agent.** The specification lists WebMCP, the proposed standard for this, as future work. Where a browser has it (Chrome, behind a flag, from version 149), our page offers its agent six checks that need no key and no model. We tested them in Chromium 160.
 
 ## How we built it
 
@@ -106,7 +107,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 Devpost의 Built with 칸에 하나씩 넣는다.
 
 ```text
-typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openrouter
+typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol, webmcp, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openrouter
 ```
 
 ## Try it out

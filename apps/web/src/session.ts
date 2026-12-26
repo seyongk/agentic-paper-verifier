@@ -27,6 +27,7 @@ import { createDemoPolicy } from "./demo/script.ts";
 import { answerParts, type AnswerParts } from "./lib/answer-parts.ts";
 import { chatHistory } from "./lib/chat-history.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
+import { modelContextOf, pageTools, registerPageTools } from "./lib/page-tools.ts";
 import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
 
@@ -156,6 +157,18 @@ export function useSession() {
       cancelled = true;
     };
   }, []);
+
+  // The checks for the browser's own agent (WebMCP), where the browser has one.
+  // They have a worker of their own: a call the agent cancels ends its worker, which a run may be using.
+  const browserTools = useMemo(() => (network ? pageTools({ network, codedTools: new CodedToolSandbox(new WorkerExecutor(`${import.meta.env.BASE_URL}coded-tool-worker.js`)), pageOrigin: location.origin }) : []), [network]);
+  const [registeredTools, setRegisteredTools] = useState<string[]>([]);
+  useEffect(() => {
+    const context = modelContextOf(document);
+    if (!context || !browserTools.length) return;
+    const page = new AbortController();
+    void registerPageTools(context, browserTools, page.signal).then((names) => !page.signal.aborted && setRegisteredTools(names));
+    return () => page.abort();
+  }, [browserTools]);
 
   const consentHandler = useMemo(
     () => ({
@@ -342,6 +355,8 @@ export function useSession() {
     answerConsent,
     report,
     codedTools: codedToolSandbox,
+    browserTools,
+    registeredTools,
   };
 }
 

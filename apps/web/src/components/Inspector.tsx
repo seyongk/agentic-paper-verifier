@@ -146,7 +146,7 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
           {tab === "overview" && session.site && session.network ? (
-            <SiteOverview manifest={session.site.manifest} network={session.network} onTry={() => setTab("simulator")} />
+            <SiteOverview manifest={session.site.manifest} network={session.network} browserTools={session.browserTools} registered={session.registeredTools.length} onTry={() => setTab("simulator")} />
           ) : tab === "simulator" ? (
             <Simulator session={session} onClose={onClose} initialProbe={probe} />
           ) : tab === "interop" ? (

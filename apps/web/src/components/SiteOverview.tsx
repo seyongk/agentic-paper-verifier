@@ -1,6 +1,7 @@
 import type { AgentManifest, LoadedNetwork } from "@apv/core";
 import { siteOverview, type Fields, type Use } from "../lib/site-overview.ts";
 import { humanize } from "../lib/trace.ts";
+import { modelContextOf, type PageTool } from "../lib/page-tools.ts";
 import { Button, CopyText, cx } from "./ui.tsx";
 
 const ELSEWHERE = "border-dashed border-peer text-peer";
@@ -13,7 +14,7 @@ const Chip = ({ where, plain, children }: { where: Use["where"]; plain?: boolean
 const say = (fields: Fields) => (fields === "all" ? "every field" : fields.join(", ") || "nothing");
 
 /** The published files read for a person: how another site calls this network, what then runs, and what the files declare. */
-export function SiteOverview({ manifest, network, onTry }: { manifest: AgentManifest; network: LoadedNetwork; onTry: () => void }) {
+export function SiteOverview({ manifest, network, browserTools, registered, onTry }: { manifest: AgentManifest; network: LoadedNetwork; browserTools: readonly PageTool[]; registered: number; onTry: () => void }) {
   const o = siteOverview(manifest, network);
   const tools = `"tools": ["${o.address}"]`;
   const bundle = manifest.coded_tools;
@@ -72,6 +73,21 @@ export function SiteOverview({ manifest, network, onTry }: { manifest: AgentMani
             </li>
           ))}
         </ul>
+      </section>
+
+      <section>
+        <h3 className="text-[0.9375rem] font-semibold">For your browser's own agent</h3>
+        <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
+          This page also offers its checks through WebMCP, a proposed web standard that lets an assistant built into the browser call a page's tools. They only read, and use no model and no key.{" "}
+          {modelContextOf(document) ? `This browser has it, and ${registered} of the ${browserTools.length} tools are registered.` : "This browser does not have it yet; Chrome tries it out from version 149, behind a flag."}
+        </p>
+        <p className="mt-2 flex flex-wrap gap-1">
+          {browserTools.map((t) => (
+            <Chip key={t.name} where={network.agents.has(t.name) ? "sandbox" : "page"}>
+              {t.name}
+            </Chip>
+          ))}
+        </p>
       </section>
 
       <section>
