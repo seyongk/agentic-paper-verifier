@@ -269,7 +269,7 @@ test("a check that could not run is not counted as checked", async () => {
   const rows = Array.from({ length: 20 }, (_, i) => [`Item ${i}`, "F(1, 58) = 4.41, p = .040, η²p = .07"]);
   const report = await check(article(wrap([["Outcome", "Result"]], rows)));
   // The effect-size server is not asked here, so none of the 20 eta squared values is checked.
-  assert.match(report.summary, /It checked 20 of the 40 numbers it found; the other 20, in “Table 1”, were not checked\./);
+  assert.match(report.summary, /It checked 20 of the 40 numbers it found; the other 20, in “Table 1”, were not checked because their checks could not run\./);
 });
 
 test("a table that could be read only in part is checked up to the last whole result", async () => {
@@ -299,9 +299,12 @@ test("the answer in the chat counts only checks that ran, and says when nothing 
   const tool = (id: string, content: string) => ({ role: "tool" as const, tool_call_id: id, content });
   const lead = (last: string) =>
     ruleLead({ messages: [{ role: "user", content: "Verify the key claims of this paper." }, step, tool("call_extract_1", JSON.stringify(claims)), step, tool("call_verify_1", JSON.stringify(findings)), step, tool("call_synth_1", last)] } as never, paper).text!;
-  assert.match(lead("The report is published on the page."), /and checked 1 item\. I checked 1 of the 2 numbers I found; the other 1, in “Table 1”, was not checked\..*The report with each recomputation is on the page\./);
+  assert.match(lead("The report is published on the page."), /and checked 1 item\. I checked 1 of the 2 numbers I found; the other 1, in “Table 1”, was not checked because the check could not run \(C2\)\..*The report with each recomputation is on the page\./);
   const [read, unread] = [findings[0]!, { claim_id: "R1", status: "unverifiable", evidence: [], rationale: "The public record was not looked up: no answer" }];
   assert.match(ruleLead({ messages: [{ role: "user", content: "Verify the key claims of this paper." }, step, tool("call_extract_1", JSON.stringify(claims.slice(0, 1))), step, tool("call_verify_1", JSON.stringify([read, unread])), step, tool("call_synth_1", "Done.")] } as never, paper).text!, /and checked 1 item\..* 1 could not be checked \(R1\)\./);
+  // C2's check failed and C1 was never a claim: the two counts differ, so both are said.
+  const partly = ruleLead({ messages: [{ role: "user", content: "Verify the key claims of this paper." }, step, tool("call_extract_1", JSON.stringify(claims.slice(1))), step, tool("call_verify_1", JSON.stringify(findings.slice(1))), step, tool("call_synth_1", "Done.")] } as never, paper).text!;
+  assert.match(partly, /I checked 0 of the 2 numbers I found; the other 2, in “Table 1”, were not checked\. .*1 check could not run \(C2\)\./);
   const failed = lead("The report could not be published: Error from website_publish_report: refused");
   assert.match(failed, /The report could not be published: Error/);
   assert.doesNotMatch(failed, /on the page\./);
