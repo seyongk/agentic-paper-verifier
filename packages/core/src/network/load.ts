@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { AgentManifest, AgentSpec, LinksFile, LoadedNetwork, ManifestNetworkEntry, ValidationIssue } from "../types.ts";
-import { isLoopback, isPlainObject } from "../util.ts";
+import { isLoopback, isPlainObject, readAgain } from "../util.ts";
 import { isCodedTool } from "./classify.ts";
 import { validateLinks, validateManifest, validateNetworkDefinition } from "./validate.ts";
 
@@ -15,13 +15,8 @@ export async function fetchPublicJson(url: string, doFetch: typeof fetch, signal
   }
   let res: Response;
   try {
-    res = await doFetch(url, {
-      credentials: "omit",
-      redirect: "error",
-      referrerPolicy: "no-referrer",
-      headers: { Accept: "application/json" },
-      ...(signal ? { signal } : {}),
-    });
+    const init: RequestInit = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, ...(signal ? { signal } : {}) };
+    res = await readAgain(() => doFetch(url, init), signal);
   } catch (err) {
     if (signal?.aborted) throw signal.reason ?? err;
     throw new RuntimeError(

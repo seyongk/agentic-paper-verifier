@@ -31,6 +31,21 @@ export function sleep(ms: number, signal: AbortSignal): Promise<void> {
   });
 }
 
+/**
+ * Send a read, and once more after a moment when the connection itself fails: a browser that changes networks
+ * drops what is open, and one such moment must not cost a run its partner or its checks. Only for requests
+ * that change nothing at the other end.
+ */
+export async function readAgain(send: () => Promise<Response>, signal?: AbortSignal): Promise<Response> {
+  try {
+    return await send();
+  } catch (err) {
+    if (signal?.aborted) throw err;
+    await sleep(300, signal ?? new AbortController().signal);
+    return send();
+  }
+}
+
 export function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }

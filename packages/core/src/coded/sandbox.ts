@@ -1,7 +1,7 @@
 import { RuntimeError } from "../errors.ts";
 import { parseSriMetadata, SRI_ALGORITHMS } from "../network/validate.ts";
 import type { CodedToolRequest, CodedToolRunner, JsonObject, JsonValue } from "../types.ts";
-import { isLoopback } from "../util.ts";
+import { isLoopback, readAgain } from "../util.ts";
 
 /** Runs one class of an already verified bundle, isolated from the page. */
 export interface CodedToolExecutor {
@@ -65,13 +65,8 @@ export class CodedToolSandbox implements CodedToolRunner {
       throw new RuntimeError("tool_error", `The coded-tool bundle ${url} must use https.`, u.origin);
     }
     let res: Response;
-    const get = () => this.doFetch(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal });
     try {
-      // A connection that drops once (the browser changing networks) must not cost a run all its checks.
-      res = await get().catch((err: unknown) => {
-        if (signal.aborted) throw err;
-        return get();
-      });
+      res = await readAgain(() => this.doFetch(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal }), signal);
     } catch (err) {
       if (signal.aborted) throw err;
       throw new RuntimeError("tool_error", `Could not read the coded-tool bundle ${url}.`, u.origin);
