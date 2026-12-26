@@ -204,7 +204,7 @@ function verifier(req: ModelRequest): ScriptedTurn {
     {
       claim_id: "C1",
       status: c1?.ok && field(c1.data, "consistent") === false ? "contradicted" : "inconclusive",
-      rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
+      rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02; it stays below .05. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
       evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: “Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05).”"],
     },
     {

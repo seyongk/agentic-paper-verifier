@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from "react";
-import { Braces, Link2, PhoneIncoming, Search, X } from "lucide-react";
+import { Braces, ExternalLink, Link2, PhoneIncoming, Search, X } from "lucide-react";
 import {
   isCodedTool,
   isLlmAgent,
@@ -236,22 +236,23 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
           Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site; the statistics checks come along as a sandboxed coded-tool bundle.
         </p>
         <JsonView value={{ tools: [ownUrl] }} className="mt-2 rounded-lg border border-line bg-surface-2 p-2.5" />
-        <p className="mt-3 text-[12.5px] leading-[19px] text-muted">
-          Simulate it: a one-agent network of a pretend site at <span className="font-mono text-peer">{SIM_ORIGIN}</span> hands your question to this network. The runtime asks for consent because the origins differ.
+        <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
+          <p className="min-w-56 flex-1 text-[12.5px] leading-[19px] text-muted">
+            See it from outside: Reviewer Desk, a demo page we host on another origin, calls this network with the specification's own reference runtime.
+          </p>
+          <a href="https://apv-methods-critic.pages.dev/caller/" target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium whitespace-nowrap text-accent-fg hover:opacity-90">
+            Open Reviewer Desk <ExternalLink className="size-3.5" aria-hidden />
+          </a>
+        </div>
+        <p className="mt-4 text-[12.5px] leading-[19px] text-muted">
+          Or simulate it here: a one-agent network of a pretend site at <span className="font-mono text-peer">{SIM_ORIGIN}</span> hands your question to this network. The runtime asks for consent because the origins differ.
         </p>
         <div className="mt-2 flex gap-2">
           <input aria-label="Question from the caller site" value={ask} onChange={(e) => setAsk(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
-          <Button variant="primary" onClick={runCaller} disabled={session.running || !ask.trim()}>
+          <Button onClick={runCaller} disabled={session.running || !ask.trim()}>
             Run simulated call
           </Button>
         </div>
-        <p className="mt-2 text-[12.5px] leading-[19px] text-muted">
-          Or see it from outside:{" "}
-          <a href="https://apv-methods-critic.pages.dev/caller/" target="_blank" rel="noreferrer noopener" className="text-accent hover:underline">
-            Reviewer Desk
-          </a>
-          , a demo page we host on another origin, calls this network with the specification's own reference runtime.
-        </p>
       </section>
 
       <section>
