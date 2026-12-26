@@ -73,5 +73,5 @@ test("?spec-checks opens the inspector on the specification's checks and runs th
 test("a panel's buttons wrap to a second row instead of being cut off", () => {
   const header = /<header className="([^"]+)"/.exec(read("../src/components/ui.tsx"))![1]!.split(" ");
   assert.ok(header.includes("@container") && header.includes("flex-wrap") && header.includes("min-h-10") && !header.includes("h-10"), header.join(" "));
-  assert.equal(read("../src/components/PaperPanel.tsx").match(/@max-\[346px\]:hidden/g)?.length, 3);
+  assert.equal(read("../src/components/PaperPanel.tsx").match(/@max-\[21\.625rem\]:hidden/g)?.length, 3);
 });

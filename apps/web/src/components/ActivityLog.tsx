@@ -25,7 +25,7 @@ export function ActivityLog({ session, className }: { session: Session; classNam
       title="Activity log"
       icon={<ScrollText className="size-4" />}
       className={className}
-      actions={<span className="font-mono text-[11px] text-faint">{rows.length} events</span>}
+      actions={<span className="font-mono text-[0.6875rem] text-faint">{rows.length} events</span>}
     >
       <div
         ref={box}
@@ -38,7 +38,7 @@ export function ActivityLog({ session, className }: { session: Session; classNam
         aria-label="Agent activity"
       >
         {rows.length === 0 && (
-          <div className="px-3 py-2 text-[12px] leading-5 text-faint">
+          <div className="px-3 py-2 text-[0.75rem] leading-5 text-faint">
             <p>Each agent step, tool call, consent answer and limit appears here as it happens.</p>
             <ul className="mt-1.5 list-disc space-y-0.5 pl-4">
               <li>Each tool call shows what was sent and what came back; open a row to see it whole.</li>
@@ -60,21 +60,21 @@ export function ActivityLog({ session, className }: { session: Session; classNam
 export const LogLine = memo(function LogLine({ r }: { r: LogRow }) {
   const line = (
     <>
-      <span className="w-12 shrink-0 text-right font-mono text-[11.5px] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
+      <span className="w-12 shrink-0 text-right font-mono text-[0.71875rem] text-faint tabular-nums">{(r.t / 1000).toFixed(1)}s</span>
       <span className={cx("size-1.5 shrink-0 translate-y-[-1px] self-center rounded-full", TONE[r.tone].dot)} />
       {/* The detail starts at zero width, so the title gives way only when it alone is wider than the row. */}
-      <span title={r.title} className={cx("min-w-0 truncate text-[13px] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
-      {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[12px] text-muted">{r.detail}</span>}
+      <span title={r.title} className={cx("min-w-0 truncate text-[0.8125rem] font-medium", r.tone === "bad" ? "text-bad" : r.tone === "warn" ? "text-warn" : r.tone === "peer" ? "text-peer" : "text-fg")}>{r.title}</span>
+      {r.detail && <span title={r.detail} className="min-w-0 flex-1 truncate font-mono text-[0.75rem] text-muted">{r.detail}</span>}
     </>
   );
-  if (r.data === undefined) return <div className="flex items-baseline gap-2 px-3 py-[3px] hover:bg-surface-2/70">{line}</div>;
+  if (r.data === undefined) return <div className="flex items-baseline gap-2 px-3 py-[0.1875rem] hover:bg-surface-2/70">{line}</div>;
   return (
     <details className="group px-3 hover:bg-surface-2/70">
-      <summary className="flex cursor-pointer list-none items-baseline gap-2 py-[3px] [&::-webkit-details-marker]:hidden">
+      <summary className="flex cursor-pointer list-none items-baseline gap-2 py-[0.1875rem] [&::-webkit-details-marker]:hidden">
         {line}
         <ChevronRight className="ml-auto size-3 shrink-0 self-center text-muted transition-transform group-open:rotate-90 motion-reduce:transition-none" aria-hidden />
       </summary>
-      <JsonView value={r.data} className="mb-1.5 ml-[64px] max-h-48 rounded-md border border-line bg-surface-2 p-2" />
+      <JsonView value={r.data} className="mb-1.5 ml-[4rem] max-h-48 rounded-md border border-line bg-surface-2 p-2" />
     </details>
   );
 });

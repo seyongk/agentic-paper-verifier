@@ -71,15 +71,15 @@ export function App() {
             <path d="M9 16.5l4.5 4.5L23 11.5" fill="none" stroke="var(--accent-fg)" strokeWidth="3" strokeLinecap="round" strokeLinejoin="round" />
           </svg>
           <div className="leading-tight">
-            <h1 className="text-[15px] font-semibold tracking-tight">Paper &amp; Pipeline Verifier</h1>
-            <p className="hidden text-[11.5px] text-muted sm:block">Open agents that check a paper against its own numbers, code and public record</p>
+            <h1 className="text-[0.9375rem] font-semibold tracking-tight">Paper &amp; Pipeline Verifier</h1>
+            <p className="hidden text-[0.71875rem] text-muted sm:block">Open agents that check a paper against its own numbers, code and public record</p>
           </div>
         </div>
         <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1 max-sm:hidden">
           {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
         </Badge>
         <div className="ml-auto flex items-center gap-1">
-          <a href="/real-papers" target="_blank" rel="noopener" aria-label="Found in real papers" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+          <a href="/real-papers" target="_blank" rel="noopener" aria-label="Found in real papers" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] text-muted hover:bg-surface-2 hover:text-fg">
             <FileSearch className="size-4" aria-hidden /> <span className="hidden md:inline">Found in real papers</span>
           </a>
           <Button variant="ghost" size="sm" onClick={() => setInspecting(true)} aria-label="Agent Inspector">

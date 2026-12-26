@@ -15,8 +15,8 @@ export function RepositoryScripts({ repositories, onAttach, disabled }: { reposi
   const rest = repositories.filter((r) => !r.own);
   return (
     <section className="rounded-lg border border-line px-2.5 py-2" aria-label="Repositories this paper links to">
-      <h2 className="text-[12px] font-semibold">{own.length ? "Code and data this paper points to" : "Repositories this paper links to"}</h2>
-      <p className="text-[11.5px] leading-[17px] text-faint">“Find scripts” asks GitHub or Zenodo from your browser; nothing passes through this site.</p>
+      <h2 className="text-[0.75rem] font-semibold">{own.length ? "Code and data this paper points to" : "Repositories this paper links to"}</h2>
+      <p className="text-[0.71875rem] leading-[1.0625rem] text-faint">“Find scripts” asks GitHub or Zenodo from your browser; nothing passes through this site.</p>
       <ul className="mt-1.5 space-y-2">
         {(own.length ? own : rest).map((r) => (
           <Repository key={`${r.host}:${r.id}`} repo={r} onAttach={onAttach} disabled={disabled} />
@@ -24,7 +24,7 @@ export function RepositoryScripts({ repositories, onAttach, disabled }: { reposi
       </ul>
       {own.length > 0 && rest.length > 0 && (
         <details className="mt-2">
-          <summary className="cursor-pointer text-[11.5px] text-accent hover:underline">
+          <summary className="cursor-pointer text-[0.71875rem] text-accent hover:underline">
             {rest.length} other {rest.length === 1 ? "repository" : "repositories"} it mentions, such as software it used
           </summary>
           <ul className="mt-1.5 space-y-2">
@@ -88,7 +88,7 @@ function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAtt
   return (
     <li>
       <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
-        <a href={repo.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-[11px] text-accent hover:underline">
+        <a href={repo.url} target="_blank" rel="noopener noreferrer" className="inline-flex min-w-0 items-center gap-1 font-mono text-[0.6875rem] text-accent hover:underline">
           <span className="min-w-0 wrap-anywhere">{name}</span>
           <ExternalLink className="size-3 shrink-0" aria-label={`Open on ${LABEL[repo.host]}`} />
         </a>
@@ -98,22 +98,22 @@ function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAtt
           </Button>
         )}
       </div>
-      <p className="line-clamp-2 text-[11.5px] leading-[17px] text-muted" title={repo.sentence}>
+      <p className="line-clamp-2 text-[0.71875rem] leading-[1.0625rem] text-muted" title={repo.sentence}>
         “{repo.sentence}”
       </p>
-      {!canList(repo) && <p className="text-[11.5px] leading-[17px] text-faint">This page cannot list files on {LABEL[repo.host]}. Download the scripts there, then attach them.</p>}
+      {!canList(repo) && <p className="text-[0.71875rem] leading-[1.0625rem] text-faint">This page cannot list files on {LABEL[repo.host]}. Download the scripts there, then attach them.</p>}
       {listing && shown && (
         <div className="mt-1.5 rounded-md bg-surface-2 px-2 py-1.5">
-          <p className="text-[11.5px] leading-[17px]" role="status">
+          <p className="text-[0.71875rem] leading-[1.0625rem]" role="status">
             {listing.scripts.length === 0 ? "No script this page reads was found in " : `${listing.scripts.length} ${listing.scripts.length === 1 ? "script" : "scripts"} in `}
-            <span className="font-mono text-[11px] wrap-anywhere">{listing.from}</span>. {listing.note}
+            <span className="font-mono text-[0.6875rem] wrap-anywhere">{listing.from}</span>. {listing.note}
           </p>
           {shown.length > 0 && (
             <>
               <ul className="mt-1 max-h-56 overflow-y-auto">
                 {shown.map((s) => (
                   <li key={s.path}>
-                    <label className="flex cursor-pointer items-start gap-1.5 rounded px-1 py-0.5 text-[11px] leading-[16px] hover:bg-surface">
+                    <label className="flex cursor-pointer items-start gap-1.5 rounded px-1 py-0.5 text-[0.6875rem] leading-[1rem] hover:bg-surface">
                       <input type="checkbox" className="mt-0.5 accent-(--accent)" checked={picked.has(s.path)} onChange={() => toggle(s.path)} disabled={busy} />
                       <span className="min-w-0 flex-1 font-mono whitespace-pre-wrap wrap-anywhere">{s.path}</span>
                       <span className="shrink-0 text-faint tabular-nums">{size(s.size)}</span>
@@ -122,7 +122,7 @@ function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAtt
                 ))}
               </ul>
               {listing.scripts.length > shown.length && (
-                <button type="button" className="px-1 text-[11.5px] text-accent hover:underline" onClick={() => setAll(true)}>
+                <button type="button" className="px-1 text-[0.71875rem] text-accent hover:underline" onClick={() => setAll(true)}>
                   Show all {listing.scripts.length}
                 </button>
               )}
@@ -138,11 +138,11 @@ function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAtt
             <Button size="sm" variant="ghost" onClick={() => setListing(null)} disabled={busy}>
               Close
             </Button>
-            {picked.size > MAX_CODE_FILES && <span className="text-[11.5px] text-warn">At most {MAX_CODE_FILES} files.</span>}
+            {picked.size > MAX_CODE_FILES && <span className="text-[0.71875rem] text-warn">At most {MAX_CODE_FILES} files.</span>}
           </div>
         </div>
       )}
-      <p role="status" className={cx("text-[11.5px] leading-[17px] text-warn", !error && "sr-only")}>
+      <p role="status" className={cx("text-[0.71875rem] leading-[1.0625rem] text-warn", !error && "sr-only")}>
         {error}
       </p>
     </li>

@@ -111,6 +111,11 @@ body,
   height: 100%;
 }
 
+/* Every size in the components is in rem. On a screen larger than about 1670x820 the whole page grows with it, to 11/8 at most, instead of leaving the added room empty. A visitor's own zoom takes over once it passes that growth. */
+html {
+  font-size: clamp(100%, min(0.96vw, 1.95vh), 137.5%);
+}
+
 /* The static text in index.html is for readers without JavaScript; with it, the app replaces that text at once. */
 @media (scripting: enabled) {
   .boot { visibility: hidden; }
@@ -141,6 +146,10 @@ dialog::backdrop {
 
 /* React Flow follows the page theme. */
 .react-flow {
+  /* The graph scales itself to its panel, so its nodes keep the sizes their layout counts on. */
+  --spacing: 4px;
+  --radius-xl: 12px;
+  --radius-md: 6px;
   --xy-background-color: transparent;
   --xy-edge-stroke: var(--line);
   --xy-edge-stroke-width: 1.5;
