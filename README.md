@@ -137,6 +137,10 @@ node conformance/check_site.mjs http://localhost:5173/ --local-site
 site which read-only tools it shares. It runs no agent and no tool. On 26 December 2026, 327 of
 335 sites had a network that loads, and 241 shared at least one tool.
 
+The Agent Inspector (top right on the page) opens on an overview read from the published files: the
+address another site lists as a tool, what each agent can use and where that runs, and what crosses
+to other sites. The files themselves are in the next tabs.
+
 In a browser, `https://agentic-paper-verifier.pages.dev/?check=<network address>` opens the
 Agent Inspector with that address filled in; pressing Check validates the site's manifest and
 that network with the runtime's rules. The checked address is not fetched until you press Check.
