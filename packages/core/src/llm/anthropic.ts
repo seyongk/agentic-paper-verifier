@@ -1,7 +1,7 @@
 import type Anthropic from "@anthropic-ai/sdk";
 import { RuntimeError } from "../errors.ts";
 import type { ChatMessage, ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
-import { isPlainObject, sleep } from "../util.ts";
+import { closed, isPlainObject, sleep } from "../util.ts";
 
 /** As in OpenAICompatibleRouter: a stream that drops mid-answer is sent once more, without SDK retries. */
 const MAX_STREAM_RESTARTS = 1;
@@ -87,7 +87,7 @@ export function toAnthropicMessages(messages: ChatMessage[]): { system: string; 
 /** The provider's own error sentence, without the SDK's status and request-id decorations. */
 function providerDetail(err: { error?: unknown; message: string }): string {
   const inner = isPlainObject(err.error) ? err.error["error"] : undefined;
-  return isPlainObject(inner) && typeof inner["message"] === "string" ? inner["message"] : err.message;
+  return closed(isPlainObject(inner) && typeof inner["message"] === "string" ? inner["message"] : err.message);
 }
 
 /**

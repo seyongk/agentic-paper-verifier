@@ -78,3 +78,9 @@ export function isLoopback(url: URL): boolean {
 export function preview(text: string, max = 400): string {
   return text.length <= max ? text : `${text.slice(0, max)}…`;
 }
+
+/** The provider's own words, closed with a full stop so that the next sentence does not run on. */
+export function closed(detail: string): string {
+  const words = detail.trimEnd();
+  return !words || /[.!?…]["')\]]*$/.test(words) ? words : `${words}.`;
+}

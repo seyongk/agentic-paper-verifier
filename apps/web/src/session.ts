@@ -349,7 +349,7 @@ function explain(error: RuntimeErrorInfo | undefined): string {
   if (!error) return "The run stopped without an answer.";
   switch (error.code) {
     case "missing_key":
-      return `The model provider refused the key: ${error.message} Check the key and provider, or remove the key to use the Zero-Key Demo.`;
+      return /did not accept the key/.test(error.message) ? `${error.message} Check the key and provider, or remove the key to use the Zero-Key Demo.` : error.message;
     case "aborted":
       return "Stopped.";
     case "limit_exceeded":
