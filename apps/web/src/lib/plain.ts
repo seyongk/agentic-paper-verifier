@@ -26,6 +26,10 @@ const LOG_SCALE = /looks like the interval of the log ratio/;
 const isOutside = (v: Verdict) => v.status === "contradicted" && !!v.checks && RATIO_OUTSIDE.test(v.rationale);
 const fromInterval = (v: Verdict) => v.rationale.startsWith("The ratio ");
 
+const SAME_SIDE = "Both fall on the same side of .05.";
+/** Whether a p mismatch leaves significance at .05 as printed, by the words `plainMeaning` gave it. */
+export const keepsSignificance = (meaning: string | null) => !!meaning?.endsWith(SAME_SIDE);
+
 /** What a p mismatch means, in one sentence without statistics terms beyond p; null where the rules cannot say. */
 export function plainMeaning(v: Verdict): string | null {
   if (isOutside(v) && LOG_SCALE.test(v.rationale)) return "The ratio and its confidence interval seem to be printed on different scales.";
@@ -39,7 +43,7 @@ export function plainMeaning(v: Verdict): string | null {
   // Which side the recomputed p is on comes from the tool's own words, not from the rounded number.
   if (/changes significance/.test(v.rationale) && m.significant !== null)
     return `The paper prints ${m.printed}, ${m.significant ? "significant" : "not significant"} at .05. Its own ${own} gives p = ${m.recomputed}, ${m.significant ? "which is not" : "which is"}.`;
-  if (/significant at α = \.05 does not change/.test(v.rationale) && m.significant !== null) return `${both} Both fall on the same side of .05.`;
+  if (/significant at α = \.05 does not change/.test(v.rationale) && m.significant !== null) return `${both} ${SAME_SIDE}`;
   return both;
 }
 

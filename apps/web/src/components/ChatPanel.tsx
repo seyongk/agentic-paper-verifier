@@ -6,7 +6,7 @@ import { REAL_PAPER } from "../demo/real-paper.ts";
 import { evidenceQuoteFound, evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
-import { authorQuestion, plainMeaning } from "../lib/plain.ts";
+import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
 import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -322,7 +322,8 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
             <TriangleAlert className="size-3" aria-hidden /> quote not found
           </span>
         )}
-        <Badge tone={STATUS_TONE[v.status]} className="shrink-0">
+        {/* Red is kept for numbers whose disagreement could change what the sentence says. */}
+        <Badge tone={keepsSignificance(plain) ? "warn" : STATUS_TONE[v.status]} className="shrink-0">
           {statusLabel(v)}
         </Badge>
         <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />

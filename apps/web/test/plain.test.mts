@@ -1,7 +1,7 @@
 // The plain sentence and the authors' question for a p mismatch are read from the rules' own words.
 import assert from "node:assert/strict";
 import test from "node:test";
-import { authorQuestion, plainMeaning } from "../src/lib/plain.ts";
+import { authorQuestion, keepsSignificance, plainMeaning } from "../src/lib/plain.ts";
 
 const v = (checks: string, rationale: string, status = "contradicted"): any => ({ claim_id: "C1", claim: "x", status, checks, rationale, evidence: [`Results: Groups: “${checks}”`] });
 const changes = v("t (149) = 1.301, p= 0.044", "t(149) = 1.301 gives p = 0.1953 (range 0.1951–0.1954 after rounding), inconsistent with reported p = 0.044; this changes significance at α = 0.05.");
@@ -20,6 +20,10 @@ test("plainMeaning says which side of .05 each number falls on", () => {
   assert.equal(plainMeaning(v("x", "t(149) = 1.301 gives p = 0.1953 (range 0.1951–0.1954 after rounding), inconsistent with reported p = .05; this changes significance at α = 0.05.")), "The paper prints p = .05, significant at .05. Its own statistic gives p = 0.1953, which is not.");
   assert.match(plainMeaning(wilks)!, /suggests that F is the misprint, if the design/);
   assert.match(plainMeaning(v("F(2, 50) = 3, p = .1", "F(2, 50) = 3 gives p = 0.0588 (range 0.05–0.06 after rounding), inconsistent with reported p = .1. The sentence also prints “Pillai's trace”, which F is converted from.")) ?? "", /cannot tell which one is wrong/);
+});
+
+test("only a mismatch that leaves significance as printed is shown as the milder one", () => {
+  assert.deepEqual([same, changes, wilks, v("41 of 60, 73.2%", "41 of 60 is 68.3%, not 73.2%.")].map((x) => keepsSignificance(plainMeaning(x))), [true, false, false, false]);
 });
 
 test("other verdicts get neither", () => {
