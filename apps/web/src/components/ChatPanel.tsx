@@ -9,6 +9,7 @@ import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
+import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { sampleQuestions } from "../lib/samples.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
@@ -151,7 +152,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
                 </div>
               </div>
-              {m.report && <ReportCard report={m.report} paper={m.checked ?? null} opener={(t) => (stillAsChecked(t.key, session.paper, m.checked) ? () => session.showInPaper(t) : null)} />}
+              {m.report && <ReportCard report={m.report} paper={m.checked ?? null} origin={{ site: location.origin, mode: m.mode ?? "demo", ...(m.model && { model: m.model }), ...(m.endedAt && { endedAt: m.endedAt }) }} opener={(t) => (stillAsChecked(t.key, session.paper, m.checked) ? () => session.showInPaper(t) : null)} />}
             </div>
           ),
         )}
@@ -339,14 +340,17 @@ function Elapsed({ paused }: { paused: boolean }) {
 type Opener = (target: PaperTarget) => (() => void) | null;
 
 /** `paper` is the paper as the run checked it: citations and quotes are resolved against that, whatever is on the left now. */
-export function ReportCard({ report, paper, opener }: { report: PublishedReport; paper: PaperDocument | null; opener: Opener }) {
+export function ReportCard({ report, paper, origin, opener }: { report: PublishedReport; paper: PaperDocument | null; origin: ReportOrigin; opener: Opener }) {
   const { groups, first } = problemsFirst(groupVerdicts(report.verdicts));
   const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
-        <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">
-          <FileCheck2 className="size-3.5" aria-hidden /> Verification report
+        <div className="flex flex-wrap items-center justify-between gap-x-2">
+          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">
+            <FileCheck2 className="size-3.5" aria-hidden /> Verification report
+          </div>
+          <CopyText label="Copy report" text={() => reportText(report, paper, origin)} />
         </div>
         <h3 className="mt-0.5 text-[0.84375rem] leading-5 font-semibold">{report.title}</h3>
         <div className="mt-1.5 flex flex-wrap gap-1">
@@ -470,18 +474,18 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
             })}
           </ul>
         )}
-        {question && <CopyQuestion text={question} />}
+        {question && <CopyText label="Copy a question for the authors" text={() => question} />}
       </div>
     </details>
   );
 }
 
-/** Copies a neutral question about this result, for a reader who wants to write to the authors. */
-function CopyQuestion({ text }: { text: string }) {
+/** Copies a text to take elsewhere: the whole report, or a neutral question for a reader who wants to write to the authors. */
+function CopyText({ label, text }: { label: string; text: () => string }) {
   const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
   const copy = async () => {
     try {
-      await navigator.clipboard.writeText(text); // undefined outside a secure context
+      await navigator.clipboard.writeText(text()); // undefined outside a secure context
       setState("copied");
     } catch {
       setState("failed");
@@ -491,9 +495,9 @@ function CopyQuestion({ text }: { text: string }) {
     <div>
       <Button size="sm" onClick={() => void copy()}>
         {state === "copied" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-        <span aria-live="polite">{state === "copied" ? "Copied" : "Copy a question for the authors"}</span>
+        <span aria-live="polite">{state === "copied" ? "Copied" : label}</span>
       </Button>
-      {state === "failed" && <p className="mt-1.5 rounded bg-surface-2 p-2 text-[0.71875rem] select-all">{text}</p>}
+      {state === "failed" && <p tabIndex={0} className="mt-1.5 max-h-48 overflow-y-auto rounded bg-surface-2 p-2 text-[0.71875rem] whitespace-pre-wrap select-all">{text()}</p>}
     </div>
   );
 }
