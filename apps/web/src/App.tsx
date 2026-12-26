@@ -16,18 +16,24 @@ const CHECK_PARAM = (() => {
   return v && v.length <= 2048 ? v : null;
 })();
 
+/** `?spec-checks` opens the Agent Inspector on the specification's checks and runs them; they contact no other site. */
+const SPEC_CHECKS_PARAM = new URLSearchParams(location.search).has("spec-checks");
+
 export function App() {
   const session = useSession();
   const [theme, setTheme] = useState(storage.theme);
-  const [inspecting, setInspecting] = useState(CHECK_PARAM !== null);
+  const [inspecting, setInspecting] = useState(CHECK_PARAM !== null || SPEC_CHECKS_PARAM);
   // The link's address fills only the first opening; closing drops it from the address bar too.
   const [probe, setProbe] = useState(CHECK_PARAM);
+  const [specChecks, setSpecChecks] = useState(SPEC_CHECKS_PARAM && CHECK_PARAM === null);
   const closeInspector = useCallback(() => {
     setInspecting(false);
     setProbe(null);
+    setSpecChecks(false);
     const url = new URL(location.href);
-    if (url.searchParams.has("check")) {
+    if (url.searchParams.has("check") || url.searchParams.has("spec-checks")) {
       url.searchParams.delete("check");
+      url.searchParams.delete("spec-checks");
       history.replaceState(history.state, "", url);
     }
   }, []);
@@ -103,7 +109,7 @@ export function App() {
       </main>
 
       <ConsentDialog session={session} />
-      {inspecting && <Inspector session={session} onClose={closeInspector} probe={probe} />}
+      {inspecting && <Inspector session={session} onClose={closeInspector} probe={probe} specChecks={specChecks} />}
     </div>
   );
 }

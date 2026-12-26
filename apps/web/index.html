@@ -14,19 +14,52 @@
     <script src="/theme.js"></script>
   </head>
   <body>
-    <div id="root"></div>
-    <noscript>
-      <h1>Paper &amp; Pipeline Verifier</h1>
-      <p>
-        An open agentic website that checks a research paper against its own numbers, its analysis code and public
-        records. The agents run in the browser, so the page needs JavaScript; without it you can still read:
-      </p>
-      <ul>
-        <li><a href="/real-papers">What the rules found in 40 published papers they were not built on</a>, with DOIs</li>
-        <li><a href="/agent-manifest.json">agent-manifest.json</a> and <a href="/paper_verifier.network.json">paper_verifier.network.json</a>, the public agent files</li>
-        <li><a href="https://apv-methods-critic.pages.dev/caller/">Reviewer Desk</a>, a page on another origin that calls this network</li>
-      </ul>
-    </noscript>
+    <!-- What a reader without JavaScript, or a tool that only reads the HTML, gets. The app replaces it. -->
+    <div id="root">
+      <main class="boot mx-auto max-w-[720px] space-y-3 p-8 text-[14px] leading-[22px]">
+        <h1 class="text-[20px] font-semibold">Paper &amp; Pipeline Verifier</h1>
+        <p>
+          An open agentic website whose agents read a research paper next to its analysis code and its printed numbers.
+          They name the code line or the number that does not fit and quote the sentence it contradicts. The agents run
+          in the browser, so the checks need JavaScript.
+        </p>
+        <h2 class="font-semibold">What it found</h2>
+        <ul class="list-disc space-y-1 pl-5">
+          <li>
+            A published paper says its groups were compared with pairwise Wilcoxon tests; line 64 of the R script its
+            authors share runs pairwise t tests. <a class="text-accent underline" href="/real-papers#code">The case</a>
+          </li>
+          <li>
+            In the scripts of 12 papers new to the agents, 36 contradictions were planted. The agents, on a free model,
+            found 23 and marked 3 more as uncertain, with 6 false alarms on 36 steps that agree.
+            <a class="text-accent underline" href="/real-papers#code-test">The test and its limits</a>
+          </li>
+          <li>
+            In 40 papers that were not used to build the rules, 11 print results the page could recompute: 75 in all, of
+            which 11, in 4 papers, do not match their printed p value. <a class="text-accent underline" href="/real-papers">All 11, with DOIs</a>
+          </li>
+        </ul>
+        <h2 class="font-semibold">Try it without a key</h2>
+        <ol class="list-decimal space-y-1 pl-5">
+          <li>Press “Real paper”: an excerpt of a published paper opens.</li>
+          <li>Press the last suggested question. The page asks before it contacts Replication Desk, a site another team built.</li>
+          <li>Press “Allow”: both sites recompute the printed F test, and both get p = .058 instead of the printed .049.</li>
+        </ol>
+        <h2 class="font-semibold">For other agents and sites</h2>
+        <ul class="list-disc space-y-1 pl-5">
+          <li>
+            <a class="text-accent underline" href="/agent-manifest.json">agent-manifest.json</a> and
+            <a class="text-accent underline" href="/paper_verifier.network.json">paper_verifier.network.json</a>, the public agent files
+          </li>
+          <li>
+            <a class="text-accent underline" href="https://apv-methods-critic.pages.dev/caller/">Reviewer Desk</a>, a page on another origin that calls this network
+          </li>
+          <li>
+            <a class="text-accent underline" href="/?spec-checks">The specification's interoperability checks</a>, run in the browser
+          </li>
+        </ul>
+      </main>
+    </div>
     <script type="module" src="/src/main.tsx"></script>
   </body>
 </html>
