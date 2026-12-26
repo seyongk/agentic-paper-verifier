@@ -72,6 +72,8 @@ test("a verdict is about a number when it cites the tool's result for it, whatev
   assert.equal(numbers(v("40/100 (50%)", "", { evidence: ["check_percentage: 40/85 = 47.06%, not 50%."] }), { ...paper, sections: [{ id: "r", heading: "Results", text: "At follow-up 40/100 (50%) responded." }] }), null, "a count that reads like the share");
   assert.equal(numbers(v("41/60 (73.2%)", "", { evidence: ["check_percentage: 41/56 = 73.21%, not 68.3%."] }), { ...paper, sections: [{ id: "r", heading: "Results", text: "Women were 41/60 (73.2%)." }] }), null, "the abstract's share held against another count");
   assert.equal(about(t, ["check_p_value: t(149) = 1.301 gives p = 0.1953, inconsistent with reported p = .019."]), false, "another printed p");
+  const abstract = { ...paper, sections: [{ id: "r", heading: "Results", text: "It survived (z = 2.10, p < .05). After Bonferroni correction it did not (z = 2.10, p > .05)." }] };
+  assert.equal(numbers(v("z = 2.10, p > .05", "", { evidence: ["check_p_value: z = 2.10 gives p = 0.0357, consistent with reported p < .05."] }), abstract), null, "the same limit the other way");
   assert.equal(numbers(v("41/60 (50.0%)", "", { evidence: ["check_percentage: 32/64 = 50.00% versus reported 68.3%."] }), { ...paper, sections: [{ id: "r", heading: "Results", text: "It was 41/60 (50.0%)." }] }), null, "the other arm's count");
   const means = { ...paper, sections: [{ id: "r", heading: "Results", text: "The mean score was 3.12 (SD = 0.78, n = 10), later 3.14." }] };
   const grim = (m: string) => numbers({ ...v("", "", { evidence: [`grim_check: A mean of ${m} is impossible for n = 10; the nearest possible means are 3.10 and 3.20.`] }), checks: undefined, claim: "The mean score was 3.12 (SD = 0.78, n = 10)" }, means) !== null;
@@ -108,8 +110,8 @@ const cited = (evidence: string[], more = {}, on = paper) => sidesOf(v("", "The 
 
 test("a sentence and the code line that contradicts it are copied from the paper and the file", () => {
   assert.deepEqual(cited([LINE, SAID]), {
-    paper: [{ evidence: SAID, where: "Methods", text: "Groups were compared with pairwise Wilcoxon tests." }],
-    code: [{ evidence: LINE, where: "R/fit.R line 2", text: "pairwise.t.test(x, g)" }],
+    paper: [{ evidence: SAID, whole: false, where: "Methods", text: "Groups were compared with pairwise Wilcoxon tests." }],
+    code: [{ evidence: LINE, whole: true, where: "R/fit.R line 2", text: "pairwise.t.test(x, g)" }],
   });
 });
 
@@ -130,12 +132,19 @@ test("a side without a quote that is there is not shown, and a third place stays
   const line = (content: string, quote: string) => cited([`R/fit.R line 1: ${quote}`, SAID], {}, { ...paper, code: [{ path: "R/fit.R", content }] })?.code[0]?.text ?? null;
   assert.equal(line('d <- d[d$arm == "active placebo", ]', 'd$arm == "active"'), null, "a shortened label");
   assert.equal(line('levels = c("active control", "treatment")', '"control", "treatment"'), null, "marks of the code's own");
+  const whole = (content: string, quote: string) => cited([`R/fit.R line 1: ${quote}`, SAID], {}, { ...paper, code: [{ path: "R/fit.R", content }] })?.code[0]?.whole ?? null;
+  assert.deepEqual([whole("pairwise.t.test(x, g)", "t.test(x, g)"), whole("lm(y ~ `baseline blood pressure`)", "`blood pressure`"), whole("  lm(y ~ x)", "lm(y ~ x)"), whole("lm(y ~ x, data = d)", "lm(y ~ x, …"), whole("df$group_original <- df$group", "df$group")], [false, false, true, true, false], "a part of a line stays in the list as the verdict has it");
+  const labels4 = { ...paper, sections: [{ id: "m", heading: "Methods", text: "Progression was coded “no response” at follow-up. Remission was coded “response” at follow-up." }] };
+  assert.equal(cited([LINE, "Methods: “response”"], {}, labels4), null, "a word that stands in two sentences");
+  const again = { ...paper, sections: [{ id: "m", heading: "Methods", text: "We excluded those who chose “not willing to participate again”. We included those who chose “willing to participate again”." }] };
+  assert.deepEqual(["willing to participate again", "We included those who chose “willing to participate again”."].map((q) => cited([LINE, `Methods: “${q}”`], {}, again)?.paper[0]?.text ?? null), [null, "We included those who chose “willing to participate again”."], "words that stand in two sentences");
   assert.equal(line("d$Treatment <- factor(d$treatment_arm)", "d$treatment"), null, "another variable");
   assert.equal(line('codes = {"no active treatment": 0, "drug": 1}', '"active treatment":'), null, "part of a key");
   assert.equal(line('f <- strsplit(row, "  ")', 'f <- strsplit(row, " ")'), null, "one space for two");
   assert.deepEqual(['d$arm == "active placebo"', '“d[d$arm == "active placebo", ]”', "`d <- d[…, ]`"].map((q) => line('d <- d[d$arm == "active placebo", ]', q) !== null), [true, true, true]);
   const labels = { ...paper, sections: [{ id: "m", heading: "Methods", text: "The groups were “sham surgery”, “medication”, and “observation”." }] };
   assert.equal(cited([LINE, "Methods: “surgery”, “medication”"], {}, labels), null, "the paper's own marks around two labels");
+  assert.equal(cited([LINE, "Methods: “The groups were “sham surgery”, “medication”, and “observation”.”"], {}, labels)?.paper[0]?.text, "The groups were “sham surgery”, “medication”, and “observation”.", "marks inside the quoted sentence");
   const coded = { ...paper, sections: [{ id: "m", heading: "Methods", text: 'The comparator was coded as "active placebo".' }] };
   assert.deepEqual(['The comparator was coded as "active"', '"The comparator was coded as "active""', '“The comparator was coded as "active placebo".”', 'coded as "active placebo"', "“The comparator was coded.”"].map((q) => cited([LINE, `Methods: ${q}`], {}, coded) !== null), [false, false, true, true, true]);
   assert.equal(cited([LINE, SAID.replace("Methods", "2.2 Methods")]), null, "a section number the paper does not have");

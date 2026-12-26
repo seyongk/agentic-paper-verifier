@@ -15,8 +15,9 @@ export interface Shown {
   note?: string;
 }
 export interface Cited {
-  /** The verdict's own evidence string, which the report need not list again. */
+  /** The verdict's own evidence string; the report lists it again unless it quotes the whole of `text`. */
   evidence: string;
+  whole: boolean;
   where: string;
   text: string;
 }
@@ -74,7 +75,7 @@ const TOOL: Record<string, string> = { test: "check_p_value", ratio: "check_rati
  */
 const toolSaid = (v: Verdict, x: ReportedNumber) => {
   const printed = x.kind === "percentage" ? x.percent : "reportedP" in x ? x.reportedP : undefined;
-  const own = (e: string) => [...e.matchAll(/\bnot (?:the )?([\d.]*\d) ?%|\breported p\s*[=<>≤≥]\s*([\d.]*\d(?:e-\d+)?)/gi)].every((m) => Number(m[1] ?? m[2]) === Number(printed));
+  const own = (e: string) => [...e.matchAll(/\bnot (?:the )?([\d.]*\d) ?%|\breported p\s*([=<>≤≥])\s*([\d.]*\d(?:e-\d+)?)/gi)].every((m) => Number(m[1] ?? m[3]) === Number(printed) && (!m[2] || !("comparator" in x) || m[2] === x.comparator));
   return v.evidence.filter((e) => new RegExp(`^\\W*(?:website_)?${TOOL[x.kind]}\\b`, "i").test(e) && own(e)).join("\n");
 };
 /** Whether one of these numbers stands there as a whole one, no count of a fraction. */
@@ -149,8 +150,9 @@ function citedSides(v: Verdict, paper: PaperDocument): Sides["cited"] {
     const text = section ? quotedSentences(evidence, paper) : line ? paper.code?.find((f) => key === `c:${f.path}`)?.content.split("\n")[line - 1]?.trim() : null;
     const side = section ? said : code;
     // Where the verdict quotes the paper loosely, its own words stay to be read. A notebook's text cells are no code.
-    if (!text || text.length > LONGEST || side.length === CITED || !quotesExactly(evidence, paper, text) || (/\.ipynb$/i.test(key) && text.startsWith("#"))) continue;
-    side.push({ evidence, where: section ? section.heading : /\.ipynb$/i.test(key) ? `${key.slice(2)}, line ${line} as shown here` : `${key.slice(2)} line ${line}`, text });
+    const quoted = text && quotesExactly(evidence, paper, text);
+    if (!quoted || text.length > LONGEST || side.length === CITED || (/\.ipynb$/i.test(key) && text.startsWith("#"))) continue;
+    side.push({ evidence, whole: quoted === "whole", where: section ? section.heading : /\.ipynb$/i.test(key) ? `${key.slice(2)}, line ${line} as shown here` : `${key.slice(2)} line ${line}`, text });
   }
   return said.length && code.length ? { paper: said, code } : null;
 }
