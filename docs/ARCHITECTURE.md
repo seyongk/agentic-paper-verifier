@@ -164,6 +164,9 @@ the same steps. A value of the wrong shape counts as absent, since any site's ne
   (the string is the answer, after the messages of calls of the same stage that failed) or when it does not succeed (its message is the answer, after those of
   calls that failed before it). So the message of a failed action must be a sentence for the
   visitor. A failed agent, peer, MCP or coded-tool call does not end the agent.
+- A read whose connection fails is sent once more after 300 ms (`readAgain` in `util.ts`): another site's
+  public files, a tool bundle, an MCP server's `initialize` and `tools/list`, an OpenAlex lookup. An MCP tool
+  call is not, since it may have run.
 - Each stage uses up one of the host's `maxStepsPerAgent`.
 
 ### Turn settings

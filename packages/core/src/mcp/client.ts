@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { JsonObject, JsonValue, McpToolDescriptor } from "../types.ts";
-import { isPlainObject } from "../util.ts";
+import { isPlainObject, readAgain } from "../util.ts";
 import { sseData } from "../llm/openai-compatible.ts";
 
 const PROTOCOL_VERSION = "2025-11-25";
@@ -90,7 +90,9 @@ export class McpHttpClient {
     if (this.sessionId) headers["Mcp-Session-Id"] = this.sessionId;
     let res: Response;
     try {
-      res = await this.doFetch(this.url, { method: "POST", headers, body: JSON.stringify(body), signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+      const send = () => this.doFetch(this.url, { method: "POST", headers, body: JSON.stringify(body), signal, credentials: "omit", redirect: "error", referrerPolicy: "no-referrer" });
+      // A tool call may have run before its connection broke, so it is not sent twice. A second initialize opens a new session, as any client that lost its connection does.
+      res = await (["initialize", "tools/list"].includes(String(body["method"])) ? readAgain(send, signal) : send());
     } catch (err) {
       if (signal.aborted) throw signal.reason ?? err;
       throw new RuntimeError("tool_error", `Could not reach MCP server ${this.origin}; it may not allow browser calls (CORS).`, this.origin);

@@ -1,5 +1,5 @@
 import type { ActionContext, ActionResult, JsonObject, JsonValue, SiteActionDefinition } from "../types.ts";
-import { isPlainObject } from "../util.ts";
+import { isPlainObject, readAgain } from "../util.ts";
 import { buildPack, compareTexts, DIRECTIONS, readRows, type Direction, type Pack } from "./compare.ts";
 import { outline, searchPaper, type PaperDocument } from "./paper.ts";
 
@@ -115,7 +115,7 @@ async function retractedReferences(work: Record<string, unknown>, doFetch: typeo
     const noticeId = workId(notices.find((n) => n["link_type"] === "retraction")?.["id"]);
     if (!noticeId) return {};
     try {
-      const res = await doFetch(`${OPENALEX}/works/${noticeId}?select=doi,publication_date,publication_date_precision`, init);
+      const res = await readAgain(() => doFetch(`${OPENALEX}/works/${noticeId}?select=doi,publication_date,publication_date_precision`, init), signal);
       const body: unknown = res.ok ? await res.json() : null;
       const on = isPlainObject(body) ? statedDate(body) : null;
       return on ? { retracted_on: on, notice_doi: bareDoi((body as JsonObject)["doi"]) } : {};
@@ -125,7 +125,7 @@ async function retractedReferences(work: Record<string, unknown>, doFetch: typeo
     }
   };
   try {
-    const res = await doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year,is_pulled,pull_notice_works&corpus=all&per-page=${REFERENCES_READ}`, init);
+    const res = await readAgain(() => doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year,is_pulled,pull_notice_works&corpus=all&per-page=${REFERENCES_READ}`, init), signal);
     if (!res.ok) return unknown(`OpenAlex returned HTTP ${res.status}.`);
     const body: unknown = await res.json();
     const count = isPlainObject(body) && isPlainObject(body["meta"]) ? body["meta"]["count"] : undefined;
@@ -312,7 +312,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         const url = doi
           ? `${OPENALEX}/works/doi:${encodeURIComponent(doi)}`
           : `${OPENALEX}/works?search=${encodeURIComponent(title)}&include_pulled=true&per-page=${SEARCH_SIZE}`; // a search leaves retracted works out unless asked
-        const res = await doFetch(url, { signal: ctx.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+        const res = await readAgain(() => doFetch(url, { signal: ctx.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" }), ctx.signal);
         if (res.status === 404) return ok({ found: false, note: "OpenAlex has no record for this DOI." });
         if (!res.ok) return { outcome: "failed", data: `OpenAlex returned HTTP ${res.status}.` };
         const body: unknown = await res.json();
