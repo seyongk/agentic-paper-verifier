@@ -10,22 +10,37 @@ const n1 = $<HTMLInputElement>("n1");
 const n2 = $<HTMLInputElement>("n2");
 const twoGroups = () => design.value === "independent";
 
-design.addEventListener("change", () => {
+function showFields(): void {
   $("n2-field").hidden = !twoGroups();
   // Disabled as well as hidden: a hidden field with a value out of range would block the form without a word.
   n2.disabled = !twoGroups();
   $("n1-label").textContent = twoGroups() ? "People in group 1" : design.value === "paired" ? "Pairs of measurements" : "People";
-});
+}
 
-form.addEventListener("submit", (event) => {
-  event.preventDefault();
+function compute(): void {
   const answer = smallestDetectableEffect({
     design: design.value as SensitivityRequest["design"],
     n1: n1.valueAsNumber,
     ...(twoGroups() ? { n2: n2.valueAsNumber } : {}),
   });
+  // The number as the sentence rounds it (up, so that it does reach 80%), not a second rounding beside it.
+  const d = answer.ok ? /effects of d = (\S+) or larger/.exec(answer.explanation)?.[1] : undefined;
+  $("detectable-d").textContent = d ? `d ≥ ${d}` : "";
   $("detectable").textContent = answer.ok ? answer.explanation : answer.reason;
+}
+
+form.addEventListener("submit", (event) => {
+  event.preventDefault();
+  compute();
 });
+// The answer under the form is always the one for the numbers in it.
+form.addEventListener("input", () => {
+  showFields();
+  if (form.checkValidity()) return compute();
+  for (const id of ["detectable-d", "detectable"]) $(id).textContent = "";
+});
+showFields();
+compute();
 
 /** The reference runtime's own chat, loaded by address: it is served as copied, not bundled. */
 async function mountChat(): Promise<void> {

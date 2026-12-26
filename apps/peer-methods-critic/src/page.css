@@ -1,18 +1,49 @@
-:root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
-body { max-width: 60rem; margin: 3rem auto; padding: 0 1.25rem; line-height: 1.6; background: light-dark(#fff, #14161c); }
-main > p, main > ul { max-width: 42rem; }
-h1, h2 { line-height: 1.25; }
-h2 { margin-top: 2.5rem; }
+:root {
+  color-scheme: light dark;
+  font-family: ui-sans-serif, system-ui, sans-serif;
+  --ink: light-dark(#1b1f27, #e8eaf0);
+  --muted: light-dark(#59606e, #a6adbb);
+  --line: light-dark(#dfe2e8, #2f3440);
+  --card: light-dark(#fff, #1b1e26);
+  --accent: light-dark(#b9420d, #fdba74);
+  --fill: #b9420d;
+}
+* { box-sizing: border-box; }
+body { margin: 0; line-height: 1.6; color: var(--ink); background: light-dark(#f5f6f8, #12141a); }
+h1, h2 { line-height: 1.2; text-wrap: balance; }
+h1 { margin: 0; font-size: clamp(1.75rem, 1.2rem + 2vw, 2.6rem); letter-spacing: -0.02em; }
+h2 { margin: 0 0 0.75rem; font-size: 1.25rem; }
 code { font-family: ui-monospace, monospace; font-size: 0.9em; overflow-wrap: anywhere; }
-a { color: light-dark(#4f46e5, #a5b4fc); }
+a { color: var(--accent); }
+:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
 
-#sensitivity { display: flex; flex-wrap: wrap; gap: 1rem; align-items: end; }
+.bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.75rem max(1.25rem, calc(50vw - 36rem)); border-bottom: 1px solid var(--line); background: var(--card); }
+.bar svg { fill: var(--fill); }
+.bar path { fill: none; stroke: #fff; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+.bar p { margin: 0; line-height: 1.3; }
+.bar strong, .bar span { display: block; }
+.bar span { font-size: 0.85rem; color: var(--muted); }
+.bar nav { display: flex; gap: 1.25rem; margin-left: auto; font-size: 0.95rem; }
+
+main { max-width: 74.5rem; margin: 0 auto; padding: 2.5rem 1.25rem 4rem; }
+main > section { margin-top: 3rem; }
+.hero { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 2.5rem; align-items: center; }
+.hero > div > p { max-width: 36rem; }
+.note { font-size: 0.9rem; color: var(--muted); }
+.primary, #sensitivity button { display: inline-flex; align-items: center; height: 2.75rem; padding: 0 1.1rem; border: 0; border-radius: 0.6rem; background: var(--fill); color: #fff; font: inherit; font-weight: 600; text-decoration: none; cursor: pointer; }
+.primary:hover, #sensitivity button:hover { background: #9a3609; }
+.card { padding: 1.5rem; border: 1px solid var(--line); border-radius: 1rem; background: var(--card); box-shadow: 0 1px 3px rgb(0 0 0 / 0.08); }
+.card .note { margin: 0.75rem 0 0; }
+
+#sensitivity { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)) auto; gap: 0.75rem; align-items: end; }
 #sensitivity label { display: grid; gap: 0.25rem; font-size: 0.9rem; line-height: 1.5; }
+#sensitivity .wide { grid-column: 1 / -1; }
 #sensitivity [hidden] { display: none; }
-#sensitivity :is(select, input, button) { box-sizing: border-box; font: inherit; height: 2.5rem; padding: 0 0.75rem; border: 1px solid light-dark(#7a7f8c, #8b91a0); border-radius: 0.5rem; }
-#sensitivity input { width: 7rem; }
-#sensitivity button { background: #4f46e5; border-color: #4f46e5; color: #fff; cursor: pointer; }
-#detectable { min-height: 1.6em; font-weight: 600; }
+#sensitivity :is(select, input) { width: 100%; font: inherit; height: 2.75rem; padding: 0 0.75rem; color: inherit; background: light-dark(#fff, #12141a); border: 1px solid light-dark(#7a7f8c, #8b91a0); border-radius: 0.6rem; }
+#detectable-d { margin: 1.25rem 0 0; font-size: 2.25rem; font-weight: 700; line-height: 1.1; color: var(--accent); }
+#detectable-d:empty { display: none; }
+#detectable { margin: 0.4rem 0 0; }
+#callers li { max-width: 48rem; }
 
 /* The reference runtime draws its chat for a light page, so it gets one in both themes. */
 #agent-app {
@@ -20,13 +51,13 @@ a { color: light-dark(#4f46e5, #a5b4fc); }
   color: #1f2328;
   background: #fff;
   border: 1px solid #d0d7de;
-  border-radius: 0.75rem;
-  padding: 0.75rem;
+  border-radius: 1rem;
+  padding: 1rem;
   --ns-font: ui-sans-serif, system-ui, sans-serif;
   --ns-bg: #ffffff;
   --ns-fg: #1f2328;
-  --ns-primary: #4f46e5;
-  --ns-accent: #4f46e5;
+  --ns-primary: #b9420d;
+  --ns-accent: #b9420d;
   --ns-border: #d0d7de;
   --ns-panelbg: #ffffff;
   --ns-msgbg: #f6f8fa;
@@ -38,5 +69,7 @@ a { color: light-dark(#4f46e5, #a5b4fc); }
 #agent-app .ns-header { flex-wrap: wrap; }
 #agent-app .ns-msg { overflow-wrap: break-word; }
 @media (max-width: 47.5rem) {
+  .hero { grid-template-columns: 1fr; gap: 1.75rem; }
+  .bar nav { margin-left: 0; width: 100%; }
   .assistant-panels { grid-template-columns: 1fr; }
 }
