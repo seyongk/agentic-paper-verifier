@@ -369,6 +369,10 @@ test("a paper that prints an odd result is offered a second opinion on it, and t
   // The stand-in site always answers p = .0401, so nothing says that the two agree on this F.
   assert.doesNotMatch(res.answer, /changes significance|Both sites/);
   assert.match(res.answer, /read it together with what this page says about Λ\.$/);
+  // When it does agree, the first line gives the shared arithmetic and what only this page reads.
+  const agreeing = { verdict: { summary: "1 of 1 number does not add up." }, toLookAt: [{ quote: "F (4, 436) = 2.304, p = 0.049", problem: "Not significant after all", explanation: "Its own test result gives p = .0577." }] };
+  const agreed = await second(offered.at(-1)!, { paper: REAL_PAPER, reply: async () => agreeing });
+  assert.match(agreed.res.answer, /^\*\*Both sites get p = \.0577 from this test result; the paper prints p = 0\.049\.\*\* This page also checked the Wilks’ Λ in the same sentence: it fits the printed p, so the F, not the p, may be the misprint\.\n\n\*\*This page:\*\* F\(4, 436\)/);
   // A result that fits gets no word about Λ, and a paper without an odd result no such question.
   const fits = { ...REAL_PAPER, id: "fits", sections: [{ id: "results", heading: "Results", text: "The interaction was significant, Wilks’ Λ = 0.957, F (4, 436) = 2.420, p = 0.048." }] };
   assert.equal(sampleQuestions(listed, fits).some((q) => /\d/.test(q)), false);
