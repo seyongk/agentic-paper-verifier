@@ -126,6 +126,15 @@ function recheck(req: ModelRequest, input: string, paper: PaperDocument): Script
   return { text: parts.join(" ") };
 }
 
+/** What a check without a verdict said for itself. An answer in a form this page does not know is left to the activity log, which shows it whole. */
+function whyNoVerdict(r: ReturnType<typeof result>): string {
+  if (!r) return "no answer.";
+  const texts = r.ok ? [r.data, field(r.data, "error"), field(r.data, "reason")] : [r.raw.replace(/^Error.*?: /, "")];
+  const said = texts.find((t): t is string => typeof t === "string" && t.trim() !== "")?.trim();
+  if (!said) return "its answer has a form this page does not know. The activity log shows it whole.";
+  return said.length > 300 ? `${said.slice(0, 300)}… (cut here; the activity log shows it whole)` : said;
+}
+
 /** The turns of Replication Desk's own agent, which runs in this browser: one call of its site's passage check, then what came back. */
 export function deskAssistant(req: ModelRequest): ScriptedTurn | null {
   const { input, after } = turnMessages(req);
@@ -136,7 +145,7 @@ export function deskAssistant(req: ModelRequest): ScriptedTurn | null {
   if (stepOf(after) === 0) return { toolCalls: [{ id: id("passage"), name: PASSAGE_TOOL, arguments: { text: input.slice(ASK.length) } }] };
   const r = result(after, "passage");
   const verdict = field(field(r?.data ?? null, "verdict") ?? null, "summary");
-  if (!r?.ok || typeof verdict !== "string") return { text: `The check gave no result: ${r?.raw.replace(/^Error.*?: /, "").slice(0, 300) || "no answer."}` };
+  if (!r?.ok || typeof verdict !== "string") return { text: `The check gave no result: ${whyNoVerdict(r)}` };
   const looks = field(r.data, "toLookAt");
   const lines = (Array.isArray(looks) ? looks : []).map((l: JsonValue) => [field(l, "quote"), field(l, "problem"), field(l, "explanation")].filter((x) => typeof x === "string").join(": "));
   return { text: [`${CHECKED}${verdict}`, ...lines].join("\n") };
