@@ -1,13 +1,13 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import { ArrowUp, Check, ChevronDown, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
-import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
+import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
-import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
-import { groupVerdicts, problemsFirst } from "../lib/report-groups.ts";
+import { authorQuestion, plainMeaning } from "../lib/plain.ts";
+import { groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { sampleQuestions } from "../lib/samples.ts";
 import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -38,18 +38,6 @@ function Prose({ text, className }: { text: string; className?: string }) {
       )}
     </div>
   );
-}
-
-/** In the order the report's counts are shown, which is that of its rows. */
-const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { contradicted: "bad", inconclusive: "warn", unverifiable: "muted", supported: "ok" };
-
-/** A verdict that names the numbers it checks (`checks`) is about whether they agree with each other,
- *  not about the sentence's conclusion: "Gender did not differ, χ2(1) = 2.47, p = .125" can hold
- *  while its printed χ2 and p disagree. Its status is shown in those words. */
-function statusLabel(v: { status: ReportStatus; checks?: string }): string {
-  if (v.checks && v.status === "contradicted") return "numbers disagree";
-  if (v.checks && v.status === "supported") return "numbers agree";
-  return v.status;
 }
 
 /** Over the answer of a simulated caller site's run, which that site would show on its own page. */
@@ -246,12 +234,6 @@ type Opener = (target: PaperTarget) => (() => void) | null;
 
 /** `paper` is the paper as the run checked it: citations and quotes are resolved against that, whatever is on the left now. */
 export function ReportCard({ report, paper, opener }: { report: PublishedReport; paper: PaperDocument | null; opener: Opener }) {
-  const counts = new Map<string, { tone: (typeof STATUS_TONE)[ReportStatus]; n: number }>();
-  for (const s of Object.keys(STATUS_TONE) as ReportStatus[])
-    for (const v of report.verdicts.filter((x) => x.status === s)) {
-      const label = statusLabel(v);
-      counts.set(label, { tone: STATUS_TONE[s], n: (counts.get(label)?.n ?? 0) + 1 });
-    }
   const { groups, first } = problemsFirst(groupVerdicts(report.verdicts));
   const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
@@ -262,7 +244,7 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
         </div>
         <h3 className="mt-0.5 text-[13.5px] leading-5 font-semibold">{report.title}</h3>
         <div className="mt-1.5 flex flex-wrap gap-1">
-          {[...counts].map(([label, { tone, n }]) => (
+          {statusCounts(report.verdicts).map(({ label, tone, n }) => (
             <Badge key={label} tone={tone}>
               {countLabel(n, label)}
             </Badge>
@@ -344,7 +326,7 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
           </span>
         )}
         {/* Red is kept for numbers whose disagreement could change what the sentence says. */}
-        <Badge tone={keepsSignificance(plain) ? "warn" : STATUS_TONE[v.status]} className="shrink-0">
+        <Badge tone={statusTone(v)} className="shrink-0">
           {statusLabel(v)}
         </Badge>
         <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />

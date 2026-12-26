@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { plainMeaning } from "../src/lib/plain.ts";
-import { groupVerdicts, problemsFirst } from "../src/lib/report-groups.ts";
+import { groupVerdicts, problemsFirst, statusCounts, statusTone } from "../src/lib/report-groups.ts";
 
 const v = (claim_id: string, claim: string, checks: string | null = `number in ${claim_id}`) => ({ claim_id, claim, status: "supported" as const, rationale: "", evidence: [], ...(checks && { checks }) });
 
@@ -49,4 +49,18 @@ test("a report with nothing to look at opens no row, and the given lists stay as
   const given = [[s("C1", "supported")], [s("C2", "supported")]];
   assert.deepEqual(problemsFirst(given), { groups: given, first: null });
   assert.deepEqual(problemsFirst([]), { groups: [], first: null });
+});
+
+test("the counts have the rows' order and colors, and keep a mismatch that changes nothing apart", () => {
+  // Until 2026-12-26 the count was red for both kinds, while the row of the second one was amber.
+  const same = s("C1", "contradicted", "t(20) = 2.50 gives p = 0.0212 (two-tailed), which is inconsistent with reported p = .012. Whether it is significant at α = .05 does not change.", "t(20) = 2.50, p = .012");
+  const list = [s("C0", "supported", "", "x"), same, s("C2", "contradicted", "", "y"), s("C3", "inconclusive"), s("C4", "supported"), s("C5", "contradicted", "", "z")];
+  assert.deepEqual(statusCounts(list), [
+    { label: "numbers disagree", tone: "bad", n: 2 },
+    { label: "numbers disagree, significance unchanged", tone: "warn", n: 1 },
+    { label: "inconclusive", tone: "warn", n: 1 },
+    { label: "numbers agree", tone: "ok", n: 1 },
+    { label: "supported", tone: "ok", n: 1 },
+  ]);
+  assert.equal(statusTone(same), "warn");
 });
