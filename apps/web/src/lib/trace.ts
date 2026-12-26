@@ -1,4 +1,5 @@
 import { SITE_ACTION_PREFIX, type InvocationRef, type JsonValue, type LoadedNetwork, type RuntimeEvent } from "@apv/core";
+import { parseRows, type Direction } from "@apv/core/verifier";
 import { RULE_MODEL } from "./providers.ts";
 
 // Turns the runtime's event stream into what the UI shows: graph node and edge states, log
@@ -51,12 +52,35 @@ export function netKeyOfUrl(url: string, base?: string): string | null {
   }
 }
 
+/** The two agents that write one row per comparison, and the way each reads. */
+export const READERS: Record<string, Direction> = { code_reader: "code_to_paper", methods_reader: "paper_to_code" };
+
+/** How many comparisons a reader has written so far. The line it is on does not count: a word in it
+ *  can look like the verdict until the row goes on. */
+export const rowsIn = (agent: string, text: string) => (READERS[agent] ? parseRows(text.slice(0, text.lastIndexOf("\n") + 1), READERS[agent]).rows.length : 0);
+
+const TAIL = 34;
+/** What an agent is writing, short enough for its node: a count while it writes a list this site's
+ *  agents write (claims, verdicts, comparisons), else the last words. */
+export function writing(agent: string | null, text: string): string {
+  const count = (n: number, one: string) => (n ? `${n} ${one}${n === 1 ? "" : "s"} so far` : "");
+  if (agent && READERS[agent]) return count(rowsIn(agent, text), "comparison");
+  if ((agent === "claim_extractor" || agent === "evidence_verifier") && /```|\[\s*(?:[{\]]|$)/.test(text)) {
+    return agent === "claim_extractor" ? count(text.match(/"id"\s*:/g)?.length ?? 0, "claim") : count(text.match(/"claim_id"\s*:/g)?.length ?? 0, "verdict");
+  }
+  const line = text.slice(-400).replace(/\s+/g, " ").trim();
+  if (line.length <= TAIL) return line;
+  const end = line.slice(-TAIL);
+  return `…${end.slice(end.indexOf(" ") + 1)}`;
+}
+
 export type Status = "idle" | "active" | "done" | "failed";
 
 export interface NodeState {
   status: Status;
   calls: number;
   active: number;
+  /** What it writes in its current step (see `writing`). */
   preview: string;
   /** The last tool of its own site a partner's agent ran, on that site's page. */
   ownPage?: string;
@@ -84,6 +108,7 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
   // The model provider makes the call ids, so one may come back in another invocation or for another tool.
   const callKey = (e: { ref: InvocationRef; callId: string; tool: string }) => JSON.stringify([e.ref.invocationId, e.callId, e.tool]);
   const calls = new Map<string, { edge: string; to: string; target: string | null }>();
+  const texts = new Map<string, string>();
   /** Calls of a partner's agent to a tool of its own site: the partner's node. */
   const pageRuns = new Map<string, string>();
   // The calls to a node that overlap in time: how many are open, and whether one was not refused.
@@ -126,13 +151,11 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
         break;
       }
       case "model.started":
-        node(keyOfRef(e.ref)).preview = "";
+        texts.set(keyOfRef(e.ref), "");
         break;
-      case "model.delta": {
-        const n = node(keyOfRef(e.ref));
-        n.preview = (n.preview + e.delta).slice(-160);
+      case "model.delta":
+        texts.set(keyOfRef(e.ref), (texts.get(keyOfRef(e.ref)) ?? "") + e.delta);
         break;
-      }
       case "tool.called": {
         const from = keyOfRef(e.ref);
         let to: string | null = null;
@@ -214,6 +237,7 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
         break;
     }
   }
+  for (const [key, text] of texts) if (node(key).status === "active") node(key).preview = writing(key.startsWith("agent:") ? key.slice(6) : null, text);
   return { nodes, edges, dynamicNodes };
 }
 
