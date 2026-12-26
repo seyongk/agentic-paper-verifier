@@ -57,13 +57,16 @@ On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Moz
 fonts that need external character maps, such as some CJK fonts, may come out empty) and puts the text
 in the box to check before use. "Open from PubMed Central" takes a PMCID or DOI and reads an
 open-access article's full text as JATS XML: the browser finds a DOI's record and fetches the text
-with NCBI E-utilities, leaving out tables, figures and references. "Check a list of papers" does
+with NCBI E-utilities, leaving out tables, figures and references. Under the title, the page lists the code and data repositories the paper
+links to; "Find scripts" lists the scripts of a GitHub repository or a Zenodo record at one commit, and the ones the visitor
+picks are attached (up to 5 files and 100 KB; a Jupyter notebook as a script of its cells). "Check a list of papers" does
 the same for up to 20 PMCIDs or DOIs, one after another, runs the rule-based check on each with
 no model, and lists the mismatches with a CSV to download; it contacts only NCBI, so the
 public-record and effect-size checks are skipped.
 
 A pasted paper can carry up to five analysis code files, 100 KB in all (Python, R, Quarto, Stata,
-SPSS, SAS, MATLAB, Julia or Stan). A live model reads them; the rule-based check names them as not read.
+SPSS, SAS, MATLAB, Julia or Stan, or a Jupyter notebook). A live model reads them; the rule-based check looks in them only for a
+one-sided test and an outlier cutoff.
 
 ## Install
 

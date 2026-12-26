@@ -1,4 +1,5 @@
 import { endOfDoiAcross, findPaperDoi } from "./extract.ts";
+import { repositoriesIn, type PaperRepository } from "./repositories.ts";
 
 /** A paper the verifier works on: sections of text plus optional analysis code. */
 export interface PaperSection {
@@ -22,6 +23,8 @@ export interface PaperDocument {
   doi?: string;
   sections: PaperSection[];
   code?: PaperCodeFile[];
+  /** Code and data repositories the paper links to; for the visitor, never given to an agent. */
+  repositories?: PaperRepository[];
   /** `fetched`: an open-access article read from PubMed Central (`parseJats`). */
   source: { kind: "demo" | "pasted" | "excerpt" | "fetched"; note?: string };
 }
@@ -98,11 +101,13 @@ export function parsePlainTextPaper(text: string, title?: string): PaperDocument
   if (lead && sections.length > 1 && lead.heading === "Text") sections[0] = { ...lead, id: "front-matter", heading: FRONT_MATTER };
   const firstLine = lines.find((l) => l.trim())?.trim() ?? "Untitled paper";
   const doi = findPaperDoi(paperHeader(sections));
+  const repositories = repositoriesIn(sections.map((s) => ({ heading: s.heading, text: s.text, links: [], reference: REFERENCES_RE.test(s.heading) })));
   return {
     id: `pasted-${Date.now().toString(36)}`,
     title: title?.trim() || (firstLine.length <= 160 ? firstLine : `${firstLine.slice(0, 157)}…`),
     ...(doi ? { doi } : {}),
     sections: sections.length ? sections : [{ id: "text", heading: "Text", text: text.trim() }],
+    ...(repositories.length ? { repositories } : {}),
     source: { kind: "pasted" },
   };
 }

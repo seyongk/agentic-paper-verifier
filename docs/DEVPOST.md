@@ -37,7 +37,7 @@ It is for authors who want to check their own paper and scripts before they subm
 
 ## What it does
 
-- **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI, attach its scripts and ask. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, checks each cited line and quotation (of eight characters or more) against the files and writes the list.
+- **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI and ask about its scripts: fetch them from the GitHub or Zenodo repository the paper names, or attach them from your disk. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, checks each cited line and quotation (of eight characters or more) against the files and writes the list.
 - **Printed statistics, with no key.** Fixed rules recompute p values, check odds and hazard ratios against their confidence intervals, and test means and percentages.
 - **Evidence you can click, and a question instead of an accusation.** A citation scrolls the paper to its sentence or code line. A p value that does not fit its statistic comes with a neutral question you can copy to the authors.
 
@@ -85,7 +85,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 ## What's next for Paper & Pipeline Verifier
 
 - Real differences between code and Methods, checked by people, and the same test for other models and for one long prompt.
-- Scripts fetched from a paper's repository, so no files need attaching by hand.
+- Scripts fetched from OSF projects and from archives too, which still have to be attached by hand.
 ```
 
 ## Built with

@@ -3,6 +3,8 @@ export type { PublishedReport, ReportStatus, VerifierEnvironment } from "./actio
 export { parsePlainTextPaper, paperHeader, searchPaper, outline } from "./paper.ts";
 export { parseJats } from "./jats.ts";
 export type { JatsPaper } from "./jats.ts";
+export { repositoriesIn, repositoryOf } from "./repositories.ts";
+export type { LinkPassage, PaperRepository } from "./repositories.ts";
 export type { PaperDocument, PaperSection, PaperCodeFile, PassageHit } from "./paper.ts";
 export { checkRatioCi, checkReportedP, wilksRaoF, grimTest, checkPercentage, decimalsOf, pValue, incompleteBeta, upperIncompleteGamma, logGamma } from "./stats.ts";
 export type { TestKind, PCheckInput, PCheckResult, GrimResult, WilksFit, RatioCiInput, RatioCiResult } from "./stats.ts";
