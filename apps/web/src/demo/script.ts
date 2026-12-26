@@ -346,7 +346,7 @@ function critic(req: ModelRequest): ScriptedTurn {
       ? `With 30 per group, a two-tailed t test reaches 80% power only for effects of d = ${d.toFixed(2)} or larger (computed by my site's own tool); the reported d = 0.54 is smaller, so a replication of this size could easily miss it`
       : "Sixty participants give low power for a medium effect";
   return {
-    text: `The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) ${sample}; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.`,
+    text: `The design cannot support the causal claim as stated. Threats, the largest first:\n\n1. **Control group.** The waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed.\n2. **Sample size.** ${sample}; one significant outcome among several is fragile.\n3. **Preregistration.** Without a registry identifier it cannot be checked for outcome switching or a planned one- versus two-tailed test.\n4. **Practice.** Effects of practice across three sessions can differ between groups if engagement differs.\n\nAsk the authors for the registry entry and the prespecified primary outcome and test direction.`,
   };
 }
 
