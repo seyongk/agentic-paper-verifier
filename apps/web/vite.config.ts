@@ -56,7 +56,7 @@ const PAGE_CSP =
  */
 function csp(): Plugin {
   const WORKER = "/coded-tool-worker.js";
-  // Exact paths only: unknown paths are answered with index.html, which must keep the page policy.
+  // Exact paths only: the page an unknown path is answered with must keep the page policy.
   // Pages also serves the bridge at its extensionless path; preview does not, so it sends the
   // bridge policy on the .html path alone.
   const BRIDGE = ["/bridge/action-bridge.html", "/bridge/action-bridge"];
@@ -96,6 +96,8 @@ function csp(): Plugin {
 }
 
 export default defineConfig(({ command }) => ({
+  // Not "spa": a missing file is a 404 here, as on Pages (public/404.html), not the app's HTML.
+  appType: "mpa",
   plugins: [react(), tailwindcss(), linksJson(command), csp()],
   server: { headers: corsHeaders, port: 5173, strictPort: true },
   preview: { headers: corsHeaders, port: 4173, strictPort: true },
