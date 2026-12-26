@@ -37,32 +37,30 @@ It is for authors who want to check their own paper and scripts before they subm
 
 ## What it does
 
-- **Code against Methods, with a model you choose.** Open an open-access paper from PubMed Central by its DOI, attach its scripts and ask. One agent reads from the code to the paper while another reads from the paper to the code. Then a program, not the model, checks every quotation and line number against the files, joins the two readings and writes the list. Where the two contradict each other, the point is normally marked uncertain.
-- **Printed statistics, with no key.** Fixed rules recompute p values from t, F, r, z and chi-square tests, check odds and hazard ratios against their confidence intervals, test means with GRIM, and check percentages. Paste text, open a PDF, or open an open-access paper by its DOI.
-- **Evidence you can click.** A citation scrolls the paper to that section or code line. If the words it quotes are not at or next to that place, the page marks it "quote not found" (quotes under eight characters are not checked).
-- **A question, not an accusation.** In the keyless check, a p value that does not fit its statistic comes with a neutral question you can copy to the authors.
+- **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI, attach its scripts and ask. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, checks each cited line and quotation (of eight characters or more) against the files and writes the list.
+- **Printed statistics, with no key.** Fixed rules recompute p values, check odds and hazard ratios against their confidence intervals, and test means and percentages.
+- **Evidence you can click, and a question instead of an accusation.** A citation scrolls the paper to its sentence or code line. A p value that does not fit its statistic comes with a neutral question you can copy to the authors.
 
-Try it without a key: "Real paper" checks three paragraphs of a published paper, and "Sample" shows the agents at work on a fictional paper, with the model's part scripted.
+**Try it without a key.** Press "Real paper", then the last suggested question. This page recomputes a published F test, and Replication Desk, a site another team built, checks the same sentence on its own page once you agree. Both find that the F gives p = .058, not the printed .049. This page also reads the Wilks' Λ printed beside it. That one fits the printed p, so the F may be the misprint.
 
 ## Does it work?
 
-- **Differences we planted.** We froze the agents, committed the rules, and took 12 papers by screening candidates in the order of a public random number. The test report lists where we departed from the rules. AI sessions that had not seen our prompts planted 36 contradictions in their scripts. On the public site a free model found 26 of 36, 3 of them marked as uncertain (72%, 95% interval 53-86%, widened because a paper has several). Our scoring program counted 6 false alarms on 36 steps that agree. In this test every answer came within two minutes, though in two of the 12 one reader was cut short.
-- **The Wilcoxon paper.** We picked it because another model's review of 13 papers suggested a difference there, and the agents were developed on it, among others. On 26 December 2026 we asked the public site one general question three times. All three answers named the t tests, and a natural logarithm where the text says base 10, in 43 to 93 seconds.
-- **Printed p values.** In 40 papers drawn at random from the first 200 search hits in four journals, none of them used to build the rules, 11 of 75 recomputed results do not match their own p value, all in 4 papers. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. statcheck, the standard tool, flags 7 of the 11, and 19 more in a paper that names a correction for multiple tests, which our rules leave to the reader. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that opens the paper to run the check again.
-- **Ratios, which statcheck does not check.** In 44 of 60 other medical papers our rule read 468 ratios: 448 fit their confidence interval, 17 are left to the reader and 3 lie outside it. We moved one of the 17 there after seeing the run.
+- **Differences we planted.** We froze the agents, committed the rules and screened papers in a random order until we had 12, in whose scripts separate AI sessions planted 36 contradictions (the test report lists where we departed from the rules). On the public site a free OpenRouter model, reached with our own key, found 26 of the 36, 3 of them marked as uncertain (72%, 95% interval 53-86%). Our scoring program counted 6 false alarms on 36 steps that agree.
+- **A real one.** The agents were developed on the Wilcoxon paper, among others. Asked one general question three times on 26 December 2026, they named the t tests every time, in 43 to 93 seconds.
+- **Printed p values.** In 40 papers drawn at random, none of them used to build the mismatch rules, 11 of 75 recomputed results do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers), each with a link that runs the check again.
 
-[Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test).
+[Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test), with a comparison to statcheck, the standard tool, and a test on 468 ratios.
 
 ## Why an agentic website
 
-- **The agents run in the reader's browser,** on the model the reader chose. With your own key the paper goes straight to that model's provider, not through a server of ours, so with a confidential manuscript the provider must be one you may use.
-- **It asks before it contacts an outside agent, tool or database.** The agents can ask Replication Desk, a site of another team, for a second opinion on a printed result: its own check runs on its own page, and the answer comes back into the conversation. They can also consult Methods Critic, a second agent website we built, look the paper up on OpenAlex, or call our effect size MCP server. Nothing is sent to any of them until you agree.
+- **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With a confidential manuscript, the provider must be one you may use.
+- **It asks before an agent contacts an outside site, tool or database.** That is Replication Desk, our own second agent site Methods Critic, the OpenAlex catalogue, or our effect size MCP server. Nothing is sent to any of them until you agree.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
 
 ## How we built it
 
-- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3 and passes the specification's Stage 1 conformance check at its public URL. Its manifest, network definition and tool bundle are public files that any origin can read.
-- **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, sends peers no credentials, and keeps private context from other networks unless a rule names the field.
+- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. We ran that check without a model key, so its one real-model request was skipped. The manifest, network definition and tool bundle are public files that any origin can read.
+- **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, gives other sites' agents no credentials, and keeps private context from them unless a rule names the field.
 - **Sandboxed code from other sites.** A site's tool bundle is checked against its digest when it publishes one, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and string evaluation. In the Agent Inspector, "Spec checks" shows a refused partner and a changed bundle being stopped.
 - **Almost no server.** React, Vite and React Flow on Cloudflare Pages. Server code is two small Cloudflare Workers: the stateless MCP server and an optional relay for a shared free model, now switched off.
 
@@ -70,20 +68,19 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 
 - **Our first code comparison failed.** On 2 of 2 papers it gave no answer within 9 minutes. We rebuilt it as two parallel readers and a checking program, wrote new rules for the test and drew new papers.
 - **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own.
-- **Sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 26 December 2026 our runtime could load a network from 327 of the 335 sites then listed, and 241 of them shared at least one read-only tool that it can run. This counts what loads, not how well each site's agents work.
+- **Sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 26 December 2026 our runtime could load a network from 327 of the 335 sites then listed.
 
 ## Limits
 
-- An answer is a list of places to look at, not a verdict. Besides the planted changes, the answers made 30 other definite claims that a step differs or is missing from the paper; two judge models, neither independent of how the test was prepared, both confirmed 17. No person has checked any of them.
-- Planted differences are probably easier to find than real ones. The test had one free model, one run per paper, papers that describe their analysis clearly, no human labels and no other method for comparison.
+- An answer is a list of places to look at, not a verdict. Besides the planted changes, the answers made 30 other definite claims. Two judge models confirmed 17 of them, neither independent of the test (one had checked it, the other is from the family that wrote it), and no person has checked any.
+- Planted differences are probably easier to find than real ones. The test had one free model, one run per paper, no human labels and no other method for comparison.
 - A difference does not say which side is right, or that a result would change.
-- The keyless rules read standard reporting formats in sentences and do not parse tables: in 29 of the 40 papers they found nothing to recompute.
-- Without a key, the model's part on the sample paper is scripted, including what the other sites' agents say; Replication Desk's check itself runs for real. Reviewer Desk's model is always scripted. The pages label both. We know of no other team's site that calls our network yet.
-- Our live runs used OpenRouter. The other providers are supported, but we have not reported a full run on them.
+- The keyless rules do not parse tables: in 29 of the 40 papers they found nothing to recompute.
+- Without a key, fixed rules or a script take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
 
 ## What we learned
 
-The hard part of an open agentic web is the boundary between sites: what may cross it (a question, a filtered slice of private context, a sandboxed bundle) and what another agent site never gets (the visitor's key, cookies, the page itself). Building those rules into the runtime, and showing them on screen, mattered more than any prompt.
+The hard part of an open agentic web is the boundary between sites: what may cross it (a question, a filtered slice of private context, a sandboxed bundle) and what another agent site never gets (the visitor's model key, access to our page). Building those rules into the runtime, and showing them on screen, mattered more than any prompt.
 
 ## What's next for Paper & Pipeline Verifier
 
@@ -149,10 +146,10 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `1-code-against-methods.png` | `A free live model's answer on a published paper (doi:10.1371/journal.pone.0326750): Methods say Wilcoxon, script line 64 runs t tests.` |
 | `2-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
 | `3-evidence-code-line.png` | `Fictional sample with planted errors: a code citation jumps to line 16, a one-tailed test, while the Methods say two-tailed.` |
-| `4-planted-test.png` | `Planted test: in 12 papers new to the agents, a free live model found 26 of 36 contradictions, with 6 false alarms on 36 agreeing steps.` |
+| `4-planted-test.png` | `Planted test: in 12 unseen papers, a free live model found 26 of 36 contradictions; our program counted 6 false alarms on 36 agreeing steps.` |
 | `5-caller-site.png` | `Reviewer Desk, another origin on the spec's own runtime (scripted model), loads our network after consent and rechecks a published p.` |
 | `6-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
-| `7-partner-site.png` | `Another team's site, Replication Desk, checks the same p value with its own tool on its own page, after consent (scripted model).` |
+| `7-partner-site.png` | `On a published paper with no key: after consent, another team's site, Replication Desk, checks the same F and p with its own tool.` |
 | `8-held-out.png` | `Held out from the rules: 40 papers from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of 11.` |
 | `9-boundaries.png` | `Other agent sites, MCP server and OpenAlex wait for consent; their code runs sandboxed or on their own page; no agent site gets the key.` |
-| `10-refusals.png` | `Real refusals: a visitor's no keeps the partner site from being contacted, and a tool file that fails its digest never reaches the sandbox.` |
+| `10-refusals.png` | `Real refusals: a visitor's no keeps the other site from being contacted, and a tool file that fails its digest never reaches the sandbox.` |
