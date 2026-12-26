@@ -47,7 +47,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 
 1. Open [the site](https://agentic-paper-verifier.pages.dev/) and press "Real paper".
 2. Press the last suggested question. This page recomputes a published F test and asks whether it may contact Replication Desk, a site another team built.
-3. Press "Allow". Replication Desk checks the same sentence on its own page. Both find that the F gives p = .058, not the printed .049. The Wilks' Λ printed beside it does fit the printed p, so the F may be the misprint.
+3. Press "Allow once". Replication Desk checks the same sentence on its own page. Both find that the F gives p = .058, not the printed .049. The Wilks' Λ printed beside it does fit the printed p, so the F may be the misprint.
 
 [This link](https://agentic-paper-verifier.pages.dev/?spec-checks) runs eight checks from the specification in your browser, against stand-in sites: what a partner site never receives (your model key, private fields) and what gets stopped (an invalid network, a call cycle, an over-budget request, a blocked site, a declined call, a changed tool bundle).
 

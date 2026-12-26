@@ -88,7 +88,7 @@ export function ConsentDialog({ session }: { session: Session }) {
         <Button onClick={() => answer(false)}>No</Button>
         {request.kind !== "action_confirm" && <Button onClick={() => answer(true, "session")}>Allow this site for this visit</Button>}
         <Button variant="primary" onClick={() => answer(true)} autoFocus>
-          Allow
+          {request.kind === "action_confirm" ? "Allow" : "Allow once"}
         </Button>
       </div>
     </dialog>
