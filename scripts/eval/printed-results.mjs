@@ -4,6 +4,7 @@
 //   node scripts/eval/printed-results.mjs draw   --out DIR --drand-time 2026-12-26T16:00:00Z [--papers 300] [--not PMC1,PMC2]
 //   node scripts/eval/printed-results.mjs count  --out DIR
 //   node scripts/eval/printed-results.mjs sample --out DIR [--size 100]
+//   node scripts/eval/printed-results.mjs statcheck --out DIR
 //
 // --out     folder outside the repository: it says which papers print numbers that do not fit
 // --not     papers left out of the draw, such as those of another test that is still running
@@ -11,7 +12,9 @@
 // `count` runs the page's own rule-based check on each paper (apps/web/src/lib/batch.ts) with every
 // contact declined, writes the results that do not fit to DIR/misfits.json and prints counts only.
 // `sample` writes table results drawn at random beside the table's own XML to DIR/sample.json, for a
-// reader who checks that they were put together as printed. The rules are in docs/eval/printed-results.md.
+// reader who checks that they were put together as printed. `statcheck` writes the text of each paper,
+// without its tables, to DIR/text; once scripts/eval/statcheck.R has read them into DIR/statcheck.csv,
+// it says which test results both read. The rules are in docs/eval/printed-results.md.
 import { createHash } from "node:crypto";
 import { existsSync } from "node:fs";
 import { mkdir, readFile, writeFile } from "node:fs/promises";
@@ -44,7 +47,7 @@ const fail = (message, code = 2) => {
   process.exit(code);
 };
 const [step] = positionals;
-if (!["draw", "count", "sample"].includes(step) || !opt.out) fail("usage: printed-results.mjs draw|count|sample --out DIR …");
+if (!["draw", "count", "sample", "statcheck"].includes(step) || !opt.out) fail("usage: printed-results.mjs draw|count|sample|statcheck --out DIR …");
 const OUT = resolve(opt.out);
 if (!relative(REPO, OUT).startsWith("..")) fail("--out must be outside the repository");
 await mkdir(join(OUT, "xml"), { recursive: true });
@@ -176,4 +179,24 @@ async function sample() {
   console.log(`${drawn.length} of ${all.length} table results, from ${new Set(drawn.map((x) => x.id)).size} papers`);
 }
 
-await { draw, count, sample }[step]();
+async function statcheck() {
+  const { papers } = await readJson(join(OUT, "draw.json"));
+  await mkdir(join(OUT, "text"), { recursive: true });
+  const ours = [];
+  for (const id of papers) {
+    const text = (await paperOf(id)).sections.filter((s) => s.kind !== "table").map((s) => s.text);
+    await writeFile(join(OUT, "text", `${id}.txt`), text.join("\n\n"));
+    for (const x of text.flatMap(findReportedNumbers)) if (x.kind === "test") ours.push({ id, value: Math.abs(Number(x.value)) });
+  }
+  if (!existsSync(join(OUT, "statcheck.csv"))) return console.log(`${papers.length} texts written; now run scripts/eval/statcheck.R ${OUT}, then this step again`);
+  // The R script writes three columns without commas in them: paper, statistic, whether statcheck flags it.
+  const theirs = (await readFile(join(OUT, "statcheck.csv"), "utf8")).trim().split("\n").slice(1).map((line) => line.split(","));
+  let both = 0;
+  for (const [id, value] of theirs) {
+    const i = ours.findIndex((x) => x.id === id && Math.abs(x.value - Math.abs(Number(value))) < 1e-9);
+    if (i >= 0) (both += 1), ours.splice(i, 1);
+  }
+  console.log(JSON.stringify({ statcheck: theirs.length, flagged: theirs.filter((x) => x[2] === "TRUE").length, both, onlyStatcheck: theirs.length - both, onlyOurs: ours.length }));
+}
+
+await { draw, count, sample, statcheck }[step]();
