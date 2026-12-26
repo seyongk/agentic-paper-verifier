@@ -9,8 +9,8 @@ import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { sampleQuestions } from "../lib/samples.ts";
-import { liveChecks, workingLine, type Fit, type LiveCheck } from "../lib/live-checks.ts";
-import { countLabel, liveAnswer } from "../lib/trace.ts";
+import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
+import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -52,6 +52,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
   const scroller = useRef<HTMLDivElement>(null);
   const live = useMemo(() => (running ? liveAnswer(events) : ""), [events, eventsVersion, running]);
   const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
+  const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
   const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
   const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper), [network, session.paper]);
 
@@ -64,7 +65,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
     const answer = !running && last?.role === "assistant" ? box.querySelector<HTMLElement>(`[data-message="${last.id}"]`) : null;
     const top = answer ? box.scrollTop + answer.getBoundingClientRect().top - box.getBoundingClientRect().top - 12 : box.scrollHeight;
     box.scrollTo({ top, behavior: "smooth" });
-  }, [chat.length, live, checks.length, running]);
+  }, [chat.length, live, checks.length, readings.length, running]);
 
   // Switching papers after a run puts the suggested questions for the new one at the end; bring them into view.
   const paperId = session.paper?.id;
@@ -179,10 +180,13 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         {running && (
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
             {checks.length > 0 && <CheckedSoFar checks={checks} />}
+            {readings.length > 0 && <ReadSoFar readings={readings} />}
             {live && <Prose text={live} className="mb-1" />}
             <p className="flex items-center gap-2 text-[12px] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
-              {working}…
+              <span>
+                {working}…<Elapsed paused={working === WAITING} />
+              </span>
             </p>
           </div>
         )}
@@ -257,6 +261,43 @@ function CheckedSoFar({ checks }: { checks: LiveCheck[] }) {
       <p className="mt-1.5 text-[11.5px] leading-4 text-muted">The tools’ results, not verdicts yet: the agents weigh them next.</p>
     </div>
   );
+}
+
+/** The two readings of a code comparison while they run. */
+function ReadSoFar({ readings }: { readings: LiveReading[] }) {
+  return (
+    <div className="mb-2 border-b border-line pb-2">
+      <p className="text-[12.5px] font-medium">Comparing the paper with its code, both ways</p>
+      <ul className="mt-1.5 space-y-1">
+        {readings.map(({ agent, rows, checked, state }) => (
+          <li key={agent} className="flex items-start gap-1.5 text-[12px] leading-[17px]">
+            {state === "done" ? <Check className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden /> : state === "failed" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden /> : <span className="apv-pulse mx-1 mt-[5px] size-1.5 shrink-0 rounded-full bg-violet" aria-hidden />}
+            <span>
+              {AGENT_INFO[agent]?.role}: {checked ?? (state === "failed" ? "gave no result that could be used" : rows ? `${rows} ${rows === 1 ? "comparison" : "comparisons"} so far` : "reading")}
+            </span>
+          </li>
+        ))}
+      </ul>
+      <p className="mt-1.5 text-[11.5px] leading-4 text-muted">A program checks each comparison’s quotes and line numbers against the files before the report names a difference.</p>
+    </div>
+  );
+}
+
+/** Seconds since the run began, without the time the visitor takes to answer. Shown once the wait is
+ *  long enough to wonder; not read out, or a screen reader would speak every second. */
+function Elapsed({ paused }: { paused: boolean }) {
+  const [seconds, setSeconds] = useState(0);
+  const past = useRef(0);
+  useEffect(() => {
+    if (paused) return;
+    const since = performance.now() - past.current;
+    const timer = setInterval(() => setSeconds(Math.floor((performance.now() - since) / 1000)), 500);
+    return () => {
+      clearInterval(timer);
+      past.current = performance.now() - since;
+    };
+  }, [paused]);
+  return seconds >= 5 ? <span aria-hidden className="ml-1 text-faint tabular-nums">{seconds} s</span> : null;
 }
 
 /** What shows a cited place in the paper panel, or null where the panel no longer holds it as the run checked it. */

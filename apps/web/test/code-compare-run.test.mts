@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { AgentRuntime, OpenAICompatibleRouter, loadNetwork, loadSite, resolveLimits, type ChatMessage, type JsonObject, type LoadedNetwork, type RuntimeEvent } from "../../../packages/core/src/index.ts";
 import { buildPack, compareTexts, createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "../../../packages/core/src/verifier/index.ts";
+import { liveReadings } from "../src/lib/live-checks.ts";
 import { deriveTrace, groupOfTool } from "../src/lib/trace.ts";
 
 const PAGE = "https://page.example";
@@ -143,6 +144,7 @@ test("the question that names the Evidence & Code Verifier takes three requests,
   const trace = deriveTrace(r.events, network);
   for (const a of ["verification_lead", "code_checker", "code_reader", "methods_reader"]) assert.equal(trace.nodes.get(`agent:${a}`)?.status, "done", a);
   assert.equal(trace.nodes.get("tool:report")?.status, "done");
+  assert.deepEqual(liveReadings(r.events, network).sort((a, b) => a.agent.localeCompare(b.agent)), ["code_reader", "methods_reader"].map((agent) => ({ agent, rows: 3, checked: "3 comparisons kept", state: "done" })));
 });
 
 test("a lead that sends the question to the verifier still gets the comparison", async () => {
@@ -165,6 +167,8 @@ test("one reader that fails leaves the other's findings and is named", async () 
   assert.equal(r.sent.length, 3);
   assert.equal(r.res.answer, compareTexts({ code_to_paper: ROWS.code_reader }, PACK).answer);
   assert.match(r.res.answer, /The reading from the paper to the code gave no result that could be used/);
+  // It once showed as finished while the other reader still worked.
+  assert.deepEqual(Object.fromEntries(liveReadings(r.events, network).map((x) => [x.agent, x.state])), { code_reader: "done", methods_reader: "failed" });
   assert.equal(r.reports.length, 1);
 });
 

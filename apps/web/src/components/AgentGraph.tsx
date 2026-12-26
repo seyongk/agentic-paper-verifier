@@ -69,7 +69,7 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
           On its page: <span className="font-mono text-[10.5px]">{ownPage}</span>
         </div>
       )}
-      {status === "active" && preview && <div className="mt-1 truncate font-mono text-[10.5px] text-faint italic">{preview.replace(/\s+/g, " ")}</div>}
+      {status === "active" && preview && <div className="mt-1 truncate text-[11px] text-muted">{preview}</div>}
       {/* On the corner, so a narrow tool node keeps its label row for the label. */}
       {calls > 1 && <span className="absolute -top-2 right-2 rounded-full border border-line bg-surface px-1.5 font-mono text-[11px] leading-4 text-muted">×{calls}</span>}
       <Handle type="source" position={Position.Bottom} className={HANDLE} />
