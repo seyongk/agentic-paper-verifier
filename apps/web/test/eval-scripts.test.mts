@@ -178,6 +178,11 @@ test("the claims sheet holds the unchecked claims with the authors' own files, a
   assert.match(data.papers.P1.sections.at(-1).text, /<script>alert/);
   const inside = await script("claims-sheet.mjs", [...args, join(EVAL, "sheet.html")]);
   assert.equal(inside.code, 2);
-  await writeFile(join(dir, "answers.json"), JSON.stringify([{ type: "differs", answer: "confirmed" }, { type: "missing", answer: null }]));
-  assert.match((await script("claims-sheet.mjs", ["--answers", join(dir, "answers.json")])).stdout, /^differs: 1 confirmed, 0 false, 0 unclear, 0 not answered\nmissing: 0 confirmed, 0 false, 0 unclear, 1 not answered$/m);
+  const count = async (answers: object[]) => {
+    await writeFile(join(dir, "answers.json"), JSON.stringify(answers));
+    return script("claims-sheet.mjs", ["--answers", join(dir, "answers.json")]);
+  };
+  const one = { paper: "P1", n: 1, type: "differs", answer: "confirmed" };
+  assert.equal((await count([one, { paper: "P1", n: 2, type: "missing", answer: null }])).stdout, "differs: 1 confirmed, 0 false, 0 unclear, 0 not answered\nmissing: 0 confirmed, 0 false, 0 unclear, 1 not answered\n");
+  assert.equal((await count([one, one])).code, 2, "a claim counted twice");
 });
