@@ -63,6 +63,37 @@ export class SharedActionsClient implements SharedActionsRunner {
     return result;
   }
 
+  /**
+   * Opens the bridge page. If it has not answered after 40% of the time, a second frame is tried beside
+   * the first and the first to answer is used: seen on 2026-12-26, one load of a page that answers within
+   * a second hung for all of it.
+   */
+  private async connect(url: string, signal: AbortSignal): Promise<BridgeConnection> {
+    const over = new AbortController();
+    let connected = false;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const attempt = async () => {
+      const connection = await this.open(url, AbortSignal.any([signal, over.signal]));
+      if (connected || signal.aborted) {
+        connection.close();
+        return new Promise<never>(() => {});
+      }
+      connected = true;
+      return connection;
+    };
+    try {
+      return await Promise.race([
+        attempt(),
+        new Promise<BridgeConnection>((resolve, reject) => {
+          timer = setTimeout(() => void attempt().then(resolve, reject), this.connectMs * 0.4);
+        }),
+      ]);
+    } finally {
+      clearTimeout(timer);
+      over.abort(new Error("The other frame connected first."));
+    }
+  }
+
   private async request(bridgeUrl: string, message: Record<string, unknown>, outer: AbortSignal): Promise<JsonValue> {
     const origin = new URL(bridgeUrl).origin;
     outer.throwIfAborted();
@@ -81,7 +112,7 @@ export class SharedActionsClient implements SharedActionsRunner {
         signal.removeEventListener("abort", stop!);
       }
     };
-    const connection = await step(this.connectMs, `The site's action page did not answer within ${Math.round(this.connectMs / 1000)} s.`, (signal) => this.open(bridgeUrl, signal));
+    const connection = await step(this.connectMs, `The site's action page did not answer within ${Math.round(this.connectMs / 1000)} s.`, (signal) => this.connect(bridgeUrl, signal));
     try {
       return await step(this.callMs, `The site did not answer within ${Math.round(this.callMs / 1000)} s.`, () => new Promise<JsonValue>((resolve, reject) => {
         connection.port.onmessage = ({ data }: MessageEvent<unknown>) => {

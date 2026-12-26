@@ -11,10 +11,12 @@ import { field, id, lastToolText, offers, result, stepOf, turnMessages } from ".
 const DESK = "replication_desk";
 const DECLINED = `Error from https://replication-desk.pages.dev/${DESK}: The user declined: `;
 // The site may be allowed for the whole visit, so only a clause that opens as a request contacts it, not any mention.
-const ASKED = /(?:^|[.!?,:]\s*)(?:(?:and|then|now|please|(?:can|could|would) you|I(?: want| need|['’]d like| would like)(?: to)?)\s+)*(?:ask|get|give me|request|consult|a)\b[^.!;]*(?:second opinion|replication desk)/i;
+const ASKED = /(?:^|[.!?,:]\s*)(?:(?:and|then|now|please|(?:can|could|would) you|I(?: want| need|['’]d like| would like)(?: to)?)\s+)*(?:(?:ask|get|give me|request|consult)\b[^.!;]*(?:second opinion|replication desk)|a second opinion\b)/i;
 const REFUSED = /\b(?:no|not|never|without|skip|avoid|only|locally|instead)\b|n['’]t\b/i;
 const PASSAGE_TOOL = "website_check_passage";
 const RECHECK = "For a second opinion, recompute ";
+/** How the reply of its agent opens when the check gave a verdict. */
+const CHECKED = "check_passage: ";
 const ASK = "Check this passage from a paper's results: ";
 
 /** The turn of the lead or the verifier when the question is about a second opinion, or null. */
@@ -58,12 +60,26 @@ function lead(req: ModelRequest, input: string, paper: PaperDocument): ScriptedT
   const reason = (text: string) => text.replace(/^Error from .*?: /, "");
   const desk = lastToolText(after, "desk");
   const own = reason(lastToolText(after, "own"));
-  const theirs = !desk.startsWith("Error")
+  const theirs = desk.startsWith(CHECKED)
     ? `**Replication Desk, another team's site:** ${desk}\n\nIts answer is advice from another site, not evidence about this paper.${own.includes(LAMBDA_FITS_P) ? " It covers only the numbers it quotes, so read it together with what this page says about Λ." : ""}`
-    : desk.startsWith(DECLINED)
-      ? "You declined, so I did not ask Replication Desk, and nothing was sent to its site."
-      : `I could not ask Replication Desk: ${reason(desk) || "the call failed."}`;
-  return { text: `**This page:** ${own}\n\n${theirs}` };
+    : !desk.startsWith("Error")
+      ? `**Replication Desk, another team's site:** ${desk}\n\nReplication Desk gave no verdict. Ask again to try it once more.`
+      : desk.startsWith(DECLINED)
+        ? "You declined, so I did not ask Replication Desk, and nothing was sent to its site."
+        : `I could not ask Replication Desk: ${reason(desk) || "the call failed."}`;
+  const both = asked ? agreedP(asked, own, desk) : null;
+  return { text: `${asked && both ? `**Both sites get p = ${both} from this test result; the paper prints p ${asked.comparator} ${asked.reportedP}.**\n\n` : ""}**This page:** ${own}\n\n${theirs}` };
+}
+
+/**
+ * The p this page found against the printed one, or null unless the other site says the same. Its answer is
+ * free text, so this wants its line for this very result ("F (4, 436) = 2.304, p = 0.049: …") to say
+ * "gives p = " with the same four decimals.
+ */
+export function agreedP(asked: ReportedTest, own: string, desk: string): string | null {
+  const p = /gives p = 0(\.\d{4}) \([^)]*\), inconsistent with reported/.exec(own)?.[1];
+  const line = desk.startsWith(CHECKED) ? desk.split("\n").find((l) => l.startsWith(`${asked.text}: `)) : undefined;
+  return p && line && new RegExp(`\\bgives p = 0?\\${p}(?!\\d|\\s*[×x*^eE%])`).test(line) ? p : null;
 }
 
 /** The smallest p that a one-tailed test, a correction for several tests, or both could give, from the lowest two-tailed p. */
@@ -116,12 +132,12 @@ export function deskAssistant(req: ModelRequest): ScriptedTurn | null {
   const system = req.messages[0]?.role === "system" ? req.messages[0].content : "";
   if (!system.includes("Replication Desk")) return null;
   if (!input.startsWith(ASK)) return { text: "Without a key, this page has replies for one kind of request to Replication Desk only. Add an API key to run its agent live." };
-  if (!offers(req, (n) => n === PASSAGE_TOOL)) return { text: "My site's tools could not be reached from this page, so I checked nothing." };
+  if (!offers(req, (n) => n === PASSAGE_TOOL)) return { text: "My site's checking tool could not be reached from this page, so I checked nothing." };
   if (stepOf(after) === 0) return { toolCalls: [{ id: id("passage"), name: PASSAGE_TOOL, arguments: { text: input.slice(ASK.length) } }] };
   const r = result(after, "passage");
   const verdict = field(field(r?.data ?? null, "verdict") ?? null, "summary");
   if (!r?.ok || typeof verdict !== "string") return { text: `The check gave no result: ${r?.raw.replace(/^Error.*?: /, "").slice(0, 300) || "no answer."}` };
   const looks = field(r.data, "toLookAt");
   const lines = (Array.isArray(looks) ? looks : []).map((l: JsonValue) => [field(l, "quote"), field(l, "problem"), field(l, "explanation")].filter((x) => typeof x === "string").join(": "));
-  return { text: [`check_passage: ${verdict}`, ...lines].join("\n") };
+  return { text: [`${CHECKED}${verdict}`, ...lines].join("\n") };
 }

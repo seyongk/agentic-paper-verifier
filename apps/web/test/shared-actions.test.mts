@@ -13,6 +13,7 @@ import { DEMO_PAPER } from "../src/demo/paper.ts";
 import { REAL_PAPER } from "../src/demo/real-paper.ts";
 import { besideF } from "../src/demo/rules.ts";
 import { createDemoPolicy } from "../src/demo/script.ts";
+import { agreedP } from "../src/demo/second-opinion.ts";
 import { sampleQuestions } from "../src/lib/samples.ts";
 import { deriveTrace, logRows, netKey } from "../src/lib/trace.ts";
 
@@ -96,6 +97,41 @@ test("a bridge that fails, stays silent, or answers with something else ends in 
   const running = new SharedActionsClient(fakeBridge(() => undefined).open).run({ bridgeUrl: BRIDGE, name: "a", args: {}, requestId: "r", signal: stop.signal });
   setTimeout(() => stop.abort(new Error("Stopped by the visitor.")), 10);
   await assert.rejects(running, /Stopped by the visitor/);
+});
+
+// Seen on 2026-12-26: one load of Replication Desk's page hung for the whole 10 s, between loads that answered within a second.
+test("a page that hangs once is tried in a second frame, and the first is dropped", async () => {
+  const b = fakeBridge((m) => ({ id: m["id"], ok: true, value: [action("check_passage")] }));
+  const dropped: number[] = [];
+  let opened = 0;
+  const hangs = (first: number): BridgeOpener => (url, signal) => {
+    const n = ++opened;
+    return n <= first ? new Promise((_, reject) => signal.addEventListener("abort", () => (dropped.push(n), reject(signal.reason)))) : b.open(url, signal);
+  };
+  const listed = await new SharedActionsClient(hangs(1), { connectMs: 200 }).list(BRIDGE, never);
+  assert.deepEqual([listed.length, opened, dropped, b.state], [1, 2, [1], { opened: 1, closed: 1 }]);
+  opened = dropped.length = 0;
+  await assert.rejects(new SharedActionsClient(hangs(2), { connectMs: 100 }).list(BRIDGE, never), /action page did not answer within/);
+  assert.deepEqual([opened, dropped], [2, [1, 2]], "no third frame, and both are closed");
+  // A slow first page that answers after all is used, and the second frame is closed.
+  const slow = fakeBridge((m) => ({ id: m["id"], ok: true, value: [] }));
+  let turn = 0;
+  const late: BridgeOpener = async (url, signal) => (await new Promise((r) => setTimeout(r, ++turn === 1 ? 60 : 80)), slow.open(url, signal));
+  await new SharedActionsClient(late, { connectMs: 100 }).list(BRIDGE, never);
+  await new Promise((r) => setTimeout(r, 100));
+  assert.deepEqual([slow.state, slow.seen.length], [{ opened: 2, closed: 2 }, 1], "asked once");
+  // Stopped while connecting: a page that answers all the same is closed and asked nothing.
+  const stop = new AbortController();
+  const after = fakeBridge(() => undefined);
+  const stopped = new SharedActionsClient(async (url, signal) => (await new Promise((r) => setTimeout(r, 30)), after.open(url, signal))).list(BRIDGE, stop.signal);
+  stop.abort(new Error("Stopped by the visitor."));
+  await assert.rejects(stopped, /Stopped by the visitor/);
+  await new Promise((r) => setTimeout(r, 50));
+  assert.deepEqual([after.state, after.seen.length], [{ opened: 1, closed: 1 }, 0]);
+  // A refusal is not a silence: it ends the call at once.
+  opened = 0;
+  await assert.rejects(new SharedActionsClient(() => (opened++, Promise.reject(new Error("A site does not frame its own action page.")))).list(BRIDGE, never), /does not frame/);
+  assert.equal(opened, 1);
 });
 
 // --- The engine: a page whose one agent asks a desk network on another site ---
@@ -271,7 +307,7 @@ async function second(question: string, { approve = true, list = true, paper = D
     fetch: doFetch,
     codedTools: {
       ensureLoaded: async () => {},
-      run: async (r: { args: Record<string, string> }) => (paper === DEMO_PAPER ? { explanation: "t(58) = 2.10 gives p = 0.0401." } : checkReportedP({ test: r.args["test"] as "F", value: r.args["value"]!, ...(r.args["df1"] !== undefined && { df1: Number(r.args["df1"]) }), ...(r.args["df2"] !== undefined && { df2: Number(r.args["df2"]) }), reportedP: r.args["reported_p"]!, comparator: r.args["comparator"] as "=" })),
+      run: async (r: { args: Record<string, string> }) => (paper === DEMO_PAPER ? { explanation: "t(58) = 2.10 gives p = 0.0401 (range 0.0396–0.0405 after rounding), inconsistent with reported p = .02." } : checkReportedP({ test: r.args["test"] as "F", value: r.args["value"]!, ...(r.args["df1"] !== undefined && { df1: Number(r.args["df1"]) }), ...(r.args["df2"] !== undefined && { df2: Number(r.args["df2"]) }), reportedP: r.args["reported_p"]!, comparator: r.args["comparator"] as "=" })),
     } as never,
     sharedActions: {
       list: async () => (list ? [{ name: "check_passage", description: "Checks text.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] : Promise.reject(new Error("The site's action page did not answer within 10 s."))),
@@ -293,7 +329,7 @@ test("the sample question sends Replication Desk the paper's sentence only, and 
   assert.ok(results.includes(text) && /^Post-training .*t\(58\) = 2\.10, p = \.02, d = 0\.54\.$/.test(text), text);
   assert.deepEqual(consents.map((c) => [c.kind, c.origin]), [["peer_network", REP]]);
   assert.ok((consents[0]!.detail as { request: string }).request.endsWith(text), "the dialog shows what is sent");
-  assert.match(res.answer, /\*\*This page:\*\* t\(58\) = 2\.10 gives p = 0\.0401\. analysis\/main\.py line 16 runs a one-tailed test/);
+  assert.match(res.answer, /^\*\*Both sites get p = \.0401 from this test result; the paper prints p = \.02\.\*\*\n\n\*\*This page:\*\* t\(58\) = 2\.10 gives p = 0\.0401 \(range [^)]*\), inconsistent with reported p = \.02\. analysis\/main\.py line 16 runs a one-tailed test/);
   assert.match(res.answer, /\*\*Replication Desk, another team's site:\*\* check_passage: 1 of 1 number is worth a look\.\nt\(58\) = 2\.10, p = \.02: Fits only a one-sided test: The usual two-sided test gives p = \.0401\./);
   // The graph shows the site and the tool it ran on its own page, not a tool node of ours.
   const trace = deriveTrace(events, network);
@@ -301,6 +337,18 @@ test("the sample question sends Replication Desk the paper's sentence only, and 
   assert.deepEqual([node?.status, node?.ownPage], ["done", "check_passage"]);
   assert.equal([...trace.nodes.keys()].some((k) => k.includes("check_passage")), false);
   assert.ok(logRows(events, network).some((r) => r.title === "Replication Desk shares 1 read-only tool"));
+});
+
+test("the two sites are said to agree only when the other one gives the same p for the same result", () => {
+  const [asked] = findReportedTests("The interaction, F (4, 436) = 2.304, p = 0.049, was significant.");
+  const own = "F(4, 436) = 2.304 gives p = 0.0577 (range 0.0576–0.0577 after rounding), inconsistent with reported p = 0.049.";
+  // What Replication Desk answered on 2026-12-26.
+  const real = "check_passage: 1 of 1 number does not add up.\nF (4, 436) = 2.304, p = 0.049: Not significant after all: The paper says p = 0.049. Its own test result gives p = .0577. The usual cut-off is .05, so the corrected number misses it, and the claim built on it may not hold.";
+  assert.equal(agreedP(asked!, own, real), ".0577");
+  assert.equal(agreedP(asked!, own.replace("inconsistent", "consistent"), real), null, "nothing to agree against");
+  for (const other of [real.replace(".0577", ".0612"), real.replace(".0577", ".05771"), real.replace(".0577.", ".0577e-2."), real.replace(".0577.", ".0577 × 10^-2."), real.replace("F (4, 436) = 2.304, p = 0.049:", "F (2, 436) = 2.863, p = 0.049:"), "Another test gives p = .0577.", `Error from https://replication-desk.pages.dev: ${real}`, `The check gave no result: ${real}`]) {
+    assert.equal(agreedP(asked!, own, other), null, other);
+  }
 });
 
 test("a paper that prints an odd result is offered a second opinion on it, and the answer weighs the Λ beside the F", async () => {
@@ -313,7 +361,8 @@ test("a paper that prints an odd result is offered a second opinion on it, and t
   const text = (sent[0] as { text: string }).text;
   assert.ok(results.includes(text) && text.startsWith("A MANOVA revealed"), text);
   assert.match(res.answer, /^\*\*This page:\*\* F\(4, 436\) = 2\.304 gives p = 0\.0577 \([^)]*\), inconsistent with reported p = 0\.049\. But the same sentence prints Wilks’ Λ = 0\.957, .*that Λ gives p = 0\.0477 \(range 0\.04\d\d–0\.0\d{3} after rounding\), which fits the printed p\. So the F, not the p, may be the misprint\.\n/);
-  assert.doesNotMatch(res.answer, /changes significance/);
+  // The stand-in site always answers p = .0401, so nothing says that the two agree on this F.
+  assert.doesNotMatch(res.answer, /changes significance|Both sites/);
   assert.match(res.answer, /read it together with what this page says about Λ\.$/);
   // A result that fits gets no word about Λ, and a paper without an odd result no such question.
   const fits = { ...REAL_PAPER, id: "fits", sections: [{ id: "results", heading: "Results", text: "The interaction was significant, Wilks’ Λ = 0.957, F (4, 436) = 2.420, p = 0.048." }] };
@@ -369,7 +418,8 @@ test("the sample question declined, unreachable, or without a result", async () 
   assert.equal(no.sent.length, 0);
   assert.match(no.res.answer, /^\*\*This page:\*\* t\(58\).*\n\nYou declined, so I did not ask Replication Desk, and nothing was sent to its site\.$/s);
   const down = await second(QUESTION, { list: false });
-  assert.match(down.res.answer, /My site's tools could not be reached from this page, so I checked nothing\./);
+  assert.match(down.res.answer, /My site's checking tool could not be reached from this page, so I checked nothing\.\n\nReplication Desk gave no verdict\. Ask again to try it once more\.$/);
+  assert.doesNotMatch(down.res.answer, /Both sites|Its answer is advice/);
   const vague = await second("Get a second opinion from Replication Desk.");
   assert.equal(vague.consents.length, 0);
   assert.match(vague.res.answer, /^Name the printed test result to check/);
@@ -379,10 +429,10 @@ test("the sample question declined, unreachable, or without a result", async () 
     assert.deepEqual([r.consents.length, r.sent.length], [0, 0]);
     assert.match(r.res.answer, /^The paper does not print/);
   }
-  for (const local of ["Check t(58) = 2.10, p = .02 here. I don't want a second opinion.", "Check t(58) = 2.10, p = .02 locally only. Skip Replication Desk.", "I forbid you to ask Replication Desk about t(58) = 2.10, p = .02.", "Is Replication Desk a statistics site?"]) {
+  for (const local of ["Check t(58) = 2.10, p = .02 here. I don't want a second opinion.", "Check t(58) = 2.10, p = .02 locally only. Skip Replication Desk.", "I forbid you to ask Replication Desk about t(58) = 2.10, p = .02.", "Is Replication Desk a statistics site?", "A colleague mentioned Replication Desk regarding t(58) = 2.10, p = .02."]) {
     assert.equal((await second(local)).consents.some((c) => c.origin === REP), false, local);
   }
-  for (const wish of ["Please get a second opinion on t(58) = 2.10, p = .02", "Can you ask Replication Desk about t(58) = 2.10, p = .02?", "I'd like a second opinion on t(58) = 2.10, p = .02."]) {
+  for (const wish of ["Please get a second opinion on t(58) = 2.10, p = .02", "Can you ask Replication Desk about t(58) = 2.10, p = .02?", "I'd like a second opinion on t(58) = 2.10, p = .02.", "A second opinion on t(58) = 2.10, p = .02, please."]) {
     assert.equal((await second(wish)).sent.length, 1, wish);
   }
   const two = await second("I checked t(58) = 2.10, p = .02. Ask Replication Desk for a second opinion on F(2, 116) = 2.91, p < .05.");

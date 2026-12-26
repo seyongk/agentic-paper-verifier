@@ -101,7 +101,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled no-key modes (Zero-Key Demo and the rule-based check) |
 | `createVerifierActions(env)` | The nine verifier site actions, bound to the page's current paper |
 | `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI metadata before any run, times calls out (15 s) |
-| `SharedActionsClient(openFrameBridge)` | `SharedActionsRunner` for `RuntimeHost.sharedActions`: lists and runs the read-only actions a peer's site shares through its `actions.bridge` page (`nsdeploy-actions-v1`), one hidden frame per request. Without it, a peer's agents run without their site's tools |
+| `SharedActionsClient(openFrameBridge)` | `SharedActionsRunner` for `RuntimeHost.sharedActions`: lists and runs the read-only actions a peer's site shares through its `actions.bridge` page (`nsdeploy-actions-v1`), one hidden frame per request (a second one beside it if the first has not connected after 4 s). Without it, a peer's agents run without their site's tools |
 | `WorkerExecutor(workerUrl)` | Browser executor for `CodedToolSandbox`: one module Worker per bundle from `coded-tool-worker.js`; a bundle's worker is terminated and restarted when one of its calls is aborted or times out |
 
 ### One run
