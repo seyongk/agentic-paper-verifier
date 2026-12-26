@@ -43,6 +43,17 @@ const req = (over: Partial<{ integrity: string | null; className: string; args: 
   assert.equal(r.consistent, false);
   console.log("PASS genuine bundle runs");
 }
+// 1b. A connection that drops once is tried again; one that stays down fails with the reason.
+{
+  let asked = 0;
+  const dropsFirst = (n: number) => (async (input: RequestInfo | URL) => { if (++asked <= n) throw new TypeError("Failed to fetch"); return fetchFake(input); }) as typeof fetch;
+  const r = (await new CodedToolSandbox(exec, { fetch: dropsFirst(1) }).run(req())) as { consistent: boolean };
+  assert.deepEqual([r.consistent, asked], [false, 2]);
+  asked = 0;
+  await assert.rejects(new CodedToolSandbox(exec, { fetch: dropsFirst(9) }).run(req()), (e: unknown) => e instanceof RuntimeError && /Could not read the coded-tool bundle/.test(e.message));
+  assert.equal(asked, 2);
+  console.log("PASS a dropped connection is tried once more");
+}
 // 2. One changed byte: rejected before execution.
 {
   served = bundle.replace("Cannot check", "Cannot chek");

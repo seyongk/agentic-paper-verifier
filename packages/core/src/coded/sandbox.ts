@@ -65,8 +65,13 @@ export class CodedToolSandbox implements CodedToolRunner {
       throw new RuntimeError("tool_error", `The coded-tool bundle ${url} must use https.`, u.origin);
     }
     let res: Response;
+    const get = () => this.doFetch(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal });
     try {
-      res = await this.doFetch(url, { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", signal });
+      // A connection that drops once (the browser changing networks) must not cost a run all its checks.
+      res = await get().catch((err: unknown) => {
+        if (signal.aborted) throw err;
+        return get();
+      });
     } catch (err) {
       if (signal.aborted) throw err;
       throw new RuntimeError("tool_error", `Could not read the coded-tool bundle ${url}.`, u.origin);

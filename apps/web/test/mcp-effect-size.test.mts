@@ -145,8 +145,11 @@ const cases: [string, () => Promise<void>][] = [
   }],
   ["rule-based check: declined, the eta squared items say the check could not run and the rest still runs", async () => {
     mcpRequests = 0;
-    const { report } = await run(false, true, "Verify the key claims of this paper.", pasted);
+    const { report, res } = await run(false, true, "Verify the key claims of this paper.", pasted);
     assert.equal(mcpRequests, 0);
+    // Until 2026-12-26 the answer said these two "need a reader's judgement" and that none is contradicted.
+    assert.match(res.answer, /2 checks could not run \(C2, C4\)\./);
+    assert.doesNotMatch(res.answer, /judgement|None is contradicted/);
     assert.deepEqual(status(report), { C1: "supported", C2: "inconclusive", C3: "supported", C4: "inconclusive" });
     assert.match(report!.verdicts[1]!.rationale, /^The check could not run: The Effect Size MCP server is not available/);
     assert.match(report!.summary, /\(2 checks could not run\)/);
