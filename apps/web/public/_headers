@@ -20,6 +20,10 @@
   Access-Control-Allow-Origin: *
 /verifier-tools.js
   Access-Control-Allow-Origin: *
+# The catalog for agent registries (Agentic Resource Discovery §5.1 names the type).
+/.well-known/ard.json
+  Access-Control-Allow-Origin: *
+  Content-Type: application/ai-catalog+json
 # A changed font gets a new name.
 /fonts/*
   Cache-Control: public, max-age=31536000, immutable
@@ -31,7 +35,7 @@
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'
 # The action bridge other agent sites load in a hidden frame: any site may frame it, and it runs
 # only its own script, which shares no actions. Only its exact paths (Pages serves the .html at
-# the extensionless one): a wildcard would also cover the index.html Pages serves for unknown paths.
+# the extensionless one): a wildcard would also cover whatever Pages serves for unknown paths below it.
 /bridge/action-bridge.html
   ! Content-Security-Policy
   Content-Security-Policy: default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'
