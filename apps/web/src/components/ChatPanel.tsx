@@ -11,6 +11,7 @@ import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { foldsToOneLine, groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { sampleQuestions } from "../lib/samples.ts";
+import { sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -344,7 +345,7 @@ export function ReportCard({ report, paper, origin, opener }: { report: Publishe
   const { groups, first } = problemsFirst(groupVerdicts(report.verdicts));
   const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
-    <article className="overflow-hidden rounded-xl border border-line bg-surface">
+    <article className="@container overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
           <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">
@@ -431,7 +432,20 @@ function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport[
 function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; opened: boolean; grouped?: boolean }) {
   const plain = plainMeaning(v);
   const question = authorQuestion(v, paper);
+  const sides = useMemo(() => sidesOf(v, paper), [v, paper]);
+  const shown = new Set([...(sides?.cited?.paper ?? []), ...(sides?.cited?.code ?? [])].map((c) => c.evidence));
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
+  // The two sides already say what "The paper prints …" says, and a claim that is the cited sentence is there in full.
+  const restated = !!sides?.numbers && !!plain?.startsWith("The paper prints");
+  const repeated = !!sides?.cited?.paper.some((c) => c.text.startsWith(v.claim.replace(/…$/, "").trim()));
+  // Words the rules wrote are the working behind the sentence above them; a model's are its finding.
+  const working = !!plain && !!sides?.numbers;
+  const details = (
+    <>
+      <p>{v.rationale}</p>
+      <EvidenceList evidence={v.evidence.filter((ev) => !shown.has(ev) && (!working || !evidenceTarget(ev, paper)))} paper={paper} opener={opener} />
+    </>
+  );
   return (
     <details open={opened} className={cx("group px-3", grouped ? "py-1" : "py-2")}>
       <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
@@ -441,12 +455,12 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
             <span className="block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted">{v.checks ? `checks ${v.checks}` : v.claim_id}</span>
           ) : (
             <>
-              {v.claim}
+              <span className={cx(repeated && "group-open:line-clamp-1")}>{v.claim}</span>
               {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted">checks {v.checks}</span>}
             </>
           )}
           {plain ? (
-            <span className="mt-1 block text-[0.75rem] leading-[1.0625rem] text-muted">{plain}</span>
+            <span className={cx("mt-1 block text-[0.75rem] leading-[1.0625rem] text-muted", restated && "group-open:hidden")}>{plain}</span>
           ) : (
             v.status !== "supported" && <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-[1.0625rem] text-muted group-open:hidden">{v.rationale}</span>
           )}
@@ -462,42 +476,119 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
         </Badge>
         <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="mt-1.5 space-y-1.5 pl-8 text-[0.75rem] leading-[1.125rem] text-muted">
-        <p>{v.rationale}</p>
-        {v.evidence.length > 0 && (
-          <ul className="space-y-0.5">
-            {v.evidence.map((ev, i) => {
-              const target = evidenceTarget(ev, paper);
-              const linked = target && opener(target) !== null;
-              // The sentence is looked for on the click: it takes a search, and few links are pressed.
-              const show = () => {
-                const span = paper && !target?.line ? quotedSpan(ev, paper) : null;
-                if (target) opener(span ? { ...target, span } : target)?.();
-              };
-              const found = evidenceQuoteFound(ev, paper);
-              return (
-                <li key={i} className="border-l-2 border-line pl-2 font-mono text-[0.6875rem]">
-                  {linked ? (
-                    <button type="button" onClick={show} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
-                      <Crosshair className="mt-[0.1875rem] size-3 shrink-0" aria-hidden />
-                      <span>{ev}</span>
-                    </button>
-                  ) : (
-                    ev
-                  )}
-                  {found === false && (
-                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle font-sans text-[0.65625rem] text-warn">
-                      <TriangleAlert className="size-3" aria-hidden /> quote not found {target?.line ? "near that line" : "in that section"}
-                    </span>
-                  )}
-                </li>
-              );
-            })}
-          </ul>
+      <div className="mt-1.5 space-y-2 pl-8 text-[0.75rem] leading-[1.125rem] text-muted">
+        {sides && <TwoSides sides={sides} minor={statusTone(v) === "warn"} paper={paper} opener={opener} />}
+        {working ? (
+          <>
+            <EvidenceList evidence={v.evidence.filter((ev) => !shown.has(ev) && evidenceTarget(ev, paper))} paper={paper} opener={opener} />
+            <details className="group/work">
+              <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-accent hover:underline [&::-webkit-details-marker]:hidden">
+                <ChevronDown className="size-3.5 transition-transform group-open/work:rotate-180" aria-hidden /> How this was recomputed
+              </summary>
+              <div className="mt-1.5 space-y-1.5">{details}</div>
+            </details>
+          </>
+        ) : (
+          details
         )}
         {question && <CopyText label="Copy a question for the authors" text={() => question} />}
       </div>
     </details>
+  );
+}
+
+/** What shows the place an evidence string cites, with the quoted sentence marked; null when it cites none the panel holds as checked. */
+function showCited(ev: string, paper: PaperDocument | null, opener: Opener): (() => void) | null {
+  const target = evidenceTarget(ev, paper);
+  if (!target || opener(target) === null) return null;
+  return () => {
+    // The sentence is looked for on the click: it takes a search, and few links are pressed.
+    const span = paper && !target.line ? quotedSpan(ev, paper) : null;
+    opener(span ? { ...target, span } : target)?.();
+  };
+}
+
+/** The two sides of a disagreement next to each other: numbers large, sentences and code as links to their place. */
+function TwoSides({ sides: { numbers, cited }, minor, paper, opener }: { sides: Sides; minor: boolean; paper: PaperDocument | null; opener: Opener }) {
+  const other = minor ? "bg-warn-soft" : "bg-bad-soft";
+  const number = (s: Shown, tone: string) => (
+    <div className={cx("px-3 py-2 wrap-anywhere", tone)}>
+      <p className="text-[0.6875rem] leading-4">{s.label}</p>
+      <p className="mt-0.5 font-mono text-[1.0625rem] leading-6 font-semibold text-fg">{s.value}</p>
+      {s.note && <p className="text-[0.71875rem] leading-4">{s.note}</p>}
+    </div>
+  );
+  const places = (label: string, all: Cited[], tone: string, mono: boolean) => (
+    <div className={cx("space-y-2 px-3 py-2", tone)}>
+      {all.map((c, i) => {
+        const show = showCited(c.evidence, paper, opener);
+        const body = (
+          <>
+            <span className="flex items-start gap-1 text-[0.6875rem] leading-4">
+              {show && <Crosshair className="mt-0.5 size-3 shrink-0 text-accent" aria-hidden />}
+              <span className="wrap-anywhere">
+                {label} <span className={cx(show && "text-accent group-hover/side:underline")}>{c.where}</span>
+              </span>
+            </span>
+            <span className={cx("mt-0.5 block text-fg wrap-anywhere", mono ? "font-mono text-[0.71875rem] leading-[1.125rem] whitespace-pre-wrap" : "text-[0.78125rem] leading-[1.125rem]")}>{mono ? c.text : `“${c.text}”`}</span>
+          </>
+        );
+        return show ? (
+          <button key={i} type="button" onClick={show} title="Show in the paper" className="group/side block w-full text-left">
+            {body}
+          </button>
+        ) : (
+          <div key={i}>{body}</div>
+        );
+      })}
+    </div>
+  );
+  const pair = "grid overflow-hidden rounded-lg border border-line";
+  return (
+    <div className="space-y-2">
+      {numbers && (
+        <div className={cx(pair, "grid-cols-2", numbers[2] && "@2xl:grid-cols-3")}>
+          {number(numbers[0], "bg-surface-2")}
+          {number(numbers[1], other)}
+          {numbers[2] && number(numbers[2], "col-span-2 bg-ok-soft @2xl:col-span-1")}
+        </div>
+      )}
+      {cited && (
+        <div className={cx(pair, "@lg:grid-cols-2")}>
+          {places("The paper says, in", cited.paper, "bg-surface-2", false)}
+          {places("The code says, in", cited.code, other, true)}
+        </div>
+      )}
+    </div>
+  );
+}
+
+/** A verdict's citations, linked to their place where the panel holds it, and its tool results. */
+function EvidenceList({ evidence, paper, opener }: { evidence: string[]; paper: PaperDocument | null; opener: Opener }) {
+  if (!evidence.length) return null;
+  return (
+    <ul className="space-y-0.5">
+      {evidence.map((ev, i) => {
+        const show = showCited(ev, paper, opener);
+        return (
+          <li key={i} className="border-l-2 border-line pl-2 font-mono text-[0.6875rem]">
+            {show ? (
+              <button type="button" onClick={show} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
+                <Crosshair className="mt-[0.1875rem] size-3 shrink-0" aria-hidden />
+                <span>{ev}</span>
+              </button>
+            ) : (
+              ev
+            )}
+            {evidenceQuoteFound(ev, paper) === false && (
+              <span className="ml-1.5 inline-flex items-center gap-1 align-middle font-sans text-[0.65625rem] text-warn">
+                <TriangleAlert className="size-3" aria-hidden /> quote not found {evidenceTarget(ev, paper)?.line ? "near that line" : "in that section"}
+              </span>
+            )}
+          </li>
+        );
+      })}
+    </ul>
   );
 }
 
