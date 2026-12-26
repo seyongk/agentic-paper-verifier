@@ -156,15 +156,17 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const split = (ids: string[]) => [ids.filter((x) => isNumber.has(x)), ids.filter((x) => !isNumber.has(x))] as const;
   const [disagree, contradicted] = split(by("contradicted"));
   const [agree, consistent] = split(by("supported"));
+  const failed = findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id);
   const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${ids.join(", ")}).` : "");
   const parts = [
     `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length, "item")}.`,
     coverageSentence(coverage(paper, claims ?? []), "I"),
     count(disagree, "has printed numbers that disagree with each other", "have printed numbers that disagree with each other"),
-    contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length ? "" : "None is contradicted.",
+    contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length || failed.length ? "" : "None is contradicted.",
     count(agree, "has printed numbers that agree", "have printed numbers that agree"),
     count(consistent, "is consistent", "are consistent"),
-    count(by("inconclusive"), "needs a reader's judgement", "need a reader's judgement"),
+    count(by("inconclusive").filter((x) => !failed.includes(x)), "needs a reader's judgement", "need a reader's judgement"),
+    count(failed, "check could not run", "checks could not run"),
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
