@@ -14,56 +14,76 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 ## 녹화 준비
 
-1. 화면 해상도 1920x1080, 브라우저 확대 100%, 전체 화면(F11)으로 `https://agentic-paper-verifier.pages.dev/`를 연다. 노트북 화면이 작으면 외부 모니터나 1920x1080 가상 화면을 쓴다. 1280x720에서는 그래프 글자가 작아진다.
-2. 시크릿 창으로 연다. 저장된 키가 없어야 상단에 "Zero-Key Demo"가 뜬다. 동의는 페이지를 새로고침하면 잊히므로, 새로고침한 뒤에는 대화상자가 다시 나온다.
-3. 테마는 하나로 정한다(라이트를 권장, 영상 압축 후에도 글자가 선명하다). 오른쪽 위 해·달 버튼으로 바꾼다.
-4. 녹화 프로그램(예: OBS)은 1920x1080, 30fps로 둔다. 마우스 커서는 보이게 둔다.
-5. 한 번 미리 돌려 본다. 각 장면의 실제 소요 시간(공개 사이트 기준): 실제 논문 검사 약 5초, 예제 논문 검증 약 15초(동의 대기 제외), 파트너 호출 약 5초. 보고서 `C1`을 펼쳤을 때 근거 `analysis/main.py line 16…` 앞에 조준 모양 아이콘이 있어야 한다. 없으면 배포된 사이트가 이 대본보다 오래된 것이다.
-6. 둘째 탭에 `https://agentic-paper-verifier.pages.dev/real-papers`를 열어 둔다(첫 장면). 0:40 장면에서는 같은 탭의 주소 끝에 `#code`를 붙이면 코드 비교 표로 바로 간다. 리허설 때 미리 확인한다.
-7. 셋째 탭에 `https://apv-methods-critic.pages.dev/caller/`를 열어 둔다(1:20 장면). 입력칸에 `t(58) = 2.10, p = .02`가 이미 들어 있다.
-8. 리허설이 끝나면 첫 탭과 셋째 탭을 새로고침하고 녹화를 시작한다. 추천 질문 버튼은 대화가 비어 있을 때만 보이고, "Allow this site for this visit"로 허락한 동의도 새로고침해야 다시 묻는다.
+창을 두 개 쓴다. 같은 브라우저 프로필에서 새로 열거나 새로고침한 탭은 저장한 키를 읽으므로, 실제 모델 장면은 일반 창(창 1), 키 없는 장면은 시크릿 창(창 2)에서 찍는다.
+
+1. 화면 해상도 1920x1080, 브라우저 확대 100%, 전체 화면(F11). 노트북 화면이 작으면 외부 모니터나 1920x1080 가상 화면을 쓴다. 1280x720에서는 그래프 글자가 작아진다.
+2. 테마는 하나로 정한다(라이트를 권장, 영상 압축 후에도 글자가 선명하다). 오른쪽 위 해·달 버튼으로 바꾼다.
+3. 녹화 프로그램(예: OBS)은 1920x1080, 30fps로 둔다. 마우스 커서는 보이게 둔다.
+4. 창 1(일반 창):
+   1. [OSF](https://osf.io/smu45/files/osfstorage/681b03f48349892c55c0dc89)에서 저자의 `S3.R`을 내려받는다.
+   2. `https://agentic-paper-verifier.pages.dev/?paper=10.1371/journal.pone.0326750`을 연다. 논문이 저절로 열린다.
+   3. 논문 제목 아래 `Attach code`로 `S3.R`을 붙인다.
+   4. `Use your own model`을 펼쳐 OpenRouter 키(`sk-or-…`)를 붙여 넣고 `Save key`를 누른 뒤 다시 접는다. 모델은 `nvidia/nemotron-3.5-super-vl:free`가 저절로 들어간다. 위쪽 배지가 "Live model"로 바뀐다. 키를 넣는 화면은 녹화하지 않는다.
+   5. 무료 한도는 하루 50회이고 09:00 KST에 새로 생긴다. 한 번 실행에 3-4회 쓴다. 리허설 한 번과 녹화 한 번이면 넉넉하다.
+   6. 2026-12-26에 같은 질문을 세 번 했을 때 43-93초 걸렸고 세 번 모두 64번째 줄을 지목했다. 답은 매번 조금 다르다. 끝까지 답이 나온 첫 실행을 쓰고, 마음에 드는 답이 나올 때까지 되풀이하지 않는다. 64번째 줄이 빠진 답이 나오면 아래 "키 없이 찍는 첫 장면"으로 바꾼다.
+5. 창 2(시크릿 창). 저장된 키가 없어야 위쪽에 "Zero-Key Demo"가 뜬다.
+   1. 첫 탭: `https://agentic-paper-verifier.pages.dev/real-papers#code-test`, 확대 150%.
+   2. 둘째 탭: `https://agentic-paper-verifier.pages.dev/`.
+   3. 셋째 탭: `https://apv-methods-critic.pages.dev/caller/`, 확대 150%. 입력칸에 `t(58) = 2.10, p = .02`가 이미 들어 있다.
+6. 키 없는 장면을 한 번씩 미리 돌려 본다. 공개 사이트에서 잰 시간: 파트너 호출 약 4초, 실제 논문 검사 약 5초(동의를 기다리는 시간 제외).
+7. 리허설이 끝나면 창 2의 둘째 탭과 셋째 탭을 새로고침한다. 동의와 대화는 새로고침해야 잊힌다. 창 1을 새로고침했으면 `S3.R`을 다시 붙인다.
+8. 녹화가 끝나면 창 1에서 `Forget key`를 누른다.
 
 ## 장면 순서
 
-발견으로 시작한다. 심사위원 패널(2026-12-21 3회차)이 빈 첫 화면 12초, 숫자가 많은 내레이션, JSON 화면 16초를 약점으로 꼽았다. 그래서 첫 장면은 실제 논문에서 찾은 불일치 표이고, 숫자는 화면 자막으로 보여 주고 소리로는 몇 개만 읽는다. 내레이션은 약 242단어로, 분당 130단어 안팎으로 읽으면 1분 45초 안팎이다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽는다. 동의 대화상자는 MCP 서버만 `Allow this site for this visit`로, 나머지는 `Allow`로 답한다(MCP 서버는 그 한 번으로 도구 호출까지 허락된다).
+실제 모델이 실제 논문의 코드를 읽는 장면으로 시작한다. 숫자는 화면 자막으로 보여 주고 소리로는 몇 개만 읽는다. 내레이션은 220단어로, 분당 120단어로 읽으면 1분 50초쯤 걸린다. 실행이 내레이션보다 빨리 끝나면 화면을 그대로 두고 문장을 마저 읽고, 늦게 끝나면 편집 때 빨리 감는다.
 
 | 시간 | 화면에서 할 일 | 자막(편집 때 넣는다) | 내레이션(영어로 읽는다) |
 | - | - | - | - |
-| 0:00-0:10 | 미리 열어 둔 둘째 탭의 `Found in real papers` 표를 보여 주고, 첫 행 `t (149) = 1.301, p= 0.044`와 `0.1953`, `Changes`를 커서로 가리킨다. | `printed p = .044 → recomputed p = .195` | "This published paper prints a p value of .044. Its own statistic gives .195. In forty papers we had not used to build them, our rules found eleven p values that don't fit." |
-| 0:10-0:40 | 첫 탭으로 돌아가 왼쪽 위 `Real paper`, 오른쪽 `Verify the key claims of this paper.`를 누른다. 동의 대화상자 두 개: MCP 서버 연결에 `Allow this site for this visit`, OpenAlex에 `Allow`. 보고서가 나오면 약 1초 뒤 저절로 넓게 펼쳐진다. `C2`의 쉬운 말 한 줄("The printed F and p do not fit each other…")을 가리킨 뒤 `C2`를 펼쳐 `Copy a question for the authors`를 누른다. | `F gives p = .058 · Wilks' Λ gives p = .048` | "Here is one, live, with no key: fixed rules recompute the printed results they recognize. The report says what a mismatch means in plain words. Here the F and the p do not fit each other, and another number in the sentence suggests the F is the misprint. One click copies a neutral question for the authors." |
-| 0:40-1:03 | 둘째 탭의 표에서 `One paper's code against its Methods` 첫 행(Wilcoxon과 `pairwise.t.test`, 줄 64, 76)을 약 9초 보여 준다. 첫 탭으로 돌아가 `Show agents`를 누르고(누르면 그 뒤 실행에서도 그래프가 그대로 남는다) 왼쪽 위 `Sample`을 누른다. 실행(약 15초)은 편집 때 빨리 감는다. 대화 끝에 "A different paper is on the left now" 아래 예시 질문이 나오면 `Verify the key claims of this paper.`를 누른다. OpenAlex 동의에 `Allow`. 보고서에서 `C1`을 펼치고 근거 `analysis/main.py line 16: alternative="greater"`를 눌러 왼쪽 코드 16번째 줄 강조를 보여 준다. | `published paper: Wilcoxon → pairwise.t.test, lines 64, 76 · live model, 2026-12-21`, 이어서 `sample paper, model replayed · Methods: two-tailed · code line 16: one-tailed` | "Statistics checkers stop at the numbers. These agents also read the code. This published paper says Wilcoxon tests; its script runs t tests. A live model found that, line by line. On a fictional sample, with the model's part replayed, one click opens the line: a one-tailed test, where the Methods say two-tailed." |
-| 1:03-1:20 | 입력창에 `Ask the methods critic whether the study design supports the causal claim.`를 붙여 넣고 `Send`. 동의 대화상자의 `apv-methods-critic.pages.dev`를 가리킨 뒤 `Allow`. 그래프의 점선 Methods Critic 노드를 가리킨다. | `apv-methods-critic.pages.dev · loaded after consent` | "Agents call agents on other sites. The lead asks Methods Critic, a separate agent website, which loads into my browser only after I agree." |
-| 1:20-1:40 | 셋째 탭(`Reviewer Desk`)으로 옮겨 주소창의 `apv-methods-critic.pages.dev/caller`를 가리키고 `Ask the verifier`를 누른다. 동의 대화상자에 `Allow`. 답과 `What ran in this browser`의 세 단계를 커서로 짚는다. | `another origin · the specification's reference runtime · scripted model` | "It works the other way too. Reviewer Desk, our demo page on another origin, runs the specification's reference runtime, not ours. After I agree, it loads our network, and our tool recomputes the p value right there." |
-| 1:40-1:55 | 왼쪽 위 `Paste`를 누르고 `PMCID or DOI` 칸에 `10.3389/fpsyg.2025.1612768`을 넣어 `Open from PubMed Central`을 누른다. 본문 전체가 열리는 것을 보여 준다. | `agentic-paper-verifier.pages.dev` | "Paste a paper, open a PDF, or open an open-access paper from PubMed Central by its DOI. The number check needs no key; with a key, live agents read the rest, including the code. Try it at agentic-paper-verifier.pages.dev." |
-
-실제 모델 장면(2026-12-22 이후 녹화한 실행이 있으면): 0:40-1:03 장면을 그 실행으로 바꾼다. 빨리 감아 넣고 화면 아래에 "live model, sped up ×20"과 모델 이름·날짜를 단 뒤, 같은 방식으로 16번째 줄 근거를 누른다. 내레이션의 "with the model's part replayed"를 "with a live model, sped up"으로 바꾼다.
+| 0:00-0:13 | 창 1(실제 모델). 왼쪽 논문의 제목과 `S3.R` 표시를 커서로 가리킨다. 입력창에 `Does the attached code do what this paper says was done? List every difference, each with the file, the line number and the paper's sentence.`를 붙여 넣고 `Send`. | `published paper, doi:10.1371/journal.pone.0326750 · live free model` | "This published paper says it compared its groups with pairwise Wilcoxon tests. Its authors share their R script. Does the script do that?" |
+| 0:13-0:41 | 그래프에서 `Code Reader`와 `Methods Reader`가 함께 켜지는 것을 가리킨다. 기다리는 시간은 편집 때 빨리 감고 배속과 실제 걸린 초를 자막에 적는다. 답이 나오면 약 1초 뒤 보고서가 저절로 넓게 열린다. Wilcoxon 문장의 줄을 펼치고 근거 `S3.R line 64: pairwise.t.test(…)`를 눌러 왼쪽 스크립트 64번째 줄 강조를 보여 준다. | `live run, sped up N× (took NN s) · nvidia/nemotron-3.5-super-vl:free` | "Two agents read at once, one from the code to the paper, one from the paper to the code. Then a program, not the model, checks every quotation and line number. And here it is: line sixty-four runs pairwise t tests. One click opens the line." |
+| 0:41-1:01 | 창 2의 첫 탭(`/real-papers#code-test`) 표. `26 of 36`과 `6 of 36` 행을 가리킨다. | `26 of 36 planted changes found (95% interval 53-86%) · 6 false alarms on 36 agreeing steps · 2026-12-26` | "How often does it find other differences we plant? We froze the agents, then planted thirty-six contradictions in the scripts of twelve new papers. A free model found twenty-six, with six false alarms. So an answer is a list of places to look, not a verdict." |
+| 1:01-1:19 | 창 2의 둘째 탭(예제 논문). 입력창에 `Ask the methods critic whether the study design supports the causal claim.`를 붙여 넣고 `Send`. 동의 대화상자의 `apv-methods-critic.pages.dev`를 가리키고 `No`. 그래프의 Methods Critic에 `You declined this call`이 뜬다. 같은 질문을 다시 보내고 `Allow`. 노드가 켜지고 답이 나온다(약 4초). | `fictional sample, scripted model · consent and calls are real` | "Agents here can call agents on other sites, and the page asks first. If I say no, it sends that site nothing. If I agree, the other site's agent loads into this page and answers." |
+| 1:19-1:37 | 창 2의 셋째 탭(`Reviewer Desk`). 제목 위에 적힌 `https://apv-methods-critic.pages.dev`를 가리키고 `Ask the verifier`를 누른다. 동의 대화상자에 `Allow`. 답과 `What ran in this browser`의 세 단계를 커서로 짚는다. | `another origin · the specification's reference runtime · scripted model` | "It works the other way too. Reviewer Desk, our demo page on another origin, runs the specification's reference runtime, not ours. After I agree, it loads our network, and our tool recomputes the p value right there." |
+| 1:37-1:54 | 창 2의 둘째 탭에서 왼쪽 위 `Real paper`를 누르고, 대화 끝의 "A different paper is on the left now" 아래 `Verify the key claims of this paper.`를 누른다. 동의 대화상자 두 개: MCP 서버 연결에 `Allow this site for this visit`, OpenAlex에 `Allow`. 실행(약 5초)과 동의는 편집 때 줄인다. 보고서의 `2 numbers disagree`와 `C2`의 쉬운 말 한 줄("The printed F and p do not fit each other…")을 가리킨다. | `published paper (excerpt), no key, no model · agentic-paper-verifier.pages.dev` | "And with no key at all, fixed rules recompute p values from a published paper's test statistics. Here an F and its p value do not fit each other. Try it at agentic-paper-verifier.pages.dev." |
 
 ## 내레이션 전문
 
-녹화 전에 소리 내어 두세 번 읽어 본다. 빈 줄은 장면이 바뀌는 곳이다. 숫자는 이렇게 읽는다: "point oh four four"(.044), "point one nine five"(.195), "forty"(40), "eleven"(11).
+녹화 전에 소리 내어 두세 번 읽어 본다. 빈 줄은 장면이 바뀌는 곳이다.
 
-> This published paper prints a p value of .044. Its own statistic gives .195. In forty papers we had not used to build them, our rules found eleven p values that don't fit.
+> This published paper says it compared its groups with pairwise Wilcoxon tests. Its authors share their R script. Does the script do that?
 >
-> Here is one, live, with no key: fixed rules recompute the printed results they recognize. The report says what a mismatch means in plain words. Here the F and the p do not fit each other, and another number in the sentence suggests the F is the misprint. One click copies a neutral question for the authors.
+> Two agents read at once, one from the code to the paper, one from the paper to the code. Then a program, not the model, checks every quotation and line number. And here it is: line sixty-four runs pairwise t tests. One click opens the line.
 >
-> Statistics checkers stop at the numbers. These agents also read the code. This published paper says Wilcoxon tests; its script runs t tests. A live model found that, line by line. On a fictional sample, with the model's part replayed, one click opens the line: a one-tailed test, where the Methods say two-tailed.
+> How often does it find other differences we plant? We froze the agents, then planted thirty-six contradictions in the scripts of twelve new papers. A free model found twenty-six, with six false alarms. So an answer is a list of places to look, not a verdict.
 >
-> Agents call agents on other sites. The lead asks Methods Critic, a separate agent website, which loads into my browser only after I agree.
+> Agents here can call agents on other sites, and the page asks first. If I say no, it sends that site nothing. If I agree, the other site's agent loads into this page and answers.
 >
 > It works the other way too. Reviewer Desk, our demo page on another origin, runs the specification's reference runtime, not ours. After I agree, it loads our network, and our tool recomputes the p value right there.
 >
-> Paste a paper, open a PDF, or open an open-access paper from PubMed Central by its DOI. The number check needs no key; with a key, live agents read the rest, including the code. Try it at agentic-paper-verifier.pages.dev.
+> And with no key at all, fixed rules recompute p values from a published paper's test statistics. Here an F and its p value do not fit each other. Try it at agentic-paper-verifier.pages.dev.
 
 ## 내레이션 뜻(한국어)
 
 읽는 사람이 뜻을 확인하는 용도다. 영상에서는 위 영어 문장만 읽는다.
 
-1. 이 출판 논문은 p = .044라고 적었다. 그런데 자기 검정 통계량은 .195를 준다. 규칙을 만들 때 쓰지 않은 논문 40편에서 우리 규칙은 맞지 않는 p값 11개를 찾았다.
-2. 그중 하나를 키 없이 직접 돌려 본다. 정해진 규칙이 알아보는 인쇄된 결과를 다시 계산한다. 보고서는 불일치가 무슨 뜻인지 쉬운 말로 적는다. 여기서는 F와 p가 서로 맞지 않고, 같은 문장의 다른 숫자를 보면 F가 오인쇄인 듯하다. 한 번 누르면 저자에게 보낼 중립적인 질문이 복사된다.
-3. 통계 검사기는 숫자에서 멈춘다. 이 에이전트들은 코드도 읽는다. 이 출판 논문은 Wilcoxon 검정이라고 적었는데 스크립트는 t 검정을 돌린다. 실제 모델이 줄 번호까지 짚어 찾았다. 가상 예제(모델 부분은 재생)에서는 한 번 누르면 그 줄이 열린다. Methods는 양측이라고 했는데 단측 검정이다.
-4. 에이전트는 다른 사이트의 에이전트를 부른다. 리드가 별도 에이전트 웹사이트인 Methods Critic에 묻고, 그것은 내가 동의한 뒤에만 내 브라우저로 불려 온다.
+1. 이 출판 논문은 집단 쌍마다 Wilcoxon 검정으로 비교했다고 적었다. 저자들은 R 스크립트를 공개했다. 스크립트도 그렇게 하는가?
+2. 에이전트 둘이 동시에 읽는다. 하나는 코드에서 논문으로, 하나는 논문에서 코드로. 그다음 모델이 아니라 프로그램이 인용과 줄 번호를 모두 확인한다. 여기 있다. 64번째 줄은 집단 쌍마다 t 검정을 돌린다. 한 번 누르면 그 줄이 열린다.
+3. 일부러 심은 다른 차이는 얼마나 자주 찾을까? 에이전트를 고정한 뒤 새 논문 12편의 스크립트에 모순 36곳을 심었다. 무료 모델이 26곳을 찾고 6곳을 잘못 지목했다. 그러니 답은 판결이 아니라 살펴볼 곳의 목록이다.
+4. 여기 에이전트는 다른 사이트의 에이전트를 부를 수 있고, 그 전에 페이지가 먼저 묻는다. 거절하면 그 사이트에 아무것도 보내지 않는다. 동의하면 그 사이트의 에이전트가 이 페이지로 불려 와 답한다.
 5. 반대 방향도 된다. 다른 출처에 있는 우리 시연 페이지 Reviewer Desk는 우리 런타임이 아니라 규격의 참조 런타임으로 돈다. 내가 동의하면 우리 네트워크를 불러오고, 우리 도구가 바로 그 자리에서 p값을 다시 계산한다.
-6. 논문을 붙여 넣거나, PDF를 열거나, PubMed Central의 공개 논문을 DOI로 열어 보라. 숫자 검사는 키가 필요 없고, 키가 있으면 실제 에이전트가 코드까지 나머지를 읽는다. agentic-paper-verifier.pages.dev에서 써 보라.
+6. 키가 전혀 없어도 정해진 규칙이 출판 논문의 검정 통계량에서 p값을 다시 계산한다. 여기서는 F와 p값이 서로 맞지 않는다. agentic-paper-verifier.pages.dev에서 써 보라.
+
+## 키 없이 찍는 첫 장면
+
+키를 쓰지 않거나 실제 실행이 실패하면 앞의 두 장면(0:00-0:41)을 아래로 바꾼다. 나머지는 같다.
+
+| 시간 | 화면에서 할 일 | 자막 | 내레이션 |
+| - | - | - | - |
+| 0:00-0:14 | 창 2에 `/real-papers#code` 탭을 하나 더 열어 두고, `One paper's code against its Methods` 표 첫 행의 Wilcoxon, `pairwise.t.test`, `64`를 차례로 가리킨다. | `published paper, doi:10.1371/journal.pone.0326750 · Methods: pairwise Wilcoxon · script, line 64: pairwise.t.test` | "This published paper says it compared its groups with pairwise Wilcoxon tests. The R script its authors share runs pairwise t tests, on line sixty-four. Our agents found that by reading the two side by side." |
+| 0:14-0:41 | 창 2의 둘째 탭에서 `Verify the key claims of this paper.`를 누른다. OpenAlex 동의에 `Allow`. 실행(약 14초) 동안 그래프를 따라간다. 보고서가 열리면 `C1`을 펼치고 `analysis/main.py line 16: alternative="greater"`를 눌러 16번째 줄 강조를 보여 준다. 그다음 장면을 위해 `Show agents`를 누른다. | `fictional sample, model scripted · Methods: two-tailed · code line 16: one-tailed` | "Here they are at work, on a fictional sample paper with the model's part scripted. A lead agent delegates: one agent lists the claims, one recomputes the statistics and reads the code, one writes the report. One click on the evidence opens the line: a one-tailed test, where the Methods say two-tailed." |
+
+실제 모델 실행 기록의 재생이 사이트에 공개되면(`docs/GOAL.md`의 `사용자:` 항목) 키 없이도 `/?example=code`에서 첫 두 장면을 찍을 수 있다(약 11초). 자막에 "recorded live run, replayed 4× faster"를 단다.
 
 시간이 남으면 넣을 수 있는 장면: `Agent Inspector`의 `Spec checks`에서 `Run all`(대역 사이트로 하는 자체 시험). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
 
@@ -71,4 +91,5 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 - 길이가 2분 미만인지 확인한다(YouTube 업로드 화면에 표시된다).
 - 화면에 API 키, 개인 이메일, 브라우저 북마크가 보이지 않는지 확인한다.
-- 실제 논문 보고서가 "2 numbers disagree"(C1, C2)와 판단 필요 1(C3, η²는 Λ와 맞고 오인쇄로 보이는 F와만 다름), 예제 논문 보고서가 반박 5를 보이는지 확인한다(내레이션과 맞는지).
+- 실제 논문 보고서가 "2 numbers disagree"(C1, C2)와 판단 필요 1(C3, η²는 Λ와 맞고 오인쇄로 보이는 F와만 다름), (키 없이 찍었으면) 예제 논문 보고서가 반박 5를 보이는지 확인한다(내레이션과 맞는지).
+- 빨리 감은 구간의 자막에 배속과 실제 걸린 초가 적혀 있고, 화면의 답이 내레이션(64번째 줄, t 검정)과 맞는지 확인한다.
