@@ -2,6 +2,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
+import { REAL_FINDING } from "../src/demo/real-finding.ts";
 
 const read = (path: string) => readFileSync(new URL(path, import.meta.url), "utf8");
 const html = read("../index.html");
@@ -46,6 +47,19 @@ test("the cards on the real papers page say what its tables and sections say", (
   assert.equal(new Set(rows.map((row) => /doi\.org\/([^"]+)"/.exec(row)![1])).size, 4);
   assert.match(section("p-values"), /drew 40 open-access papers .* recomputed 75 test results in 11 of them and found these 11 in 4 papers/);
   assert.match(section("ratios"), /468 ratios in 44 of the 60 papers: 448 fit their interval, 3 lie outside it, and 17/);
+});
+
+test("the finding shown before the first run quotes the paper and the script as the real papers page does", () => {
+  const page = read("../public/real-papers.html");
+  const plain = (html: string) => html.replace(/<[^>]+>/g, "").replaceAll("&lt;", "<").trim();
+  const { doi, page: link, methods, script } = REAL_FINDING;
+  assert.equal(methods.before + methods.marked + methods.after, plain(/<blockquote>([\s\S]*?)<\/blockquote>/.exec(page)![1]!));
+  const lines = /<ol class="lines" start="61">([\s\S]*?)<\/ol>/.exec(page)![1]!.match(/<li>.*<\/li>/g)!.map(plain);
+  assert.deepEqual(script.map((l) => [l.line, l.marked + l.after]), [61, 64].map((n) => [n, lines[n - 61]]));
+  const section = page.split('<h2 id="code">')[1]!.split("<h2")[0]!;
+  assert.ok(section.includes(`href="https://doi.org/${doi}"`) && link === "/real-papers#code");
+  // It gives way to the log as soon as a run starts, and never sits beside a real paper it is not about.
+  assert.match(read("../src/components/ActivityLog.tsx"), /if \(rows\.length === 0 && !running && session\.paper\?\.id === DEMO_PAPER\.id\) return <RealFinding /);
 });
 
 test("its links on this site lead somewhere", () => {

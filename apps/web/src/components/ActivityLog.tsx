@@ -1,7 +1,9 @@
 import { memo, useEffect, useMemo, useRef } from "react";
 import { ChevronRight, ScrollText } from "lucide-react";
+import { DEMO_PAPER } from "../demo/paper.ts";
 import { logRows, type LogRow } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
+import { RealFinding } from "./RealFinding.tsx";
 import { JsonView, Panel, TONE, cx } from "./ui.tsx";
 
 export function ActivityLog({ session, className }: { session: Session; className?: string }) {
@@ -20,6 +22,7 @@ export function ActivityLog({ session, className }: { session: Session; classNam
     if (el && pinned.current) el.scrollTop = el.scrollHeight;
   }, [rows.length]);
 
+  if (rows.length === 0 && !running && session.paper?.id === DEMO_PAPER.id) return <RealFinding className={className} />;
   return (
     <Panel
       title="Activity log"
