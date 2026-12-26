@@ -365,6 +365,25 @@ A link to `/?paper=<PMCID or DOI>` opens the Paste view with that identifier and
 button once on load; `/real-papers` links each row's paper this way, so a reader can rerun the
 rules on it.
 
+A paper's own scripts can be attached from where it says they are. `parseJats` and `parsePlainTextPaper`
+collect the GitHub, Zenodo, Figshare and OSF links of the article's paragraphs, references and labelled fields, back
+matter included ([`repositories.ts`](../packages/core/src/verifier/repositories.ts)); the words around a
+link decide only its place in the list ("own" or mentioned), and the sentence is shown with it. The list is in
+`PaperDocument.repositories`, which no agent sees. "Find scripts"
+([`repository-scripts.ts`](../apps/web/src/lib/repository-scripts.ts)) is the visitor's own request too, so it has no
+consent dialog; the panel names the hosts first. GitHub: the commit of the link's tag, branch or commit, else of the
+newest version, and the panel says which and why (two or three API requests of the 60 an hour GitHub gives an address
+without an account), then the file tree at that commit;
+the picked files come from `raw.githubusercontent.com` at the same commit. Zenodo: the record's own scripts, else the
+GitHub release it links to (`isSupplementTo`); archives are not unpacked. OSF lets no other origin read its API
+(checked in Chromium 2026-12-26), and Figshare mostly holds data, so for these the panel only gives the link. Each
+request omits credentials and referrer, stops after 30 s, and its answer is not used when it ends on another host. The files then
+pass the same checks as files from the visitor's disk ([`code-files.ts`](../apps/web/src/lib/code-files.ts)); a Jupyter notebook
+becomes a script of its cells, outputs left out, so line numbers are those of the script the page shows. When the paste
+box gets another paper's text (`isAnotherPaper`), the scripts attached to the last one are removed, and the page says so. In a random
+100 papers that mention one of the four hosts, 35 say their own code or data is on GitHub, and 17 of the first 20 of
+those repositories had a script to attach (2026-12-26).
+
 "Check a list of papers" ([`batch.ts`](../apps/web/src/lib/batch.ts), `BatchDialog.tsx`) opens up to
 20 papers this way, about one a second for NCBI's limit of three requests a second without a key,
 and runs each through the same runtime, network and rules as the page's rule-based check. It

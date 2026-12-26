@@ -1,15 +1,16 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, ListChecks, Paperclip, ScrollText, X } from "lucide-react";
-import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
+import { parsePlainTextPaper, type PaperCodeFile, type PaperRepository } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
-import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
+import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { stillAsChecked } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize, readingLabel } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { BatchDialog } from "./BatchDialog.tsx";
+import { RepositoryScripts } from "./RepositoryScripts.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
 
 type Reading = { active: boolean; by: string };
@@ -41,8 +42,8 @@ function useReadings(session: Session) {
   }, [events, eventsVersion, paper, checkedPaper]);
 }
 
-/** The attached analysis scripts and the button that adds more. Notes on files it did not take stay until the next try. */
-function CodeFiles({ code, onChange, disabled }: { code: PaperCodeFile[]; onChange: (code: PaperCodeFile[]) => void; disabled: boolean }) {
+/** The attached analysis scripts, the button that adds more, and the repositories the paper links to. Notes on files it did not take stay until the next try. */
+function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: PaperCodeFile[]; onChange: (code: PaperCodeFile[]) => void; disabled: boolean; repositories?: PaperRepository[] }) {
   const picker = useRef<HTMLInputElement>(null);
   const [notes, setNotes] = useState<string[]>([]);
   // The list as of the last change, also before React shows it: reading a file takes a moment.
@@ -59,9 +60,9 @@ function CodeFiles({ code, onChange, disabled }: { code: PaperCodeFile[]; onChan
     onChange(next);
     setNotes(said);
   };
-  const attach = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const read = await readCodeFiles(Array.from(files), () => latest.current);
+  const attach = async (files: File[]) => {
+    if (!files.length) return;
+    const read = await readCodeFiles(files, () => latest.current);
     if (open.current) change(read.code, read.notes);
   };
   return (
@@ -77,7 +78,7 @@ function CodeFiles({ code, onChange, disabled }: { code: PaperCodeFile[]; onChan
           accept={Object.keys(CODE_LANGUAGES).map((x) => `.${x}`).join(",")}
           className="hidden"
           onChange={(e) => {
-            void attach(e.target.files);
+            void attach(Array.from(e.target.files ?? []));
             e.target.value = "";
           }}
         />
@@ -90,12 +91,13 @@ function CodeFiles({ code, onChange, disabled }: { code: PaperCodeFile[]; onChan
           </span>
         ))}
       </div>
-      <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
+      <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files or Jupyter notebooks, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
       {notes.length > 0 && (
         <p role="status" className="text-[11.5px] leading-[17px] text-warn">
           {notes.join(" ")}
         </p>
       )}
+      {repositories.length > 0 && <RepositoryScripts repositories={repositories} onAttach={attach} disabled={disabled} />}
     </>
   );
 }
@@ -109,6 +111,7 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [code, setCode] = useState<PaperCodeFile[]>([]);
   // The paper made from the text in the Paste view. A script removed under its title leaves the
   // Paste view too, or "Use this paper" would bring it back.
+  const [draftNo, setDraftNo] = useState(0);
   const [draftId, setDraftId] = useState<string | null>(null);
   const pdfPicker = useRef<HTMLInputElement>(null);
   const [pdfNote, setPdfNote] = useState<{ text: string; warn: boolean } | null>(null);
@@ -155,6 +158,19 @@ export function PaperPanel({ session, className }: { session: Session; className
     setPasting(false);
   };
 
+  const draft = useRef({ text, code });
+  draft.current = { text, code };
+  /** Puts a text in the draft. Another paper's text does not take over the scripts attached to the last one, nor one still being read. */
+  const changeText = (next: string): string => {
+    const now = draft.current;
+    setText(next);
+    if (!isAnotherPaper(now.text, next)) return "";
+    setCode([]);
+    setDraftId(null);
+    setDraftNo((n) => n + 1);
+    return now.code.length ? "The scripts attached to the previous text were removed." : "";
+  };
+
   const openPdf = async (file: File | undefined) => {
     if (!file) return;
     const ac = new AbortController();
@@ -167,10 +183,10 @@ export function PaperPanel({ session, className }: { session: Session; className
         setPdfNote({ text: `${file.name} has no text layer (a scanned image?), so nothing could be read. Paste the paper's text instead.`, warn: true });
         return;
       }
-      setText(pdf.text);
+      const removed = changeText(pdf.text);
       setTitle(pdf.title ?? "");
       const skipped = pdf.skippedPages ? ` Only the first ${MAX_PDF_PAGES} of its ${pdf.pages} pages were read.` : "";
-      setPdfNote({ text: `Read ${pdf.pages} page${pdf.pages === 1 ? "" : "s"} of ${file.name} in your browser; nothing was uploaded.${skipped} Check the text and title below: headings should sit on lines of their own.`, warn: Boolean(skipped) });
+      setPdfNote({ text: `Read ${pdf.pages} page${pdf.pages === 1 ? "" : "s"} of ${file.name} in your browser; nothing was uploaded.${skipped} Check the text and title below: headings should sit on lines of their own.${removed && ` ${removed}`}`, warn: Boolean(skipped) });
     } catch (err) {
       if (ac.signal.aborted) {
         setPdfNote({ text: `Stopped reading ${file.name}.`, warn: false });
@@ -291,8 +307,18 @@ export function PaperPanel({ session, className }: { session: Session; className
               </p>
             )}
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
-            <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
-            <CodeFiles code={code} onChange={setCode} disabled={session.running} />
+            <textarea
+              aria-label="Paper text"
+              value={text}
+              onChange={(e) => {
+                const removed = changeText(e.target.value);
+                if (removed) setPdfNote({ text: removed, warn: false });
+              }}
+              rows={14}
+              placeholder="Abstract…"
+              className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]"
+            />
+            <CodeFiles key={draftNo} code={code} onChange={setCode} disabled={session.running} />
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
               Use this paper
             </Button>
@@ -331,6 +357,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                 <CodeFiles
                   key={paper.id}
                   code={paper.code ?? []}
+                  repositories={paper.repositories ?? []}
                   onChange={(files) => {
                     session.setPaper((now) => (now?.id === paper.id ? { ...now, code: files } : now));
                     if (paper.id === draftId) setCode(files);

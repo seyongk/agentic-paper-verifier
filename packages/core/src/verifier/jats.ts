@@ -1,4 +1,5 @@
 import type { PaperDocument, PaperSection } from "./paper.ts";
+import { repositoriesIn, type LinkPassage } from "./repositories.ts";
 
 /**
  * A paper from JATS XML, the format PubMed Central serves open-access articles in (efetch
@@ -176,6 +177,51 @@ const paragraphs = (sec: Node) =>
     .filter(Boolean)
     .join("\n\n");
 
+/** Elements that hold one statement each: a paragraph, a reference, a labelled field such as PLOS's "Data Availability". */
+const STATEMENT = new Set(["p", "ref", "meta-value"]);
+const LINK = new Set(["ext-link", "uri", "self-uri"]);
+
+/**
+ * The article's paragraphs, references and labelled fields, back matter included, which the
+ * paper's text above leaves out: a data availability statement usually stands there.
+ */
+function linkPassages(article: Node): LinkPassage[] {
+  const out: LinkPassage[] = [];
+  const statement = (n: Node, heading: string): LinkPassage => {
+    let t = "";
+    const links: LinkPassage["links"] = [];
+    const walk = (x: Node) => {
+      for (const c of x.children) {
+        if (typeof c === "string") {
+          t += c.replace(/\s+/g, " ");
+          continue;
+        }
+        // A citation number or a reference's next field, right after an address, is not part of it.
+        const apart = BLOCK.has(c.name) || n.name === "ref" || ((c.name === "sup" || c.name === "xref") && /\/\S*$/.test(t.slice(-200)));
+        if (apart && t && !t.endsWith(" ")) t += " ";
+        const at = t.length;
+        walk(c);
+        if (apart) t += " ";
+        const url = LINK.has(c.name) ? c.attrs["xlink:href"] : undefined;
+        if (url) links.push({ url, at, length: t.length - at });
+      }
+    };
+    walk(n);
+    return { heading, text: t, links, ...(n.name === "ref" ? { reference: true } : {}) };
+  };
+  const walk = (n: Node, heading: string) => {
+    const own = plain(kids(n, "title")[0] ?? kids(n, "meta-name")[0] ?? { name: "", attrs: {}, children: [] }).trim();
+    const here = own || n.attrs["sec-type"] || n.attrs["notes-type"] || n.attrs["fn-type"] || heading;
+    for (const c of n.children) {
+      if (typeof c === "string") continue;
+      if (STATEMENT.has(c.name)) out.push(statement(c, here));
+      else walk(c, here);
+    }
+  };
+  walk(article, "");
+  return out;
+}
+
 export interface JatsPaper {
   paper: PaperDocument;
   /** The license statement or link, when the article states one. */
@@ -232,6 +278,7 @@ export function parseJats(xml: string): JatsPaper {
     for (const sec of kids(body, "sec")) walk(sec, "");
   }
   if (!sections.some((s) => s.heading !== "Abstract")) throw new Error("the article has no body text here");
+  const repositories = repositoriesIn(linkPassages(article));
   const paper: PaperDocument = {
     id: `pmc-${pmcid ?? doi ?? title}`,
     title,
@@ -239,6 +286,7 @@ export function parseJats(xml: string): JatsPaper {
     ...(year ? { year } : {}),
     ...(doi ? { doi } : {}),
     sections,
+    ...(repositories.length ? { repositories } : {}),
     source: { kind: "fetched", note: `Full text from PubMed Central${pmcid ? ` (${pmcid})` : ""}, read in your browser.${license ? ` License: ${license.replace(/\.$/, "")}.` : ""}` },
   };
   return { paper, ...(license ? { license } : {}), ...(pmcid ? { pmcid } : {}) };
