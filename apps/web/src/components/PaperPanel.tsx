@@ -4,7 +4,7 @@ import { parsePlainTextPaper, type PaperCodeFile, type PaperRepository } from "@
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
-import { stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
+import { paragraphsOf, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize, readingLabel } from "../lib/trace.ts";
@@ -131,7 +131,7 @@ export function PaperPanel({ session, className }: { session: Session; className
 
   const placeOf = (t: PaperTarget) => {
     const box = body.current?.querySelector(`[data-read="${CSS.escape(t.key)}"]`);
-    return t.line ? box?.querySelector(`[data-line="${t.line}"]`) : box;
+    return t.line ? box?.querySelector(`[data-line="${t.line}"]`) : ((t.span && box?.querySelector("mark")) ?? box);
   };
   // A verdict's evidence asked to be shown: scroll to it and keep it marked until other evidence
   // is shown, the paper changes or a run starts. The paper effect comes first, so a focus that
@@ -146,20 +146,22 @@ export function PaperPanel({ session, className }: { session: Session; className
     if (!focus) return;
     setPasting(false);
     setMark(focus);
-    const scroll = requestAnimationFrame(() => placeOf(focus)?.scrollIntoView({ behavior: "smooth", block: "center" }));
-    return () => cancelAnimationFrame(scroll);
   }, [session.paperFocus]);
-  // "Wide report" and "Show agents" change this panel's width, which moves every line: a marked place
-  // that was in view stays in view.
+  // Once the mark is on the page: go to it. "Wide report" and "Show agents" change this panel's
+  // width, which moves every line: a marked place that was in view, or on its way there, stays in view.
   useEffect(() => {
     const box = body.current;
     if (!box || !mark) return;
+    placeOf(mark)?.scrollIntoView({ behavior: "smooth", block: "center" });
     let width = box.clientWidth;
     let seen = true;
-    const look = () => {
+    let arrived = false;
+    const look = (e: Event) => {
       if (box.clientWidth !== width) return;
       const [place, view] = [placeOf(mark)?.getBoundingClientRect(), box.getBoundingClientRect()];
-      seen = !!place && place.bottom > view.top && place.top < view.bottom;
+      const inView = !!place && place.bottom > view.top && place.top < view.bottom;
+      arrived ||= inView || e.type === "scrollend";
+      if (arrived) seen = inView;
     };
     const resized = new ResizeObserver(() => {
       if (box.clientWidth === width) return;
@@ -167,9 +169,11 @@ export function PaperPanel({ session, className }: { session: Session; className
       if (seen) placeOf(mark)?.scrollIntoView({ block: "center" });
     });
     box.addEventListener("scroll", look, { passive: true });
+    box.addEventListener("scrollend", look);
     resized.observe(box);
     return () => {
       box.removeEventListener("scroll", look);
+      box.removeEventListener("scrollend", look);
       resized.disconnect();
     };
   }, [mark]);
@@ -394,24 +398,30 @@ export function PaperPanel({ session, className }: { session: Session; className
             )}
             {paper.sections.map((s) => {
               const r = reads.get(`s:${s.id}`);
+              const marked = mark?.key === `s:${s.id}` ? mark : null;
               return (
                 <section
                   key={s.id}
                   data-read={`s:${s.id}`}
                   className={cx(
                     "mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
-                    mark?.key === `s:${s.id}` ? cx("border-warn", MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
+                    marked ? cx("border-warn", !marked.span && MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
                   )}
                 >
                   <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
                     {s.heading}
                     {r && <span className="text-[10.5px] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </h2>
-                  {s.text.split(/\n{2,}/).map((p, i) => (
-                    <p key={i} className="mt-1 text-[12.5px] leading-[19px]">
-                      {p}
-                    </p>
-                  ))}
+                  {paragraphsOf(s.text).map((p) => {
+                    const [from, to] = (marked?.span ?? [0, 0]).map((n) => Math.min(Math.max(n - p.at, 0), p.text.length)) as [number, number];
+                    return (
+                      <p key={p.at} className="mt-1 text-[12.5px] leading-[19px] wrap-anywhere">
+                        {p.text.slice(0, from)}
+                        {to > from && <mark className={cx("box-decoration-clone rounded-sm text-inherit", MARK)}>{p.text.slice(from, to)}</mark>}
+                        {p.text.slice(to)}
+                      </p>
+                    );
+                  })}
                 </section>
               );
             })}

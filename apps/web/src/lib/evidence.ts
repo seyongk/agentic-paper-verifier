@@ -1,9 +1,11 @@
 import { splitSentences, type PaperDocument } from "@apv/core/verifier";
 
-/** A place in the paper panel: a section (`s:<id>`) or a code file (`c:<path>`), with a line. */
+/** A place in the paper panel: a section (`s:<id>`), with the part of its text that is meant, or a code file (`c:<path>`), with a line. */
 export interface PaperTarget {
   key: string;
   line?: number;
+  /** From and to, in characters of the section's text. */
+  span?: [number, number];
 }
 
 /**
@@ -188,15 +190,49 @@ export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null
  * are not there, or are most of a page.
  */
 export function quotedSentences(evidence: string, paper: PaperDocument): string | null {
+  return quotedRange(evidence, paper)?.words ?? null;
+}
+
+/** Where those sentences stand in the section's text, line breaks and all; null when `quotedSentences` is. */
+export function quotedSpan(evidence: string, paper: PaperDocument): [number, number] | null {
+  const found = quotedRange(evidence, paper);
+  if (!found) return null;
+  // `at` counts in the text with every run of white space as one space and none at its ends.
+  const { text, at, words } = found;
+  let start = -1;
+  let seen = 0;
+  for (const part of text.matchAll(/\S+/g)) {
+    if (start < 0 && at < seen + part[0].length) start = part.index + at - seen;
+    if (start >= 0 && at + words.length <= seen + part[0].length) return [start, part.index + at + words.length - seen];
+    seen += part[0].length + 1;
+  }
+  return null;
+}
+
+/** The paragraphs of a section's text, as the panel shows them, each with where it starts. */
+export function paragraphsOf(text: string): Array<{ at: number; text: string }> {
+  const out: Array<{ at: number; text: string }> = [];
+  let at = 0;
+  for (const gap of text.matchAll(/\n{2,}/g)) {
+    out.push({ at, text: text.slice(at, gap.index) });
+    at = gap.index + gap[0].length;
+  }
+  return [...out, { at, text: text.slice(at) }];
+}
+
+/** The fewest whole sentences of the cited section that hold the quote, and where they start in its text with white space collapsed. */
+function quotedRange(evidence: string, paper: PaperDocument): { text: string; at: number; words: string } | null {
   const cited = citedSection(evidence, paper);
   if (!cited) return null;
   // Over line breaks: a text read from a PDF has them inside sentences.
   const all = splitSentences(cited.section.text);
   const words = (from: number, to: number) => all.slice(from, to).join(" ");
   const quote = evidence.slice(cited.end);
-  const written = quote.replace(/\s+/g, " ").replace(/^ ?["“]? ?|["”]? ?$/g, "");
-  const asWritten = written.length > 0 && wholeAt(words(0, all.length), written, 0) >= 0;
-  const holds = (from: number, to: number) => quoteIn(quote, words(from, to)) === true && (!asWritten || wholeAt(words(from, to), written, 0) >= 0);
+  // The fullest reading the paper has: a full stop counts ("5 MHz." is not "5 MHz below"), and so does a
+  // quotation mark of the paper's own. Then without the mark that closes the quotation, then without punctuation.
+  const bare = quote.replace(/\s+/g, " ").replace(/^ ?["“]? ?/, "");
+  const written = [bare.replace(/["”]? ?$/, ""), bare.replace(/ ?["”][ .,;:]*$/, ""), bare.replace(/["”]?[ .,;:]*$/, "")].find((w) => w && wholeAt(words(0, all.length), w, 0) >= 0);
+  const holds = (from: number, to: number) => quoteIn(quote, words(from, to)) === true && (!written || wholeAt(words(from, to), written, 0) >= 0);
   let [start, end] = [0, all.length];
   if (!holds(start, end)) return null;
   for (let low = 1; low < end; ) {
@@ -210,7 +246,7 @@ export function quotedSentences(evidence: string, paper: PaperDocument): string 
     else high = mid - 1;
   }
   const found = words(start, end);
-  return found.length <= 1000 ? found : null;
+  return found.length <= 1000 ? { text: cited.section.text, at: start && words(0, start).length + 1, words: found } : null;
 }
 
 function quoteIn(quote: string, source: string): boolean | null {

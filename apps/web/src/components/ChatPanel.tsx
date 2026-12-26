@@ -3,7 +3,7 @@ import { ArrowUp, Check, ChevronDown, Copy, Crosshair, FileCheck2, Maximize2, Me
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
-import { evidenceQuoteFound, evidenceTarget, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
+import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
@@ -338,11 +338,16 @@ function VerdictRow({ v, paper, opener, grouped = false }: { v: PublishedReport[
           <ul className="space-y-0.5">
             {v.evidence.map((ev, i) => {
               const target = evidenceTarget(ev, paper);
-              const show = target && opener(target);
+              const linked = target && opener(target) !== null;
+              // The sentence is looked for on the click: it takes a search, and few links are pressed.
+              const show = () => {
+                const span = paper && !target?.line ? quotedSpan(ev, paper) : null;
+                if (target) opener(span ? { ...target, span } : target)?.();
+              };
               const found = evidenceQuoteFound(ev, paper);
               return (
                 <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
-                  {show ? (
+                  {linked ? (
                     <button type="button" onClick={show} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
                       <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
                       <span>{ev}</span>
