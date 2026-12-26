@@ -10,7 +10,7 @@ export function shortPurpose(purpose: string, kind: string): string {
 }
 
 /** How a loaded network's agents get their answers, for the consent dialog: only a visitor's
- *  key brings a model. Without one the page's script and rule checks answer, peers included. */
-export function runsOn(mode: "live" | "demo" | "rules"): string {
-  return mode === "live" ? "on your model" : "without an AI model: this page's script and rule checks give the answers";
+ *  key or the shared free model brings a model. Without one the page's script and rule checks answer, peers included. */
+export function runsOn(mode: "live" | "demo" | "rules", shared = false): string {
+  return mode === "live" ? (shared ? "on the shared free model" : "on your model") : "without an AI model: this page's script and rule checks give the answers";
 }

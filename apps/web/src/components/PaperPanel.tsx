@@ -91,7 +91,7 @@ function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: Pape
           </span>
         ))}
       </div>
-      <p className="text-[0.71875rem] leading-[1.0625rem] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files or Jupyter notebooks, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
+      <p className="text-[0.71875rem] leading-[1.0625rem] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files or Jupyter notebooks, up to {MAX_CODE_FILES} files and 100 KB in all. They stay in this page until a live model reads them: its provider then receives what the agents read, through our server if you chose the shared free model.</p>
       {notes.length > 0 && (
         <p role="status" className="text-[0.71875rem] leading-[1.0625rem] text-warn">
           {notes.join(" ")}
@@ -297,7 +297,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       <div ref={body} tabIndex={0} role="region" aria-label="Paper text" className="h-full overflow-y-auto focus-visible:-outline-offset-2!">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[0.75rem] leading-[1.125rem] text-muted">Open a paper by its number, as a PDF, or as pasted text. Without a key, fixed rules check the numbers it reports. With your key, a live model also reads the rest, attached analysis code included.</p>
+            <p className="text-[0.75rem] leading-[1.125rem] text-muted">Open a paper by its number, as a PDF, or as pasted text. Without a key, fixed rules check the numbers it reports. With your key or the shared free model, a live model also reads the rest, attached analysis code included.</p>
             <form
               className="flex flex-wrap items-center gap-1.5"
               onSubmit={(e) => {
@@ -407,7 +407,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                   }}
                   disabled={session.running}
                 />
-                {!!paper.code?.length && session.mode === "rules" && <p className="text-[0.71875rem] leading-[1.0625rem] text-warn">Without a key, the rules look in this code only for a one-sided test or an outlier cutoff. To compare it with the paper step by step, add a key under “Use your own model”.</p>}
+                {!!paper.code?.length && session.mode === "rules" && <p className="text-[0.71875rem] leading-[1.0625rem] text-warn">Without a key, the rules look in this code only for a one-sided test or an outlier cutoff. To compare it with the paper step by step, add a key, or take the shared free model, under “Use your own model”.</p>}
               </div>
             )}
             {paper.sections.map((s) => {

@@ -498,6 +498,19 @@ test("a reader that leaves early stops the provider", async () => {
   assert.ok(r.sent[0]!.signal.aborted && s.state.cut);
 });
 
+test("the shared model's errors read as our Worker words them, and it is asked once when it says so", async () => {
+  const refusal = (body: string, headers: Record<string, string> = {}) => new Response(body, { status: 429, headers });
+  const said = JSON.stringify({ error: { message: "Today's shared free-model allowance is used up. Try again after 00:00 UTC.", type: "shared_free_model" } });
+  const messageOf = (profile: typeof SHARED | typeof OPENROUTER, body: string, headers?: Record<string, string>) =>
+    drain(router(profile, FREE, [refusal(body, headers)]).complete(TURN)).then(() => assert.fail("no error"), (err: unknown) => (err as Error).message);
+  assert.equal(await messageOf(SHARED, said, { "X-Should-Retry": "false" }), "Today's shared free-model allowance is used up. Try again after 00:00 UTC.");
+  // Something in front of the Worker answered: no key was used, so none is blamed.
+  assert.match(await messageOf(OPENROUTER, said, { "X-Should-Retry": "false" }), /^The AI provider at openrouter\.ai .*HTTP 429/);
+  assert.match(await messageOf(SHARED, "<html>Forbidden</html>", { "X-Should-Retry": "false" }), /^The shared free model could not be reached/);
+  // JSON alone is not enough: "HTTP 402" from something in front of the Worker would send the visitor to top up an account that was not used.
+  assert.match(await messageOf(SHARED, '{"message":"Payment required (HTTP 402)"}', { "X-Should-Retry": "false" }), /^The shared free model could not be reached/);
+});
+
 test("a used-up daily free quota is not tried again; a per-minute limit is", async (t) => {
   const refusal = (limit: string) =>
     new Response(JSON.stringify({ error: { message: `Rate limit exceeded: ${limit}.`, code: 429 } }), { status: 429, headers: { "content-type": "application/json", "x-should-retry": "true", "retry-after": "1" } });

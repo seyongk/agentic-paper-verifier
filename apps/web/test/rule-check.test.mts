@@ -168,7 +168,7 @@ openalex = { title: "Retracted", publication_year: 2019, is_retracted: true };
   const { report, verdicts } = await run(p);
   expect(verdicts["R1"] === "contradicted" && /retracted/.test(report.summary), "retracted: R1 contradicted, summary leads with it");
   const critic = await run(p, "Ask the methods critic whether the study design supports the causal claim.");
-  expect(critic.res.status === "completed" && /needs an API key/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic question: answered without calling anything");
+  expect(critic.res.status === "completed" && /with a model\. For a paper of your own, add an API key, or take the shared free model/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic question: answered without calling anything");
   const declined = await run(p, "Verify the key claims of this paper.", false);
   expect(declined.verdicts["R1"] === "unverifiable", "declined OpenAlex consent -> R1 unverifiable");
 }
@@ -298,7 +298,7 @@ openalex = { title: "A completely different study of fish", publication_year: 20
   const pv = await run(p, "Are the reported p values consistent with the test statistics?");
   expect(pv.report !== null, "p-value chip: runs the check");
   const critic = await run(p, "Ask the methods critic whether the study design supports the causal claim.");
-  expect(/needs an API key/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic chip: critic text, nothing called");
+  expect(/with a model\. For a paper of your own, add an API key, or take the shared free model/.test(critic.res.answer) && !critic.events.some((e) => e.type === "tool.called"), "critic chip: critic text, nothing called");
 }
 
 // 15. Round-2 review: negated, conditional and cited statements; labels bound to their result; comment papers; header titles.
@@ -551,7 +551,7 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   const two = await run({ ...withCode, code: [...withCode.code!, { path: "models.R", language: "r", content: "lm(y ~ x)" }] });
   expect(/looked in “analysis\.py” and “models\.R” only/.test(two.res.answer) && /\(“analysis\.py” and “models\.R”\) only for/.test(two.report?.summary ?? ""), "two attached files are listed with “and”");
   const asked = await run(withCode, "Does the analysis code match the Methods?");
-  expect(/add an API key under “Use your own model” to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
+  expect(/add an API key, or take the shared free model, under “Use your own model” to have it read “analysis\.py”/.test(asked.res.answer), `a code question names the attached file (${asked.res.answer.slice(0, 120)})`);
   const bare = await run({ ...parsePlainTextPaper("A note\n\nResults\nIt worked."), code: withCode.code! });
   expect(/to have a live model read the paper and “analysis\.py”\./.test(bare.res.answer), `nothing to recompute: the answer still names the attached file (${bare.res.answer.slice(-90)})`);
   const none = await run(parsePlainTextPaper(head), "Does the analysis code match the Methods?");

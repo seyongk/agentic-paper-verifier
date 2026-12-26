@@ -1,7 +1,7 @@
 import type { JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/core";
 import { DEMO_PAPER } from "./paper.ts";
 import type { PaperDocument } from "@apv/core/verifier";
-import { ruleEffect, ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
+import { ADD_MODEL, ruleEffect, ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
 import { deskAssistant, secondOpinion } from "./second-opinion.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -67,7 +67,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
     return { text: `${r}\n\nI recomputed it in your browser with the statistics tool my site publishes as a sandboxed coded-tool bundle. To check a whole paper, including its code, open it on my site.` };
   }
   if (paperId !== DEMO_PAPER.id) {
-    return { text: "Demo mode replays a scripted model for the demo paper only. Add an API key under “Use your own model” to verify your own paper." };
+    return { text: `Demo mode replays a scripted model for the demo paper only. ${ADD_MODEL.replace(/^a/, "A")} to verify your own paper.` };
   }
   const wantsCritic = /critic|design|causal|confound|control group/i.test(input);
   // An effect size question that names the critic or the design goes to the critic instead.
@@ -102,7 +102,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
     return { text: `Methods Critic, a partner agent site, reviewed the design. Its view is advice from another site, not evidence about this paper:\n\n${r}` };
   }
   if (!/verif|claim|check|p.?value|statistic|code|analysis|report|consistent/i.test(input)) {
-    return { text: "In demo mode I replay one scripted verification of the demo paper. Try “Verify the key claims of this paper.”, or add an API key to ask anything." };
+    return { text: `In demo mode I replay one scripted verification of the demo paper. Try “Verify the key claims of this paper.”, or ${ADD_MODEL} to ask anything.` };
   }
   if (step === 0) return { toolCalls: [{ id: id("extract"), name: "claim_extractor", arguments: { focus: "all central claims, especially reported statistics, sample descriptions and the analysis" } }] };
   const claims = lastToolText(after, "extract");
@@ -400,7 +400,7 @@ export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPo
       case "caller":
         return caller(req);
       default:
-        return deskAssistant(req) ?? { text: "This agent has no scripted demo replies. Add an API key to run it live." };
+        return deskAssistant(req) ?? { text: `This agent has no scripted demo replies. ${ADD_MODEL.replace(/^a/, "A")} to run it live.` };
     }
   };
 }

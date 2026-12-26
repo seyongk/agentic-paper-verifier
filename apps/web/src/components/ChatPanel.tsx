@@ -10,7 +10,7 @@ import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { foldsToOneLine, groupVerdicts, headline, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { reportText, type ReportOrigin } from "../lib/report-text.ts";
-import { nextQuestions, sampleQuestions } from "../lib/samples.ts";
+import { nextQuestions, sampleQuestions, sharedCost } from "../lib/samples.ts";
 import { besideLine, sidesLine, sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
@@ -57,7 +57,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
   const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
   const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
   const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
-  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, session.mode === "rules"), [network, session.paper, session.mode]);
+  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, { rules: session.mode === "rules", shared: session.sharedModel }), [network, session.paper, session.mode, session.sharedModel]);
 
   const otherPaper = askedAboutAnotherPaper(chat, session.paper?.id);
   const next = chat.length > 0 && !running && !pasting && !otherPaper ? nextQuestions(samples, chat, session.paper?.id) : [];
@@ -113,7 +113,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               )}
             </p>
             {!pasting && (
-              <Suggestions questions={samples} ask={session.send} disabled={running || !network} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : undefined}>
+              <Suggestions questions={samples} ask={session.send} disabled={running || !network} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : session.sharedModel ? sharedCost(samples[0]) : undefined}>
                 {session.paper?.id === DEMO_PAPER.id && (
                   // The sample paper is made up; one click away, the same agents check published numbers without a key.
                   <button
@@ -125,7 +125,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
                     <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
                     <span className="flex-1">
                       <span className="block text-[0.78125rem] leading-[1.125rem] font-medium text-accent">Or check a real published paper</span>
-                      <span className="block text-[0.71875rem] leading-4 text-pretty text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
+                      <span className="block text-[0.71875rem] leading-4 text-pretty text-muted">{session.mode === "live" ? "The same agents on published numbers." : "The same agents on published numbers, by fixed rules. No key needed."}</span>
                     </span>
                   </button>
                 )}

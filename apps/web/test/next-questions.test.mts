@@ -23,6 +23,9 @@ test("after the whole check, the questions to other sites are offered", () => {
 
 test("a question without an answer, or asked about another paper or by another site, is offered", () => {
   assert.deepEqual(nextQuestions(samples, answered(samples[1]!), "p"), [whole, critic], "the whole check first");
+  // On the shared free model the code question stands first in the list; the whole check still leads what comes next.
+  const code = "Does the analysis code match what the Methods section says?";
+  assert.deepEqual(nextQuestions([code, ...samples], answered(code), "p"), [whole, critic]);
   assert.equal(nextQuestions(samples, [entry("user", whole), entry("error", "Stopped.")], "p")[0], whole);
   assert.deepEqual(nextQuestions(samples, [entry("user", desk), entry("error", "Stopped.")], "p"), [desk, whole], "the stopped one first");
   assert.equal(nextQuestions(samples, answered(whole), "another")[0], whole);

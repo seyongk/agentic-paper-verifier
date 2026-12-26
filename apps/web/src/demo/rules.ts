@@ -55,8 +55,11 @@ const REFERENCES_ID = "R2";
 
 const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten|report/i;
 
+/** Both ways are behind that one line of the page. */
+export const ADD_MODEL = "add an API key, or take the shared free model, under “Use your own model”";
+
 const CRITIC_NEEDS_MODEL =
-  "Methods Critic, the partner site, reads a study design with a model, so it needs an API key for a pasted paper. Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.";
+  `Methods Critic, the partner site, reads a study design with a model. For a paper of your own, ${ADD_MODEL}. Without a model I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.`;
 
 /** The attached code files, quoted and listed ("“a.py” and “b.R”"); "" when the paper has none. */
 const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "conjunction" }).format((paper.code ?? []).map((f) => `“${f.path}”`));
@@ -64,13 +67,13 @@ const codeNames = (paper: PaperDocument) => new Intl.ListFormat("en", { type: "c
 function codeNeedsModel(paper: PaperDocument): string {
   const names = codeNames(paper);
   const why = names
-    ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: add an API key under “Use your own model” to have it read ${names}.`
+    ? `Without a key, verifying the paper compares ${names} with the paper only for test direction and outlier cutoffs; anything else about the code needs a live model: ${ADD_MODEL} to have it read ${names}.`
     : "Comparing analysis code with the Methods section needs a live model, and this paper has no code attached (Paste can attach analysis files).";
-  return `${why} Without a key I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.`;
+  return `${why} Without a model I can run the rule-based check: ask me to verify the paper, and I will recompute its reported test results, ratios with confidence intervals, percentages and means and look up its DOI.`;
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), odds, hazard and risk ratios printed with their confidence interval, percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. In a paper opened from PubMed Central I read the tables too. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
+  `Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), odds, hazard and risk ratios printed with their confidence interval, percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. In a paper opened from PubMed Central I read the tables too. Try “Verify the key claims of this paper.”, or ${ADD_MODEL} to ask anything.`;
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -177,7 +180,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     if (claims.every((c) => c.kind !== "quantitative") && !paper.doi && !codeFindings(paper, mention).length) {
       if (cov.total) return { text: `I could not read the part of the paper that prints its ${plural(cov.total, "number")} to check, in ${new Intl.ListFormat("en", { type: "conjunction" }).format(cov.unchecked)}, so nothing was checked. Ask me again to repeat the check.` };
       return {
-        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no ratio printed with its confidence interval (such as “OR = 1.90, 95% CI 1.14–3.16”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key under “Use your own model” to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
+        text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no ratio printed with its confidence interval (such as “OR = 1.90, 95% CI 1.14–3.16”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. ${ADD_MODEL.replace(/^a/, "A")} to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
     }
     return { toolCalls: [{ id: id("verify"), name: "evidence_verifier", arguments: { claims: claimsText } }] };
@@ -213,7 +216,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith(NOT_PUBLISHED) ? published : published.startsWith("Error") ? `${NOT_PUBLISHED} ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
-    `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: add an API key under “Use your own model”.`,
+    `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: ${ADD_MODEL}.`,
   ];
   return { text: parts.filter(Boolean).join(" ") };
 }

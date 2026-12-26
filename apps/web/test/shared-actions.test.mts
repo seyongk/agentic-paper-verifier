@@ -14,7 +14,7 @@ import { REAL_PAPER } from "../src/demo/real-paper.ts";
 import { besideF } from "../src/demo/rules.ts";
 import { createDemoPolicy } from "../src/demo/script.ts";
 import { agreedP } from "../src/demo/second-opinion.ts";
-import { sampleQuestions } from "../src/lib/samples.ts";
+import { sampleQuestions, sharedCost } from "../src/lib/samples.ts";
 import { deriveTrace, logRows, netKey } from "../src/lib/trace.ts";
 
 const DESK = "https://desk.example";
@@ -358,9 +358,18 @@ test("a paper that prints an odd result is offered a second opinion on it, and t
   assert.deepEqual(offered.filter((q) => /\d/.test(q)), ["Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049."]);
   // Without a key, a question that only a model can answer is a dead end, so it is not suggested.
   assert.ok(offered.some((q) => /methods critic/.test(q)) && offered.some((q) => /analysis code/.test(q)));
-  assert.deepEqual(sampleQuestions(listed, REAL_PAPER, true), ["Verify the key claims of this paper.", "Are the reported p values consistent with the test statistics?", offered.at(-1)]);
+  assert.deepEqual(sampleQuestions(listed, REAL_PAPER, { rules: true }), ["Verify the key claims of this paper.", "Are the reported p values consistent with the test statistics?", offered.at(-1)]);
   const withCode = { ...REAL_PAPER, code: [{ path: "a.R", content: "t.test(x, y)" }] } as unknown as PaperDocument;
-  assert.ok(sampleQuestions(listed, withCode, true).includes("Does the analysis code match what the Methods section says?"));
+  assert.ok(sampleQuestions(listed, withCode, { rules: true }).includes("Does the analysis code match what the Methods section says?"));
+  // On the shared free model the code question, which takes few of its requests, leads when there is code.
+  assert.equal(sampleQuestions(listed, REAL_PAPER, { shared: true })[0], listed[0]);
+  for (const paper of [withCode, DEMO_PAPER]) {
+    const shared = sampleQuestions(listed, paper, { shared: true });
+    assert.equal(shared[0], "Does the analysis code match what the Methods section says?");
+    assert.deepEqual([...shared].sort(), [...sampleQuestions(listed, paper)].sort());
+  }
+  assert.match(sharedCost(listed[2]), /^Usually 3 to 5/);
+  assert.match(sharedCost(listed[0]), /^About 18/);
   const results = REAL_PAPER.sections.find((s) => s.id === "results")!.text;
   const { res, sent } = await second(offered.at(-1)!, { paper: REAL_PAPER });
   const text = (sent[0] as { text: string }).text;

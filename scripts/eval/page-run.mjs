@@ -92,7 +92,7 @@ async function ask(dir) {
   await page.goto(opt.site, { waitUntil: "networkidle" });
   const text = readFileSync(join(dir, "paper.txt"), "utf8");
   await page.getByRole("button", { name: "Paste", exact: true }).click();
-  await page.getByLabel("Paper text").fill(text);
+  await page.getByRole("textbox", { name: "Paper text" }).fill(text);
   await page.getByLabel("Paper title").fill(text.split("\n")[0].slice(0, 200));
   await page.locator("input[type=file][multiple]").setInputFiles(readdirSync(join(dir, "code")).sort().map((f) => join(dir, "code", f)));
   await page.waitForTimeout(500);

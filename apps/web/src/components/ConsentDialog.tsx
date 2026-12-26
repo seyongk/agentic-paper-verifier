@@ -49,7 +49,7 @@ export function ConsentDialog({ session }: { session: Session }) {
   // What the other site's agents, and through them its shared tools, will read.
   const { request: sent, ...rest } = (request.kind === "peer_network" ? (request.detail ?? {}) : {}) as { request?: unknown };
   const detail = typeof sent === "string" ? rest : request.detail;
-  const told = (text: string) => text.replace("{runs}", runsOn(session.runMode));
+  const told = (text: string) => text.replace("{runs}", runsOn(session.runMode, session.sharedModel));
   const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
   // The second click of a double click lands on the next request.
   const onClick = (...decision: Parameters<typeof answer>) => (e: MouseEvent) => {

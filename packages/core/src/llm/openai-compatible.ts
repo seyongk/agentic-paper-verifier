@@ -127,6 +127,9 @@ function unreachable(host: string): string {
   return `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
 }
 
+const SHARED_UNREACHABLE =
+  "The shared free model could not be reached; the network may be down. Try again, or open “Change your model or key”: “Stop using it” brings back what you had before, your own key or the checks that need no model.";
+
 /** The provider's own words in an error body, or the whole body when it has no such field. */
 function errorWords(body: string): string {
   try {
@@ -142,6 +145,17 @@ function errorWords(body: string): string {
     /* plain-text error body */
   }
   return body.trim();
+}
+
+/** The sentence our Worker (apps/free-model) answers an error with, which it marks as its own. When something in front of it answered, the visitor's key, which was not used, is not to blame. */
+function sharedModelWords(body: string): string {
+  try {
+    const { error } = JSON.parse(body) as { error?: { type?: unknown; message?: unknown } };
+    if (error?.type === "shared_free_model" && typeof error.message === "string") return closed(error.message);
+  } catch {
+    /* an HTML page, say */
+  }
+  return SHARED_UNREACHABLE;
 }
 
 function providerMessage(status: number, host: string, body: string): string {
@@ -424,7 +438,7 @@ export class OpenAICompatibleRouter implements LlmRouter {
         if (signal.aborted) throw signal.reason ?? err;
         if (giveUp.signal.aborted) throw new StreamDropped(`The AI provider at ${host} did not answer within ${HEAD_MS / 1000} s.`);
         // Headers that came mean the connection worked and the key was not refused out of sight.
-        reason = answered ? `The connection to the AI provider at ${host} dropped while it was answering.` : unreachable(host);
+        reason = answered ? `The connection to the AI provider at ${host} dropped while it was answering.` : this.profile.provider === "publisher" ? SHARED_UNREACHABLE : unreachable(host);
         if (retry >= maxRetries) throw new RuntimeError("model_error", reason, this.origin);
         wait = retryWait(null, retry)!;
         yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
@@ -435,7 +449,8 @@ export class OpenAICompatibleRouter implements LlmRouter {
       }
       if (res.ok) break;
       const text = whole ?? "";
-      reason = providerMessage(res.status, host, text);
+      // The shared free model's own words say what the visitor can do; "the provider at <our Worker>" would not.
+      reason = this.profile.provider === "publisher" ? sharedModelWords(text) : providerMessage(res.status, host, text);
       // An error whose body never ended can hold the reason not to try again, such as the daily quota.
       wait = retry < maxRetries && !giveUp.signal.aborted && shouldRetry(res, text) ? retryWait(res, retry) : null;
       // A model the site pays for has no key of the visitor's to check.

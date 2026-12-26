@@ -6,6 +6,11 @@ import { smallestExplained } from "../demo/second-opinion.ts";
 
 const NOT_BODY = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:abstract|references|bibliography)$/i;
 
+const CODE = /\bcode\b/i;
+
+/** What the first question costs on the shared free model, whose requests are few. */
+export const sharedCost = (question: string | undefined) => (question && CODE.test(question) ? "Usually 3 to 5 requests to the shared model, 1 to 2 minutes" : "About 18 requests to the shared model, several minutes");
+
 function check(t: ReportedTest): PCheckResult | null {
   try {
     return checkReportedP(t);
@@ -21,8 +26,11 @@ function check(t: ReportedTest): PCheckResult | null {
  * one-tailed test and no correction for several tests explains; one that crosses .05 comes first.
  * Under the fixed rules (`rules`: no key) the two questions they can only answer with "add a key" are left out:
  * the partner's review of the design, and the code against the Methods when no code is attached.
+ * On the shared free model (`shared`) the code question leads when the paper has code: it needs a model, and it
+ * usually takes 3 to 5 of the day's few requests where a check of the whole paper takes about 18.
  */
-export function sampleQuestions(listed: string[], paper: PaperDocument | null, rules = false): string[] {
+export function sampleQuestions(listed: string[], paper: PaperDocument | null, { rules = false, shared = false } = {}): string[] {
+  if (shared && paper?.code?.length) listed = listed.toSorted((a, b) => Number(CODE.test(b)) - Number(CODE.test(a)));
   if (!paper || paper.id === DEMO_PAPER.id) return listed;
   const odd = paper.sections
     .filter((s) => !NOT_BODY.test(s.heading.trim()))
@@ -30,7 +38,7 @@ export function sampleQuestions(listed: string[], paper: PaperDocument | null, r
     .map((t) => ({ t, r: check(t) }))
     .filter(({ t, r }) => r && !r.consistent && Number(t.reportedP) < smallestExplained(t, r.pRange[0]) && !fitsOneTailed(t, r.pRange));
   const pick = odd.find(({ r }) => r!.decisionError) ?? odd[0];
-  const needsKey = (q: string) => rules && (/methods critic/i.test(q) || (/\bcode\b/i.test(q) && !paper.code?.length));
+  const needsKey = (q: string) => rules && (/methods critic/i.test(q) || (CODE.test(q) && !paper.code?.length));
   return [...listed.filter((q) => !/\d/.test(q) && !needsKey(q)), ...(pick ? [`Ask Replication Desk for a second opinion on ${pick.t.text}.`] : [])];
 }
 
@@ -43,7 +51,8 @@ export function nextQuestions(samples: string[], chat: ChatEntry[], paperId: str
   const own = chat.filter((c) => !c.caller);
   const answered = new Set(own.filter((c, i) => c.role === "user" && c.paperId === paperId && own[i + 1]?.role === "assistant").map((c) => c.text));
   const last = own.findLast((c) => c.role === "user")?.text;
-  const rank = (q: string) => (q === last ? -1 : q === samples[0] ? 0 : /^Ask (?:the methods critic|Replication Desk)\b/.test(q) ? 1 : 2);
+  const whole = samples.find((q) => !CODE.test(q)); // On the shared model the code question stands before it.
+  const rank = (q: string) => (q === last ? -1 : q === whole ? 0 : /^Ask (?:the methods critic|Replication Desk)\b/.test(q) ? 1 : 2);
   return samples
     .filter((q) => !answered.has(q))
     .sort((a, b) => rank(a) - rank(b))

@@ -51,6 +51,8 @@ It is for authors who want to check their paper and scripts before they submit, 
 2. Press the last suggested question. This page recomputes a published F test and asks whether it may contact Replication Desk, a site another team built.
 3. Press "Allow once". Replication Desk checks the same sentence on its own page, and both sites get p = .058, not the printed .049. Replication Desk warns that the result may no longer be significant. Our page also reads the Wilks' Λ in that sentence, which does fit the printed p, so the F may be the misprint. Two answers side by side show the reviewer what to ask.
 
+To see the agents on a live model, reload the page, press "Use a live model without a key", then "Use the shared free model", and ask the first question. It compares the sample paper's script with its Methods in 1 to 2 minutes. All visitors share 44 requests a day, and one comparison usually takes 3 to 5.
+
 [This link](https://agentic-paper-verifier.pages.dev/?spec-checks) runs eight checks from the specification in your browser, against stand-in sites: what a partner site never receives (your model key, private fields) and what gets stopped (an invalid network, a call cycle, an over-budget request, a blocked site, a declined call, a changed tool bundle).
 
 ## Does it work?
@@ -66,7 +68,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 
 ## Why an agentic website
 
-- **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours.
+- **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper text goes through our relay to OpenRouter.
 - **It asks before an agent contacts an outside site, tool or database.** Nothing is sent to Replication Desk, to our second agent site Methods Critic, to the OpenAlex catalogue or to our effect size MCP server until you agree.
 - **It works with sites we did not write.** On 26 December 2026 our runtime could fetch and validate a network from 327 of the 335 entries of the specification's site list. Replication Desk is one that our agents call.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
@@ -77,7 +79,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 - **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. Our second site, Methods Critic, runs on the specification's reference runtime and passes too. We ran both checks without a model key, so their one real-model request was skipped. The manifest, network definition and tool bundle are public files that any origin can read.
 - **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, gives other sites' agents no credentials, and keeps private context from them unless a rule names the field.
 - **Sandboxed code from other sites.** A site's tool bundle is checked against its digest when it publishes one, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and string evaluation.
-- **Almost no server.** React, Vite and React Flow on Cloudflare Pages. Server code is two small Cloudflare Workers: the stateless MCP server and an optional relay for a shared free model, now switched off.
+- **Almost no server.** React, Vite and React Flow on Cloudflare Pages. Server code is two small Cloudflare Workers: the stateless MCP server and a relay to a shared free model. The relay counts requests and stores no text; the model's provider may keep it.
 
 ## Challenges we ran into
 
@@ -90,7 +92,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 - Besides the 72 places we watched, the answers made 30 other definite claims. Two judge models agreed with 17 of them. Neither is independent of the test (one had checked it, the other is from the family that wrote it), and no person has checked any.
 - Planted differences are probably easier to find than real ones, and the test had one free model, one run per paper and no other method for comparison.
 - The keyless rules read tables only in papers opened from PubMed Central, and only results whose columns show which p belongs to which test.
-- Without a key, fixed rules or a script take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
+- Without a key or the shared free model, fixed rules or a script take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
 
 ## What we learned
 

@@ -12,9 +12,11 @@ The site follows the
 [Worldwide Agentic Web MVP specification](https://github.com/cognizant-ai-labs/agentic-web/blob/main/docs/worldwide_agentic_web_mvp_spec.md)
 and was built for the Open Agentic Web Challenge. It publishes its agent network as JSON and
 runs it in the browser with a TypeScript runtime (`packages/core`). The visitor chooses the
-model and brings the key, so the site pays for no model calls. Its only server code is the
-stateless Effect Size MCP server, whose tools take only the numbers they are asked to check
-and whose code stores nothing.
+model and brings the key. A visitor without one can take a shared free model, limited per day.
+The server code is two small Cloudflare Workers: the stateless Effect Size MCP server, whose
+tools take only the numbers they are asked to check and whose code stores nothing, and the relay
+to the shared free model, which stores the day's request counts, by a hash of the visitor's
+network address, and no text.
 
 A Verification Lead plans the check and delegates to four agents:
 
@@ -45,13 +47,14 @@ tool runs on that site's page, in a hidden frame, and its agent runs here. The p
 visitor before an agent loads a partner network, connects to or calls the MCP server, or
 looks up a DOI on OpenAlex.
 
-The site offers three ways to run:
+The site offers four ways to run:
 
 | Paper | Key | What runs |
 | - | - | - |
 | The sample paper (fictional, with planted errors) | none | A scripted replay of the model's part (tool choices and wording); the tools, consent prompts and limits are real |
 | A pasted paper | none | A rule-based check: reported test results, ratios with their confidence intervals, percentages and means recomputed, an eta squared after an F test checked on the Effect Size MCP server if allowed, and the DOI looked up |
 | The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
+| The sample or a pasted paper | none | The agents on the shared free model (NVIDIA Nemotron 3.5 Super on OpenRouter): 44 requests a day for all visitors, 24 for one network address; a comparison of code and Methods usually takes 3 to 5, a check of a whole paper about 18 |
 
 On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Mozilla's pdf.js
 (up to 25 MB and 200 pages; a scanned PDF without a text layer gives nothing, and text in
@@ -189,7 +192,7 @@ origin trial. Agents and registries find all of this in
 | `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, tests in `test/` |
 | `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin, built on the specification's reference runtime |
 | `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
-| `apps/free-model` | A rate-limited free-model endpoint, a Cloudflare Worker the model settings offer when it is switched on |
+| `apps/free-model` | The relay to the shared free model, a Cloudflare Worker that adds the site's key and limits use per day and visitor |
 | `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |
 | `scripts/build-coded-tools.mjs` | Builds `verifier-tools.js` and its integrity hash from the statistics code |
 | `scripts/eval` | Draws papers with public code, runs one reader of the code comparison on them and scores the stored answers |
@@ -202,7 +205,8 @@ origin trial. Agents and registries find all of this in
 - **The page:** a Content Security Policy allows only the site's own scripts in the page.
   Coded-tool bundles, this site's or another site's, run only in the sandboxed worker.
 - **Pasted papers:** the text, an opened PDF and any attached code files stay in the page; this
-  site does not upload them. The model provider receives what the agents read. A partner network runs in this
+  site does not store them. The model provider receives what the agents read; with the shared free
+  model it passes through our Worker, and OpenRouter's free models may keep it, which the page says before the visitor chooses. A partner network runs in this
   page on the same model, so its site only serves the network's files; any other contact from the
   run needs the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
   Opening a paper by PMCID or DOI sends that identifier to NCBI, without cookies

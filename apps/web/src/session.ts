@@ -185,6 +185,7 @@ export function useSession() {
     });
   }, []);
 
+  const sharedModel = settings.provider === "publisher" && !!apiKey;
   const liveModel = settings.model || presetOf(settings.provider).model;
   const makeRouter = useCallback((runMode: RunMode): LlmRouter => {
     if (!apiKey) {
@@ -200,12 +201,12 @@ export function useSession() {
       apiKey,
     };
     // The shared free model takes no key: the Worker adds the site's own, so none is sent from here.
-    if (settings.provider === "publisher") {
+    if (sharedModel) {
       const { apiKey: _none, ...shared } = profile;
       return new OpenAICompatibleRouter({ ...shared, mode: "default" }, { keyRequired: false });
     }
     return settings.provider === "anthropic" ? new AnthropicRouter(profile) : new OpenAICompatibleRouter(profile);
-  }, [apiKey, settings, liveModel]);
+  }, [apiKey, settings, sharedModel, liveModel]);
 
   /** Use the shared free model for this visit only: nothing is saved, so a reload is back to the keyless modes. */
   const useSharedModel = useCallback((model: string) => {
@@ -252,14 +253,23 @@ export function useSession() {
       if (running) return;
       // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
       const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
-      setRunMode(runMode);
       const runPaper = paperRef.current;
-      runPaperRef.current = runPaper;
-      setCheckedPaper(runPaper);
       const paperId = runPaper?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
+      const question: ChatEntry = { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...(paperId ? { paperId } : {}), ...caller };
+      let router: LlmRouter;
+      try {
+        router = makeRouter(runMode);
+      } catch {
+        const text = `“${settings.baseUrl}” is not an address that a model can be asked at. Under “Change your model or key”, correct the base URL, paste your key again and press “Save key”.`;
+        setChat((c) => [...c, question, { id: crypto.randomUUID(), role: "error", text, ...caller }]);
+        return;
+      }
+      setRunMode(runMode);
+      runPaperRef.current = runPaper;
+      setCheckedPaper(runPaper);
       const history = chatHistory(chat, caller.caller);
-      setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...(paperId ? { paperId } : {}), ...caller }]);
+      setChat((c) => [...c, question]);
       buffer.reset();
       reportRef.current = null;
       setReport(null);
@@ -270,7 +280,7 @@ export function useSession() {
       const runtime = new AgentRuntime(
         {
           pageOrigin: opts.pageOrigin ?? location.origin,
-          router: makeRouter(runMode),
+          router,
           consent: consentHandler,
           // A live model takes seconds per call and a full check makes many calls (a free model
           // used up 180 s before the report), so live runs get the runtime's longest budget. The
@@ -299,7 +309,7 @@ export function useSession() {
           }
           setChat((c) => [...c, entry]);
         } else {
-          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...(result.status === "aborted" && { stopped: true as const }), ...caller }]);
+          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error, sharedModel), ...(result.status === "aborted" && { stopped: true as const }), ...caller }]);
         }
       } finally {
         setRunning(false);
@@ -312,7 +322,7 @@ export function useSession() {
         });
       }
     },
-    [running, mode, liveModel, chat, buffer, makeRouter, consentHandler, actions, site, userLinks, consentMemory],
+    [running, mode, liveModel, sharedModel, settings.baseUrl, chat, buffer, makeRouter, consentHandler, actions, site, userLinks, consentMemory],
   );
 
   const send = useCallback(
@@ -340,6 +350,7 @@ export function useSession() {
     mode,
     runMode,
     saveKey,
+    sharedModel,
     useSharedModel,
     forgetKey,
     userLinks,
@@ -362,7 +373,7 @@ export function useSession() {
 
 export type Session = ReturnType<typeof useSession>;
 
-function explain(error: RuntimeErrorInfo | undefined): string {
+function explain(error: RuntimeErrorInfo | undefined, shared: boolean): string {
   if (!error) return "The run stopped without an answer.";
   switch (error.code) {
     case "missing_key":
@@ -372,7 +383,7 @@ function explain(error: RuntimeErrorInfo | undefined): string {
     case "limit_exceeded":
       return `The run hit a safety limit: ${error.message}`;
     default:
-      // A key whose account has no credit (HTTP 402): the visitor can still try the sample without it.
-      return /\(HTTP 402\)/.test(error.message) ? `${error.message} Add credit, or remove the key to use the Zero-Key Demo on the sample paper.` : error.message;
+      // A key whose account has no credit (HTTP 402): the visitor can still try the sample without it. The shared model uses no key of theirs.
+      return !shared && /\(HTTP 402\)/.test(error.message) ? `${error.message} Add credit, or remove the key to use the Zero-Key Demo on the sample paper.` : error.message;
   }
 }

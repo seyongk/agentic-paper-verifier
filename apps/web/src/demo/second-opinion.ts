@@ -1,7 +1,7 @@
 import type { JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
 import { findReportedTests, sentenceAround, type PaperDocument, type ReportedTest } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./paper.ts";
-import { besideF, fitsOneTailed, LAMBDA_FITS_P } from "./rules.ts";
+import { ADD_MODEL, besideF, fitsOneTailed, LAMBDA_FITS_P } from "./rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 // A second opinion on one printed test result from Replication Desk, a site of another team,
@@ -142,7 +142,7 @@ export function deskAssistant(req: ModelRequest): ScriptedTurn | null {
   const { input, after } = turnMessages(req);
   const system = req.messages[0]?.role === "system" ? req.messages[0].content : "";
   if (!system.includes("Replication Desk")) return null;
-  if (!input.startsWith(ASK)) return { text: "Without a key, this page has replies for one kind of request to Replication Desk only. Add an API key to run its agent live." };
+  if (!input.startsWith(ASK)) return { text: `Without a model, this page has replies for one kind of request to Replication Desk only. ${ADD_MODEL.replace(/^a/, "A")} to run its agent live.` };
   if (!offers(req, (n) => n === PASSAGE_TOOL)) return { text: "My site's checking tool could not be reached from this page, so I checked nothing." };
   if (stepOf(after) === 0) return { toolCalls: [{ id: id("passage"), name: PASSAGE_TOOL, arguments: { text: input.slice(ASK.length) } }] };
   const r = result(after, "passage");

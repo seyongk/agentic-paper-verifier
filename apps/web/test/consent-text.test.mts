@@ -23,6 +23,7 @@ test("other purposes keep their destination and their whole sentence", () => {
 
 test("without a key the dialog does not say a model runs the loaded network", () => {
   assert.equal(runsOn("live"), "on your model");
+  assert.equal(runsOn("live", true), "on the shared free model");
   for (const mode of ["demo", "rules"] as const) {
     assert.match(runsOn(mode), /^without an AI model/);
     assert.doesNotMatch(runsOn(mode), /your model/);
