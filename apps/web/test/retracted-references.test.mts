@@ -258,7 +258,7 @@ test("the paper's own record: replaced is left to the reader, withdrawn counts l
 });
 
 test("the searches ask for what OpenAlex leaves out of a list by default", async () => {
-  // Since December 2026 a list has no retracted works, unless a filter names them, and never those of the expansion corpus.
+  // A list has no retracted works, unless a filter names them (documentation read on 2026-12-26), and never those of the expansion corpus.
   const byTitle = openalex({ results: [] }, found(0));
   await byTitle.look({ title: "Effects of practice on recall in adults" });
   assert.match(byTitle.asked[0]!, /[?&]include_pulled=true(&|$)/);
