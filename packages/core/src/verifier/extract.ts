@@ -304,7 +304,7 @@ const PROC = String.raw`(?:corrections?|adjustments?|procedures?|methods?|tests?
 // What a family of tests is: "multiple comparisons", "multiplicity of testing", "the number of tests performed". The
 // words after it must not make it something else ("multiple confounders", "tests per participant", "comparisons
 // participants made"), so a quote never stops just before them.
-const FAMILY = String.raw`(?:multiple\s{1,3}(?:comparisons?|testing|tests|hypothes[ie]s|outcomes|endpoints|analyses|contrasts)|multiplicity(?:\s{1,3}of\s{1,3}(?:testing|tests|comparisons|endpoints|outcomes|hypothes[ie]s|analyses))?|number\s{1,3}of\s{1,3}(?:statistical\s{1,3})?(?:tests|comparisons|contrasts|outcomes|analyses|endpoints|hypotheses))(?=\s*(?:[.,;:()]|$)|\s{1,3}(?:was|were|is|are|and|using|with|by|via|performed|conducted|run|carried|reported|in\s{1,3}(?:this|the|each|all)|across|within\s{1,3}(?:each|the)\s{1,3}(?:family|study|analysis))\b)`;
+const FAMILY = String.raw`(?:multiple\s{1,3}(?:comparisons?|testing|tests|hypothes[ie]s|outcomes|endpoints|analyses|contrasts)|multiplicity(?:\s{1,3}of\s{1,3}(?:testing|tests|comparisons|endpoints|outcomes|hypothes[ie]s|analyses))?|number\s{1,3}of\s{1,3}(?:statistical\s{1,3})?(?:tests|comparisons|contrasts|outcomes|analyses|endpoints|hypotheses))(?=\s*(?:[.,;:()]|$)|\s{1,3}(?:was|were|is|are|and|or|but|because|since|as|given|due|so|unless|except|when|where|if|although|though|while|whereas|using|with|by|via|performed|conducted|run|carried|reported|in\s{1,3}(?:this|the|each|all)|across|within\s{1,3}(?:each|the)\s{1,3}(?:family|study|analysis))\b)`;
 /**
  * Words that can describe a correction of p values for multiple comparisons: Bonferroni, false
  * discovery rate, familywise error, a correction or post hoc procedure named with a noun that
@@ -317,7 +317,8 @@ const FAMILY = String.raw`(?:multiple\s{1,3}(?:comparisons?|testing|tests|hypoth
  * never says they do. So an extra match costs only a verdict. The pattern still skips covariate
  * wording ("adjusted for multiple confounders", "BMI-adjusted p values", "Holm (2015) adjusted
  * scores"), so those results keep their strong verdict. A surname alone ("Holm and Larsen
- * (2018)") and Greenhouse–Geisser do not match; "no Bonferroni correction" does.
+ * (2018)") and Greenhouse–Geisser do not match; "no Bonferroni correction" does (see
+ * `correctionWords`).
  */
 export const CORRECTION_EVIDENCE = new RegExp(
   [
@@ -331,6 +332,28 @@ export const CORRECTION_EVIDENCE = new RegExp(
   ].join("|"),
   "i",
 );
+
+// The words right before a correction's that deny it: "no formal", "were not", "did not apply any".
+const DENIED = new RegExp(
+  String.raw`(?:(?<![A-Za-z])(?:no|not|without)|n['’]t)\s{1,3}(?:(?:been|any|an?|the|formal(?:ly)?|further|additional(?:ly)?|specific(?:ally)?|explicit(?:ly)?|statistical(?:ly)?|appl(?:y|ied)|ma[dk]e|perform(?:ed)?|used?|conduct(?:ed)?|implement(?:ed)?|include)\s{1,3}){0,5}$`,
+  "i",
+);
+
+/**
+ * The first words in `text` that can describe a correction for multiple comparisons
+ * (CORRECTION_EVIDENCE) and that no "no" or "not" stands right before; where there are only such
+ * words, the first of them together with the "no" or "not", and `denied`. That is a hint for which sentence to quote and what to
+ * ask about it. It never decides a verdict: "not adjusted" can hold for some of the results only.
+ */
+export function correctionWords(text: string): { words: string; index: number; denied: boolean } | null {
+  let first: { words: string; index: number; denied: boolean } | null = null;
+  for (const m of text.matchAll(new RegExp(CORRECTION_EVIDENCE.source, "gi"))) {
+    const no = DENIED.exec(text.slice(Math.max(0, m.index - 80), m.index))?.[0];
+    if (no === undefined) return { words: m[0], index: m.index, denied: false };
+    first ??= { words: no + m[0], index: m.index - no.length, denied: true };
+  }
+  return first;
+}
 
 /**
  * Wording about a sphericity correction (Greenhouse–Geisser, Huynh–Feldt), which lowers the df
