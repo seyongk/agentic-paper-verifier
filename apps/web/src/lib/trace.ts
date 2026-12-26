@@ -316,14 +316,14 @@ function readData(d: JsonValue, tool: string | null): string {
       if (isObject(d) && d["found"] === false) return hasText(d["note"]) ? flat(d["note"]) : "No record found";
       if (isObject(d) && d["found"] === true) {
         const cited = typeof d["cited_by_count"] === "number" ? `cited ${plural(d["cited_by_count"], "time")}` : null;
-        const retracted = d["is_retracted"] === true ? "retracted" : d["is_retracted"] === false ? "not retracted" : "retraction status unknown";
+        const retracted = d["not_pulled"] === true ? "retracted but not pulled from the record" : d["withdrawn"] === true ? "withdrawn or removed" : d["is_retracted"] === true ? "retracted" : d["is_retracted"] === false ? "not retracted" : "retraction status unknown";
         const fields = [d["venue"], d["year"]].filter((x) => typeof x === "number" || hasText(x));
         const byTitle = d["matched_by"] === "title";
         // Two records share the title, one retracted: neither is shown, only why nothing is known.
         if (byTitle && !hasText(d["title"]) && hasText(d["note"])) return flat(d["note"]);
         const head = hasText(d["title"]) ? `${byTitle ? "Found by title only" : "Found"} “${flat(d["title"])}”` : byTitle ? "Found by title only, a record" : "Found a record";
         const refs = isObject(d["references"]) ? d["references"] : {};
-        const cites = typeof refs["retracted_count"] === "number" && typeof refs["listed"] === "number" ? `OpenAlex marks ${refs["retracted_count"] || "none"} of the ${plural(refs["listed"], "reference")} it lists as retracted` : null;
+        const cites = typeof refs["retracted_count"] === "number" && typeof refs["listed"] === "number" ? `OpenAlex marks ${refs["retracted_count"] || "none"} of the ${plural(refs["listed"], "reference")} it lists as retracted${Array.isArray(refs["not_pulled"]) ? ` and pulled, and ${refs["not_pulled"].length} as retracted but not pulled from the record` : ""}` : null;
         return [head, ...fields, cited, retracted, cites, byTitle ? "may be another work with this title" : null].filter((x) => x !== null).join(", ");
       }
       break;
