@@ -11,7 +11,7 @@ test("a site action's purpose is its first sentence, without the destination", (
   // As the engine builds it (runtime/engine.ts, third_party_fetch).
   const purpose = `${action.description} (website action "${action.name}" contacts https://api.openalex.org)`;
   const short = shortPurpose(purpose, "third_party_fetch");
-  assert.equal(short, "look up the paper's public record on OpenAlex (by DOI or by its exact title): publication year, venue, citation count and retraction status.");
+  assert.equal(short, "look up the paper's public record on OpenAlex (by DOI or by its exact title): publication year, venue, citation count, retraction status and, by DOI, which works it cites are retracted.");
   assert.ok(!short.includes("api.openalex.org"));
 });
 

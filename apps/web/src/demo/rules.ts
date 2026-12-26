@@ -41,6 +41,7 @@ interface Finding {
 }
 
 const RECORD_ID = "R1";
+const REFERENCES_ID = "R2";
 
 const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten|report/i;
 
@@ -165,8 +166,9 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length || failed.length ? "" : "None is contradicted.",
     count(agree, "has printed numbers that agree", "have printed numbers that agree"),
     count(consistent, "is consistent", "are consistent"),
-    count(by("inconclusive").filter((x) => !failed.includes(x)), "needs a reader's judgement", "need a reader's judgement"),
+    count(by("inconclusive").filter((x) => !failed.includes(x) && x !== REFERENCES_ID), "needs a reader's judgement", "need a reader's judgement"),
     count(failed, "check could not run", "checks could not run"),
+    referencesLine(findings),
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
@@ -319,7 +321,7 @@ const CHECK_FAILED = "The check could not run:";
 /** Sections that repeat results from the body rather than report them. */
 const ABSTRACT_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:(?:structured )?abstract|(?:lay |plain language )?summary|highlights|significance statement)\s*$/i;
 /** Marks a result whose reported p fits only the one-tailed p; the synthesis groups them by it. */
-const ONE_TAILED_FIT = "fits the one-tailed p";
+export const ONE_TAILED_FIT = "fits the one-tailed p";
 const num = (v: JsonValue | undefined): number | null => (typeof v === "number" && Number.isFinite(v) ? v : null);
 const fmtP = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
 /** The runtime's message without its "Error from <target>: " prefix; a target may hold "https:" but not ": ". */
@@ -710,12 +712,49 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       );
     }
   }
-  if (paper.doi) findings.push(recordFinding(result(after, "vrecord"), paper));
+  if (paper.doi) findings.push(...recordFindings(result(after, "vrecord"), paper));
   for (const { reads: _, ...f } of code) findings.push(f);
   // A number verdict names its numbers, so the log reads it as the report does: "numbers disagree", not a verdict on the conclusion.
   const numbersOf = new Map(claims.filter((c) => c.kind === "quantitative").map((c) => [c.id, c.numbers]));
   const out = findings.map((f) => (numbersOf.has(f.claim_id) && !formatOnly(f) ? { ...f, checks: numbersOf.get(f.claim_id) } : f));
   return { text: JSON.stringify(out, null, 2) };
+}
+
+/** The record's verdict, and one on the works the paper cites when OpenAlex marks any as retracted. */
+function recordFindings(r: ReturnType<typeof result>, paper: PaperDocument): Finding[] {
+  const record = recordFinding(r, paper);
+  const refs = field(r?.data ?? null, "references") ?? null;
+  const listed = field(refs, "listed");
+  // "unverifiable" is a record that was not found, or one whose title is not this paper's.
+  if (record.status === "unverifiable" || typeof listed !== "number") return [record];
+  const note = field(refs, "note");
+  if (typeof note === "string") return [{ ...record, rationale: `${record.rationale} ${note}` }];
+  const count = Number(field(refs, "retracted_count"));
+  if (count === 0) return [{ ...record, rationale: `${record.rationale} OpenAlex marks none of the ${plural(listed, "reference")} it lists for this paper as retracted.` }];
+  const names = field(refs, "retracted");
+  const works = (Array.isArray(names) ? names : []).slice(0, 3).map((w) => {
+    const [title, year, doi] = [field(w, "title"), field(w, "year"), field(w, "doi")];
+    const about = [year, doi && `doi:${String(doi)}`].filter(Boolean).join(", ");
+    return `${title ? `“${String(title)}”` : "a work without a title"}${about ? ` (${about})` : ""}`;
+  });
+  return [
+    record,
+    {
+      claim_id: REFERENCES_ID,
+      status: "inconclusive",
+      rationale: `OpenAlex marks ${count} of the ${plural(listed, "reference")} it lists for this paper as retracted: ${works.join("; ")}${count > works.length ? `; and ${count - works.length} more` : ""}. A paper can cite a retracted work to discuss it, or from before the retraction, so read what it takes from ${count === 1 ? "it" : "them"}.`,
+      evidence: works.map((w) => `lookup_scholarly_record: cites ${w}, retracted`),
+    },
+  ];
+}
+
+/** How a record whose references are all clear ends, which its claim then says too. Only the end counts: a title before it is OpenAlex's text. */
+const REFERENCES_CLEAR = / OpenAlex marks none of the (\d+ references?) it lists for this paper as retracted\.$/;
+
+/** For the answer and the summary: how many works the paper cites are marked as retracted; "" for none. */
+function referencesLine(findings: readonly Finding[]): string {
+  const n = Number(/^OpenAlex marks (\d+) of /.exec(findings.find((f) => f.claim_id === REFERENCES_ID)?.rationale ?? "")?.[1] ?? 0);
+  return n ? `The paper cites ${plural(n, "work")} that OpenAlex marks as retracted (${REFERENCES_ID}).` : "";
 }
 
 /**
@@ -816,11 +855,11 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const ids = (pred: (f: Finding) => boolean) => findings.filter(pred).map((f) => f.claim_id);
   const contradicted = findings.filter((f) => f.status === "contradicted");
   const record = findings.find((f) => f.claim_id === RECORD_ID);
-  const decision = contradicted.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
+  const decision = contradicted.filter((f) => isNumber.has(f.claim_id) && /changes significance/.test(f.rationale)).map((f) => f.claim_id);
   const other = contradicted.filter((f) => f.claim_id !== RECORD_ID && !(f.claim_id in CODE_CLAIMS) && !decision.includes(f.claim_id) && !zeroP.has(f.claim_id)).map((f) => f.claim_id);
   const codeContradicted = contradicted.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
   const codeIds = findings.filter((f) => f.claim_id in CODE_CLAIMS).map((f) => f.claim_id);
-  const oneTailed = findings.filter((f) => f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT));
+  const oneTailed = findings.filter((f) => isNumber.has(f.claim_id) && f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT));
   const oneTailedFlips = oneTailed.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
   const numberFindings = findings.filter((f) => isNumber.has(f.claim_id));
   const open = ids((f) => isNumber.has(f.claim_id) && (f.status === "inconclusive" || f.status === "unverifiable") && !(f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT)));
@@ -830,6 +869,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
     other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item has" : "items have"} printed numbers that disagree with each other (${list(other)}).` : "",
     zeroP.size ? `${plural(zeroP.size, "p value")} ${zeroP.size === 1 ? "is" : "are"} printed as exactly 0, a reporting error, though the printed statistic allows a p that rounds to ${zeroP.size === 1 ? "it" : "them"} (${list([...zeroP])}).` : "",
+    referencesLine(findings),
     codeContradicted.length ? `The attached analysis code contradicts what the paper states (${list(codeContradicted)}).` : "",
     oneTailed.length
       ? `${plural(oneTailed.length, "reported p value")} ${oneTailed.length === 1 ? "fits" : "fit"} only a one-tailed test (${list(oneTailed.map((f) => f.claim_id))})${oneTailedFlips.length ? `; two-tailed, significance changes for ${list(oneTailedFlips)}` : ""}. Check whether ${oneTailed.length === 1 ? "it was" : "they were"} planned one-tailed.`
@@ -887,7 +927,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
             // What the lookup can support: the record exists and does not mark the paper retracted, not the paper's findings.
-            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"}) does not mark it retracted` : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
+            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"}) does not mark it retracted${REFERENCES_CLEAR.test(f.rationale) ? `, nor any of the ${REFERENCES_CLEAR.exec(f.rationale)![1]} OpenAlex lists for it` : ""}` : f.claim_id === REFERENCES_ID ? "The paper does not rest on retracted work" : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
             ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,

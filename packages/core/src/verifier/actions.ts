@@ -70,6 +70,41 @@ const SEARCH_SIZE = 10;
 const ABOUT_A_PAPER = new Set(["letter", "editorial", "erratum", "retraction", "paratext", "peer-review", "supplementary-materials"]);
 /** Below this many words a title is too common to tell, without a year, that the paper's own record is among the top results. */
 const DISTINCT_TITLE_WORDS = 6;
+/** Retracted references named one by one; `retracted_count` counts them all. */
+const REFERENCES_SHOWN = 25;
+
+/**
+ * Which of the works a record cites OpenAlex marks as retracted. Null when the record lists no
+ * references; a `note` instead of the count when OpenAlex did not say, since that is not "none".
+ */
+async function retractedReferences(work: Record<string, unknown>, doFetch: typeof fetch, signal: AbortSignal): Promise<JsonObject | null> {
+  const id = /^https:\/\/openalex\.org\/(W\d+)$/.exec(String(work["id"]))?.[1];
+  const listed = work["referenced_works_count"];
+  if (!id || typeof listed !== "number" || listed < 1) return null;
+  const unknown = (why: string) => ({ listed, note: `The references were not checked for retractions: ${why}` });
+  try {
+    const res = await doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year&per-page=${REFERENCES_SHOWN}`, { signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+    if (!res.ok) return unknown(`OpenAlex returned HTTP ${res.status}.`);
+    const body: unknown = await res.json();
+    const count = isPlainObject(body) && isPlainObject(body["meta"]) ? body["meta"]["count"] : undefined;
+    const works: unknown = isPlainObject(body) ? body["results"] : undefined;
+    // A count that does not fit the works named, or the references listed, must not read as "none" or as a number of retractions.
+    if (!Array.isArray(works) || !works.every(isPlainObject) || typeof count !== "number" || !Number.isInteger(count) || count > listed || works.length !== Math.min(count, REFERENCES_SHOWN)) return unknown("OpenAlex gave an answer this page cannot read.");
+    return {
+      listed,
+      retracted_count: count,
+      retracted: works.map((r) => ({
+        title: typeof r["title"] === "string" ? r["title"].slice(0, 500) : null,
+        year: typeof r["publication_year"] === "number" ? r["publication_year"] : null,
+        doi: typeof r["doi"] === "string" ? r["doi"].replace(/^https:\/\/doi\.org\//i, "") : null,
+      })),
+    };
+  } catch (err) {
+    if (signal.aborted) throw err;
+    return unknown("OpenAlex could not be reached.");
+  }
+}
+
 const ok = (data: JsonValue, receipt?: string): ActionResult => (receipt ? { outcome: "succeeded", data, receipt } : { outcome: "succeeded", data });
 
 function noPaper(): ActionResult {
@@ -210,7 +245,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
     },
     {
       name: "lookup_scholarly_record",
-      description: "Look up the paper's public record on OpenAlex (by DOI or by its exact title): publication year, venue, citation count and retraction status. A title finds only a work with the same title, word for word; give the paper's year with it when the paper prints one.",
+      description: "Look up the paper's public record on OpenAlex (by DOI or by its exact title): publication year, venue, citation count, retraction status and, by DOI, which works it cites are retracted. A title finds only a work with the same title, word for word; give the paper's year with it when the paper prints one.",
       inputSchema: {
         type: "object",
         properties: {
@@ -284,6 +319,8 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           });
         const loc = isPlainObject(work["primary_location"]) ? work["primary_location"] : {};
         const source = isPlainObject(loc["source"]) ? loc["source"] : {};
+        // By title the record may be another work's, and so may its references.
+        const references = byTitle ? null : await retractedReferences(work, doFetch, ctx.signal);
         return ok({
           found: true,
           title: (work["title"] as JsonValue) ?? null,
@@ -294,6 +331,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           // can rank lower), so only a retraction is reported, and only one no other research work disputes.
           is_retracted: byTitle ? (byTitle.retraction === "own" ? true : null) : ((work["is_retracted"] as JsonValue) ?? null),
           openalex_id: (work["id"] as JsonValue) ?? null,
+          ...(references && { references }),
           ...(byTitle
             ? {
                 matched_by: "title",
