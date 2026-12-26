@@ -142,7 +142,10 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
           ) : m.role === "error" ? (
             <div key={m.id}>
               {m.caller && <ReturnedTo caller={m.caller} failed />}
-              <div role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[0.8125rem] leading-5 wrap-break-word text-bad">
+              <div
+                role={m.stopped ? undefined : "alert"}
+                className={cx("rounded-xl border px-3 py-2 text-[0.8125rem] leading-5 wrap-break-word", m.stopped ? "border-line bg-surface-2 text-muted" : "border-bad/30 bg-bad-soft text-bad")}
+              >
                 {m.text}
               </div>
             </div>

@@ -465,6 +465,7 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
     case "agent.completed":
       return { id, t: e.t, tone: "ok", kind: "agent", title: `${who(e.ref, main)} finished`, detail: short(readAgentText(e.output)), ...(e.output.trim() && { data: e.output }) };
     case "agent.failed":
+      if (e.error.code === "aborted") return { id, t: e.t, tone: "muted", kind: "agent", title: `${who(e.ref, main)} stopped` };
       return { id, t: e.t, tone: "bad", kind: "agent", title: `${who(e.ref, main)} failed`, detail: e.error.message };
     case "model.retrying":
       return { id, t: e.t, tone: "warn", kind: "model", title: `${who(e.ref, main)}: retrying in ${Math.max(1, Math.round(e.delayMs / 1000))} s (${e.attempt} of ${e.of})`, detail: e.reason };
@@ -473,6 +474,7 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
     case "tool.completed":
       return { id, t: e.t, tone: e.outcome === "succeeded" ? "ok" : "warn", kind: "tool", title: `${AGENT_INFO[e.tool] ? humanize(e.tool) : e.tool} returned`, detail: short(readResult(e.result, ownTool(e.tool, e.ref, main), e.outcome)), ...(!(typeof e.result === "string" && !e.result.trim()) && { data: e.result }) };
     case "tool.failed":
+      if (e.error.code === "aborted") return { id, t: e.t, tone: "muted", kind: "tool", title: `${e.tool} stopped` };
       return { id, t: e.t, tone: e.error.code === "consent_declined" ? "warn" : "bad", kind: "tool", title: `${e.tool} ${e.error.code === "consent_declined" ? "declined" : e.outcome === "unknown" ? "outcome unknown" : "failed"}`, detail: e.error.message };
     case "consent.requested":
       return { id, t: e.t, tone: "warn", kind: "consent", title: `Asked you: ${e.request.purpose}`, origin: e.request.origin };
@@ -485,6 +487,7 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
     case "run.completed":
       return { id, t: e.t, tone: "ok", kind: "run", title: "Run completed", detail: short(e.answer) };
     case "run.failed":
+      if (e.error.code === "aborted") return { id, t: e.t, tone: "muted", kind: "run", title: "Run stopped by you" };
       return { id, t: e.t, tone: "bad", kind: "run", title: "Run failed", detail: e.error.message };
     default:
       return null;
