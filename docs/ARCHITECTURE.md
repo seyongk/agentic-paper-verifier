@@ -428,7 +428,7 @@ These marks are part of the contract; renaming them, or hiding the key controls 
 - The report shows problems before what holds (`problemsFirst`), whatever order the agents published
   the verdicts in. The first problem starts open, and each other row that is not supported shows the
   start of its rationale.
-- Consent is a native `<dialog>` with buttons "Allow", "Allow this site for this visit" and "No".
+- Consent is a native `<dialog>` with buttons "Allow once", "Allow this site for this visit" and "No".
   Escape means No.
 - The key is stored in `localStorage` only (`apv:key:<provider>`), never in a cookie or
   in the page's scripts.
