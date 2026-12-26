@@ -38,20 +38,20 @@ svg{position:absolute;left:0;top:0;pointer-events:none}
 <div class="ag"><b>Evidence &amp; Code Verifier</b><span>recomputes numbers, compares code with Methods</span></div>
 <div class="ag"><b>Synthesis</b><span>writes the claim-by-claim report</span></div>
 <div class="ag"><b>Effect Size Checker</b><span>helper, calls the MCP server</span></div>
-<div class="ag" style="border-color:#a78bfa;background:#f5f3ff"><b>Methods Critic's network</b><span>loaded after consent, run here; gets the question and only the private context a rule allows</span></div>
+<div class="ag" style="border-color:#a78bfa;background:#f5f3ff"><b>The other site's network</b><span>loaded after consent, run here; gets the question and only the private context a rule allows</span></div>
 </div>
 <div class="sand"><b>Code from another site</b> runs in its own Web Worker, checked first against its Subresource Integrity digest when its site publishes one. Its Content-Security-Policy blocks network access; network, storage and BroadcastChannel APIs are removed before its code loads.</div>
 </div>
 
 <div class="card prov"><h2>Model provider</h2><div class="o">the one the visitor picks</div><p>Gets the visitor's key and the text the agents read. No other site gets the key.</p><p style="color:#64748b;font-size:18px">Without a key, the sample paper's model part is a labelled replay and other papers get a rule-based check; tools, consent and limits still run.</p></div>
 
-<div class="card r mc"><h2>Methods Critic<span class="consent">consent</span></h2><div class="o">apv-methods-critic.pages.dev</div><p>A partner agent website we built. The runtime fetches its network files; its agent then runs in the visitor's browser.</p></div>
+<div class="card r mc"><h2>Other agent sites<span class="consent">consent</span></h2><div class="o">replication-desk.pages.dev, …</div><p>Replication Desk, by another team: its agent runs in the visitor's browser, its own check on its own page in a hidden frame.</p></div>
 <div class="card r mcp"><h2>Effect Size MCP<span class="consent">consent</span></h2><div class="o">Cloudflare Worker · Streamable HTTP</div><p>Checks d, η² and V against their tests; sensitivity of a t test. Our code keeps no data.</p></div>
 <div class="card r oa"><h2>OpenAlex<span class="consent">consent</span></h2><div class="o">api.openalex.org</div><p>The paper's public record, including whether it was retracted.</p></div>
 
-<div class="card callers"><h2>Other agentic sites</h2><div class="o">any origin</div><p>Can list our network as a tool. In a runtime that supports coded-tool bundles, our statistics checks then run in <i>their</i> visitor's browser, from a bundle published with its integrity digest.</p></div>
+<div class="card callers"><h2>Sites that call us</h2><div class="o">any origin</div><p>Can list our network as a tool. In a runtime that supports coded-tool bundles, our statistics checks then run in <i>their</i> visitor's browser, from a bundle published with its integrity digest.</p></div>
 
-<div class="card never"><h2>Never reaches other agent sites</h2><ul><li>the key: only the chosen model provider gets it</li><li>cookies and the referring page</li><li>the page itself</li><li>private context (<span style="font-family:monospace">sly_data</span>) unless a rule names the field</li></ul></div>
+<div class="card never"><h2>Never reaches other agent sites</h2><ul><li>the key: only the chosen model provider gets it</li><li>this page's cookies</li><li>the page itself</li><li>private context (<span style="font-family:monospace">sly_data</span>) unless a rule names the field</li></ul></div>
 
 <svg width="1920" height="1280"><defs>
 <marker id="g" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0,0L10,5L0,10z" fill="#16a34a"/></marker>
@@ -59,7 +59,8 @@ svg{position:absolute;left:0;top:0;pointer-events:none}
 <g stroke-width="3" fill="none">
 <path d="M560 470 L446 470" stroke="#16a34a" marker-end="url(#g)"/>
 <path d="M446 530 L558 530" stroke="#2563eb" marker-end="url(#b)"/>
-<path d="M1438 380 L1322 380" stroke="#2563eb" marker-end="url(#b)"/>
+<path d="M1320 298 L1438 298" stroke="#16a34a" marker-end="url(#g)"/>
+<path d="M1438 346 L1322 346" stroke="#2563eb" marker-end="url(#b)"/>
 <path d="M1320 530 L1438 530" stroke="#16a34a" marker-end="url(#g)"/>
 <path d="M1438 590 L1322 590" stroke="#2563eb" marker-end="url(#b)"/>
 <path d="M1320 770 L1438 770" stroke="#16a34a" marker-end="url(#g)"/>
@@ -68,7 +69,8 @@ svg{position:absolute;left:0;top:0;pointer-events:none}
 </g></svg>
 <div class="lab" style="left:452px;top:420px;width:104px">key + text</div>
 <div class="lab in" style="left:452px;top:540px;width:104px">replies</div>
-<div class="lab in" style="left:1326px;top:240px;width:112px">its files; no cookies, referrer or redirects</div>
+<div class="lab" style="left:1326px;top:232px;width:112px">the request shown</div>
+<div class="lab in" style="left:1326px;top:360px;width:112px">its files, its tool's result</div>
 <div class="lab" style="left:1326px;top:460px;width:112px">numbers to check</div>
 <div class="lab in" style="left:1326px;top:598px;width:110px">verdict</div>
 <div class="lab" style="left:1326px;top:716px;width:112px">DOI or title</div>
