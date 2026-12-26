@@ -49,6 +49,8 @@ Read by hand, against the tables of the papers:
 - Of 100 table results drawn at random, 98 are read as printed. The other two are among those four. The readers were six separate runs of a language model (Claude Opus 5.6) that saw the table's XML, shortened to its cells, spans and notes, and the lines of the program, but not its code.
 - One of the 7 text results that do not fit is our mistake: a hazard ratio of 1.43 (1.05–1.95) with p = 0.99 is a one-tailed test whose result went the other way.
 
-After this we fixed those three causes, each with a test. The same 300 papers then give 1,226 table results, 14 that do not fit and 28 left to the reader. That is not a measurement, since we had seen the papers.
+Of the 32 left to the reader, 14 are ratios off the center of their interval, 13 are results whose paper has words about a correction for multiple comparisons, 4 have a p that another kind of test could give, and 1 looks like the interval of a log ratio. In 8 of the 13, from three papers, the sentence the check quotes says that no correction was made, in one of them for some comparisons only.
+
+After this we fixed the three causes of the misread results and of our mistake, each with a test. The same 300 papers then give 1,226 table results, 14 results that do not fit and 28 left to the reader. That is not a measurement, since we had seen the papers. Where a paper says that it made no correction, the check still leaves the result to the reader, since such a sentence can cover only some of the results, but it now says that a correction does not explain the difference if it covers this one.
 
 What this does not say: how many results the check misses. Most tables print results without a df, without a p, or in columns that leave open which p belongs to which test, and the check leaves those alone.

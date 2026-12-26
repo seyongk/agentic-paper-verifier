@@ -5,30 +5,32 @@
 body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:Inter,"DejaVu Sans",system-ui,sans-serif;padding:44px 56px;position:relative}
 h1{font-size:52px;letter-spacing:-1px}
 .lab{position:absolute;font-size:24px;font-weight:bold;color:#334155}
-.ex{position:absolute;left:56px;top:182px;width:1808px;height:270px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;display:grid;grid-template-columns:1fr 120px 1fr;align-items:center;padding:0 60px}
+.ex{position:absolute;left:56px;top:182px;width:1808px;height:226px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;display:grid;grid-template-columns:1fr 120px 1fr;align-items:center;padding:0 60px}
 .ex .h{font-size:24px;color:#475569;margin-bottom:16px}
 .ex .v{font-family:"DejaVu Sans Mono",monospace;font-size:46px;letter-spacing:-1px;white-space:nowrap}
 .ex .v b{border-radius:8px;padding:2px 10px}
 .ex .arrow{font-size:64px;color:#94a3b8;text-align:center}
-.box{position:absolute;top:552px;height:560px;width:892px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:30px 34px}
+.box{position:absolute;top:508px;height:596px;background:#fff;border:2px solid #cbd5e1;border-radius:18px;padding:30px 34px}
 .box b.n{font-size:54px;letter-spacing:-1px}
 .box p{font-size:25px;margin-top:2px}
-.grid{display:grid;gap:8px;margin-top:24px}
-.grid i{height:50px;border-radius:7px;display:flex;align-items:center;justify-content:center;font-style:normal;font-size:24px;font-weight:bold}
+.grid{display:grid;margin-top:24px}
+#g1{grid-template-columns:repeat(25,1fr);gap:6px}#g1 i{height:20px;border-radius:4px}
+#g2{grid-template-columns:repeat(74,1fr);gap:3px}#g2 i{height:9px;border-radius:2px}
+#g2 .ask{border-width:0;background:#f59e0b}
 .ask{background:#fef3c7;color:#92400e;border:2px solid #f59e0b}
-.bad{background:#dc2626;color:#fff}.fit{background:#c7d2fe;color:#3730a3}.none{background:#fff;border:2px solid #94a3b8}
+.bad{background:#dc2626;color:#fff}.fit{background:#c7d2fe;color:#3730a3}.none{background:#fff;border:2px solid #cbd5e1}
 .key{display:flex;flex-wrap:wrap;gap:10px 30px;margin-top:26px;font-size:21px;color:#334155}
-.key span{display:flex;align-items:center;gap:10px}.key i{width:30px;height:30px;border-radius:6px;display:inline-flex;align-items:center;justify-content:center;font-style:normal;font-size:18px;font-weight:bold}
+.key span{display:flex;align-items:center;gap:10px}.key i{width:22px;height:22px;border-radius:5px}
 .foot{position:absolute;left:56px;right:56px;top:1150px;font-size:20px;line-height:1.5;color:#475569}
 </style></head><body>
 <h1>Printed as p = .044. Its own numbers give p = .195.</h1>
-<div class="lab" style="left:56px;top:136px">One of 11 mismatches, found with no key and no model</div>
+<div class="lab" style="left:56px;top:136px">One of 11 mismatches from an earlier test on 40 papers, found with no key and no model</div>
 <div class="ex"><div><div class="h">A published Results section prints</div><div class="v">t(149) = 1.301, p = <b style="background:#fee2e2;color:#b91c1c">.044</b></div></div><div class="arrow">→</div><div><div class="h">Fixed rules recompute, two-sided</div><div class="v">t(149) = 1.301, p = <b style="background:#e0e7ff;color:#3730a3">.195</b></div></div></div>
-<div class="lab" style="left:56px;top:500px">The whole test: papers that were not used to build the rules</div>
-<div class="box" style="left:56px"><b class="n">40 papers</b><p>drawn at random, 4 with a mismatch</p><div class="grid" id="g1" style="grid-template-columns:repeat(10,1fr)"></div>
-<div class="key"><span><i class="bad">!</i>4 with a mismatch</span><span><i class="fit">✓</i>7 where all fit</span><span><i class="none"></i>29 with nothing the rules could recompute</span></div></div>
-<div class="box" style="left:972px"><b class="n">75 printed results</b><p>recomputed, 11 do not fit their p value</p><div class="grid" id="g2" style="grid-template-columns:repeat(15,1fr)"></div>
-<div class="key"><span><i class="bad">!</i>11 do not fit, 3 of them across .05</span><span><i class="fit">✓</i>45 fit</span><span><i class="ask">?</i>19 left to the reader: a Bonferroni correction may explain them</span></div></div>
-<div class="foot">The 40 come from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals; the rules were fixed before the run. A mismatch does not say which number is wrong. All 11, with DOIs and the comparison to statcheck: agentic-paper-verifier.pages.dev/real-papers</div>
-<script>const f=(id,n)=>document.getElementById(id).innerHTML=n.map(([c,k,t])=>`<i class="${c}">${t}</i>`.repeat(k)).join("");f("g1",[["bad",4,"!"],["fit",7,"✓"],["none",29,""]]);f("g2",[["bad",11,"!"],["ask",19,"?"],["fit",45,"✓"]]);</script>
+<div class="lab" style="left:56px;top:456px">The larger test: new papers drawn after the rules were fixed, text and tables</div>
+<div class="box" style="left:56px;width:700px"><b class="n">300 papers</b><p>from September and October 2026</p><div class="grid" id="g1"></div>
+<div class="key"><span><i class="bad"></i>7 with a mismatch</span><span><i class="fit"></i>109 with results, no mismatch</span><span><i class="none"></i>184 with nothing the rules could recompute</span></div></div>
+<div class="box" style="left:780px;width:1084px"><b class="n">1,922 printed results</b><p>recomputed: 746 from the text, 1,176 from tables</p><div class="grid" id="g2"></div>
+<div class="key"><span><i class="bad"></i>15 do not fit, one of them our mistake</span><span><i class="fit"></i>1,875 fit</span><span><i style="background:#f59e0b"></i>32 left to the reader, such as a ratio off the center of its interval</span></div></div>
+<div class="foot">Open-access papers in any journal that mention a t test, ANOVA, chi-square, odds ratio or hazard ratio. A mismatch is not always an error in the paper: its p can come from another test than the one printed. Both tests, the DOIs of the 11 mismatches and the comparison to statcheck: agentic-paper-verifier.pages.dev/real-papers</div>
+<script>const f=(id,n)=>document.getElementById(id).innerHTML=n.map(([c,k])=>`<i class="${c}"></i>`.repeat(k)).join("");f("g1",[["bad",7],["fit",109],["none",184]]);f("g2",[["bad",15],["ask",32],["fit",1875]]);</script>
 </body></html>

@@ -158,6 +158,6 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `5-caller-site.png` | `Reviewer Desk, another origin on the spec's own runtime (scripted model), loads our network after consent and rechecks a published p.` |
 | `6-consent.png` | `Before an agent contacts another team's site, the page asks: it names the site and shows the exact sentence that would be sent.` |
 | `7-partner-site.png` | `On a published paper with no key: after consent, another team's site, Replication Desk, checks the same F and p with its own tool.` |
-| `8-held-out.png` | `40 papers the rules were not built on, no key: 75 printed results recomputed, 11 do not fit their p value, 19 left to the reader.` |
+| `8-held-out.png` | `300 new papers, no key: 1,922 printed results recomputed from text and tables; 15 do not fit (one was our mistake), 32 left to the reader.` |
 | `9-boundaries.png` | `Your key goes only to your model; other sites wait for your yes. Eight runtime checks, key routing among them, run live on the page.` |
 | `10-refusals.png` | `Say no and the other site is never contacted. A tool file changed after publication is refused before any of its code runs.` |
