@@ -402,6 +402,7 @@ Open Agentic Web Challenge(Devpost, 제출 마감 2027-01-12 01:00 KST) 1위를 
 - [x] 브라우저의 에이전트와 에이전트 등록소가 사이트를 쓰고 찾게 했다(2026-12-27, `8ba525e`, `03905c0`). Lighthouse 13.9의 새 범주 `agentic-browsing`에서 50점이었다. 원인은 Cloudflare Pages가 없는 파일에도 앱의 HTML을 200으로 답한 것이다(에이전트가 `llms.txt`나 JSON을 찾으면 HTML을 받았다). 두 사이트에 `404.html`을 두어 진짜 404로 답한다. `llms.txt`, `robots.txt`, `/.well-known/ard.json`(Agentic Resource Discovery)을 두었고, WebMCP가 있는 브라우저에는 읽기 전용 검사 여섯 개를 등록한다(`apps/web/src/lib/page-tools.ts`, 규격 7절이 앞으로의 일로 적은 항목). Chromium 160에서 `--enable-features=WebMCP`로 여섯 개를 모두 불러 확인했다. 공개 사이트의 Lighthouse 다섯 범주는 모두 100(데스크톱)이다. 둘째 사이트의 밀림, 아이콘, 설명도 고쳤다. Codex Major 0건, Minor 6건 반영. 제출 설명문의 "Why an agentic website"에 한 줄과 Built with에 `webmcp`를 더했다
 - [x] 리포 공개 전 점검을 다시 했다(2026-12-27). 전체 이력 397개 커밋을 gitleaks와 이름 검색으로 살폈고, 키, 로컬 경로, 개인 이메일, 회사 이름은 0건이다(gitleaks 1건은 시험용으로 지어낸 키). 문서에 남은 컴퓨터 이름 한 곳을 지웠다
 - [ ] 사용자(선택): Chrome의 WebMCP origin trial에 본 사이트 주소를 등록하면(Google 로그인 필요) 플래그 없이도 Chrome 방문자의 에이전트가 검사를 쓸 수 있다. 토큰을 주면 `index.html`에 넣는다
+- [x] 외부 호출을 모두 거절한 방문자의 화면을 다시 봤다(2026-12-27, `78d0770`, `3d88cc2`). 규칙 검사 답변이 검사하지 못한 숫자를 두 번 세던 것, 보고서 첫 줄이 검사하지 못한 항목까지 "checked items"로 세던 것, 공개 기록 행이 모델용 도구 설명문을 통째로 옮기던 것을 고쳤다. 샘플, 실제 논문, Methods Critic, Replication Desk 네 흐름을 거절 상태로 끝까지 돌려 확인했다. 정적 페이지 다섯 장의 HTML 검사 지적은 0건, 링크 49개에 깨진 것은 없다(DOI 7개는 출판사가 자동 접속을 막아 doi.org 등록 정보로 확인)
 
 ## 열린 결정
 
