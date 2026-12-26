@@ -3,6 +3,7 @@ import { ArrowUp, Check, ChevronDown, CircleHelp, Copy, Crosshair, FileCheck2, M
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
+import type { AnswerParts } from "../lib/answer-parts.ts";
 import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
@@ -149,7 +150,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
             <div key={m.id} data-message={m.id} className="space-y-2">
               {m.caller && <ReturnedTo caller={m.caller} />}
               <div className={cx("rounded-xl rounded-bl-sm border bg-surface-2 px-3 py-2", m.caller ? "border-dashed border-peer/60" : "border-line")}>
-                <Prose text={m.text} />
+                {m.parts ? <Findings parts={m.parts} /> : <Prose text={m.text} />}
                 <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
@@ -260,6 +261,22 @@ function CheckedSoFar({ checks }: { checks: LiveCheck[] }) {
       {checks.length > SHOWN && <p className="mt-1 pl-5 text-[11.5px] text-muted">and {checks.length - SHOWN} more, in the activity log</p>}
       <p className="mt-1.5 text-[11.5px] leading-4 text-muted">The tools’ results, not verdicts yet: the agents weigh them next.</p>
     </div>
+  );
+}
+
+/** The answer of a code comparison without the list the report below shows, evidence links and all. */
+function Findings({ parts: { before, listed, after } }: { parts: AnswerParts }) {
+  return (
+    <>
+      <Prose text={before} />
+      <Prose text={after} className="mt-1.5 text-muted" />
+      <details className="group mt-1.5">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-[12px] text-accent hover:underline [&::-webkit-details-marker]:hidden">
+          <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden /> Code comparison findings as text
+        </summary>
+        <Prose text={listed} className="mt-1.5" />
+      </details>
+    </>
   );
 }
 

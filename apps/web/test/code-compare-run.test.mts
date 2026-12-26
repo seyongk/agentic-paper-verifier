@@ -7,6 +7,7 @@ import { readFile } from "node:fs/promises";
 import { test } from "node:test";
 import { AgentRuntime, OpenAICompatibleRouter, loadNetwork, loadSite, resolveLimits, type ChatMessage, type JsonObject, type LoadedNetwork, type RuntimeEvent } from "../../../packages/core/src/index.ts";
 import { buildPack, compareTexts, createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "../../../packages/core/src/verifier/index.ts";
+import { answerParts } from "../src/lib/answer-parts.ts";
 import { liveReadings } from "../src/lib/live-checks.ts";
 import { deriveTrace, groupOfTool } from "../src/lib/trace.ts";
 
@@ -128,6 +129,19 @@ test("the question that names the Evidence & Code Verifier takes three requests,
   assert.match(r.res.answer, /snails\.R line 2: .*\n.*d\$mass > 5.*\n.*Methods: “Snails lighter than 3 g were left out\.”/);
   assert.match(r.res.answer, /snails\.R line 4/);
   assert.deepEqual(r.reports, [EXPECTED.report]);
+  // The page folds the list, which the report repeats, and nothing else.
+  const parts = answerParts(r.res.answer!, r.events)!;
+  assert.equal([parts.before, parts.listed, parts.after].join("\n\n"), r.res.answer);
+  assert.match(parts.before, /^2 differences found between the code and the paper, [^\n]*\.$/);
+  assert.match(parts.listed, /^\*\*The code differs from the paper\*\*\n\n1\. snails\.R line 2: /);
+  assert.match(parts.after, /^\d+ steps? \S+ read as the same in both\..*not a confirmed match\.$/);
+  assert.equal(answerParts(`In short: ${r.res.answer}`, r.events), null, "a model's own words stay whole");
+  assert.equal(answerParts(r.res.answer!, []), null);
+  // An answer whose last paragraph is not the one about what was not compared: nothing is folded.
+  const split = r.res.answer!.replace(/(read as the same in both\.)/, "\n\n$1");
+  assert.equal(answerParts(split, r.events.map((e) => (e.type === "tool.completed" && e.tool === "website_report_code_comparison" ? ({ ...e, result: split } as RuntimeEvent) : e))), null);
+  const later = r.events.findLast((e) => e.type === "tool.completed" && e.tool === "website_report_code_comparison")!;
+  assert.equal(answerParts(r.res.answer!, [...r.events, { ...later, result: "Another comparison, whose report took its place." } as RuntimeEvent]), null);
 
   const [lead, ...readers] = r.sent;
   assert.ok(lead!.body.tools!.some((t) => t.function.name === "code_checker"));
@@ -167,6 +181,8 @@ test("one reader that fails leaves the other's findings and is named", async () 
   assert.equal(r.sent.length, 3);
   assert.equal(r.res.answer, compareTexts({ code_to_paper: ROWS.code_reader }, PACK).answer);
   assert.match(r.res.answer, /The reading from the paper to the code gave no result that could be used/);
+  const parts = answerParts(r.res.answer!, r.events)!;
+  assert.match(parts.before, /gave no result that could be used/, "what is missing is not folded away");
   // It once showed as finished while the other reader still worked.
   assert.deepEqual(Object.fromEntries(liveReadings(r.events, network).map((x) => [x.agent, x.state])), { code_reader: "done", methods_reader: "failed" });
   assert.equal(r.reports.length, 1);
@@ -187,6 +203,7 @@ test("a reader cut off at its output limit keeps its complete rows", async () =>
   assert.equal(r.res.answer, compareTexts({ code_to_paper: cut.slice(0, cut.lastIndexOf("\n")), paper_to_code: ROWS.methods_reader }, PACK, ["code_to_paper"]).answer);
   assert.match(r.res.answer, /The reading from the code to the paper stopped at the model's output limit/);
   assert.match(r.reports[0]!.summary, /stopped at the model's output limit/);
+  assert.match(answerParts(r.res.answer!, r.events)!.before, /stopped at the model's output limit/);
 });
 
 test("without attached code the lead's request is the only one", async () => {
