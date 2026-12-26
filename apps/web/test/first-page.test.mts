@@ -102,3 +102,14 @@ test("a panel's buttons wrap to a second row instead of being cut off", () => {
   assert.ok(header.includes("@container") && header.includes("flex-wrap") && header.includes("min-h-10") && !header.includes("h-10"), header.join(" "));
   assert.equal(read("../src/components/PaperPanel.tsx").match(/@max-\[21\.625rem\]:hidden/g)?.length, 3);
 });
+
+test("a shared link shows a picture that exists, in the size its tags say", () => {
+  for (const file of ["../index.html", "../public/real-papers.html"]) {
+    const meta = (name: string) => new RegExp(`<meta (?:property|name)="${name}" content="([^"]+)"`).exec(read(file))?.[1];
+    const url = meta("og:image");
+    assert.ok(url?.startsWith("https://agentic-paper-verifier.pages.dev/"), `${file}: ${url}`);
+    const png = readFileSync(new URL(`../public${new URL(url).pathname}`, import.meta.url));
+    assert.deepEqual([png.readUInt32BE(16), png.readUInt32BE(20)], [Number(meta("og:image:width")), Number(meta("og:image:height"))]);
+    assert.equal(meta("twitter:card"), "summary_large_image");
+  }
+});
