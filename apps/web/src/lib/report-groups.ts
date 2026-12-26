@@ -50,6 +50,9 @@ export function statusCounts(verdicts: readonly Verdict[]): { label: string; ton
   return [...counts.values()];
 }
 
+/** Whether a group is one line to open: many numbers that all agree, such as those of a table. */
+export const foldsToOneLine = (group: readonly Verdict[]) => group.length > 4 && group.every((v) => v.checks && v.status === "supported");
+
 /** The groups, and the verdicts in each, with problems before what holds and otherwise in the order
  *  given; `first` is the verdict to show opened, null when every verdict is supported. */
 export function problemsFirst(groups: readonly Verdict[][]): { groups: Verdict[][]; first: Verdict | null } {

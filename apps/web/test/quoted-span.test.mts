@@ -66,6 +66,6 @@ test("the panel marks the span and goes to it after it is on the page", () => {
   const panel = readFileSync(new URL("../src/components/PaperPanel.tsx", import.meta.url), "utf8");
   assert.match(panel, /t\.span && box\?\.querySelector\("mark"\)/);
   assert.match(panel, /<mark className=/);
-  assert.match(panel, /<p key=\{p\.at\} className="[^"]*wrap-anywhere/, "a long web address in the text wraps instead of being cut at the panel's edge");
+  assert.match(panel, /<p key=\{p\.at\} className=[^>]*wrap-anywhere/, "a long web address in the text wraps instead of being cut at the panel's edge");
   assert.match(panel, /placeOf\(mark\)\?\.scrollIntoView\(\{ behavior: "smooth", block: "center" \}\);\s+let width/, "the scroll runs in the effect of `mark`");
 });

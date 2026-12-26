@@ -189,7 +189,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
   return [
     {
       name: "get_paper_outline",
-      description: "Get the title, DOI, section list (with ids and word counts) and attached code files of the paper loaded on the page.",
+      description: "Get the title, DOI, section list (with ids and word counts; each table is a section of its own, one line per row) and attached code files of the paper loaded on the page.",
       inputSchema: { type: "object", properties: {} },
       effect: "read",
       origin,

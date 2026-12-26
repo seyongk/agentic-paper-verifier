@@ -29,7 +29,7 @@ const JATS = `<?xml version="1.0"?>
 <back><ref-list><ref><mixed-citation>Someone (2020) t(3) = 1, p = .4</mixed-citation></ref></ref-list></back>
 </article></pmc-articleset>`;
 
-test("parseJats reads metadata, the abstract and nested sections, and leaves figures, tables and references out", () => {
+test("parseJats reads metadata, the abstract and nested sections, and leaves figures and references out", () => {
   const { paper, license, pmcid } = parseJats(JATS);
   assert.equal(paper.title, "Practice & memory: a test");
   assert.equal(paper.venue, "Journal of Made-up Results");
@@ -38,11 +38,11 @@ test("parseJats reads metadata, the abstract and nested sections, and leaves fig
   assert.equal(pmcid, "PMC1234567");
   assert.equal(license, "https://creativecommons.org/licenses/by/4.0/");
   assert.equal(paper.source.kind, "fetched");
-  assert.deepEqual(paper.sections.map((s) => s.heading), ["Abstract", "Methods", "Methods: Analysis", "Results"]);
+  assert.deepEqual(paper.sections.map((s) => s.heading), ["Abstract", "Methods", "Methods: Analysis", "Results", "Table"]);
   assert.equal(paper.sections[0]!.text, "Practice helped, t(58) = 2.10, p = .02.");
   assert.equal(paper.sections[2]!.text, "Tests were two-tailed.");
   const all = paper.sections.map((s) => s.text).join("\n");
-  assert.doesNotMatch(all, /t\(9\)|t\(1\)|t\(3\)|Not this one/);
+  assert.doesNotMatch(all, /t\(9\)|t\(3\)|Not this one/);
   // χ<sup>2</sup> reads as χ2, which the extractor finds.
   assert.deepEqual(findReportedTests(paper.sections[3]!.text).map((t) => t.test), ["chi2", "F"]);
 });

@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -20,6 +20,8 @@ import { field, id, lastToolText, offers, result, stepOf, turnMessages } from ".
 
 /** Numbers checked in one run; a paper with more gets the first ones in reading order and says which were left. */
 const MAX_NUMBERS = 40;
+/** The same for the numbers in its tables, which a paper has many more of. */
+const MAX_TABLE_NUMBERS = 80;
 
 const SKIP_SECTION = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:references|bibliography)$/i;
 
@@ -31,6 +33,8 @@ interface Claim {
   /** The section heading, so evidence can cite it as "Heading: quote". */
   section: string;
   numbers: string;
+  /** For a number in a table, the name of its row. */
+  row?: string;
 }
 
 interface Finding {
@@ -65,7 +69,7 @@ function codeNeedsModel(paper: PaperDocument): string {
 }
 
 const HELP =
-  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), odds, hazard and risk ratios printed with their confidence interval, percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
+  "Without a key, a pasted paper gets a rule-based check: I find the test results it reports in APA style (t, F, r, χ², z), odds, hazard and risk ratios printed with their confidence interval, percentages printed with their count and total, and means printed with their n, recompute each with this site's statistics tools, compare attached code with the paper's stated test direction and outlier cutoff, check an eta squared printed right after an F test with the Effect Size MCP server on another site if you allow it, and look up the paper's DOI on OpenAlex. In a paper opened from PubMed Central I read the tables too. Try “Verify the key claims of this paper.”, or add an API key under “Use your own model” to ask anything.";
 
 /** Where the rules look for the paper's DOI, as paperHeader takes it. */
 const doiPlace = (paper: PaperDocument) =>
@@ -80,37 +84,58 @@ function parseArray<T>(text: string): T[] | null {
   }
 }
 
+/** "C1, C4, C7–C31": a long run of numbers in a row is written as a range. */
+function idList(ids: string[]): string {
+  const out: string[] = [];
+  const at = (x: string | undefined) => (/^C\d+$/.test(x ?? "") ? Number(x!.slice(1)) : NaN);
+  for (let i = 0; i < ids.length; ) {
+    let end = i;
+    while (at(ids[end + 1]) === at(ids[end]) + 1) end++;
+    if (end - i >= 5) out.push(`${ids[i]}–${ids[end]}`);
+    else out.push(...ids.slice(i, end + 1));
+    i = end + 1;
+  }
+  return out.join(", ");
+}
+
+const NOT_PUBLISHED = "The report could not be published:";
 const plural = (n: number, word: string, many = `${word}s`) => `${n} ${n === 1 ? word : many}`;
 
 /**
  * How many of the paper's reported numbers the claims cover, and the sections holding the
  * rest. The paper is matched against the claims by section and matched text, so numbers left
- * by the cap and numbers in a part that could not be read both count as not checked.
+ * by the cap, numbers in a part that could not be read and numbers whose check could not run count as not checked.
  */
-function coverage(paper: PaperDocument, claims: Claim[]): { checked: number; total: number; unchecked: string[] } {
+function coverage(paper: PaperDocument, all: Claim[], findings: Finding[]): { checked: number; total: number; unchecked: string[] } {
+  const failed = new Set(findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id));
+  const claims = all.filter((c) => !failed.has(c.id));
   const left = new Map<string, number>();
   for (const c of claims) if (c.kind === "quantitative") left.set(`${c.location}\u0000${c.numbers}`, (left.get(`${c.location}\u0000${c.numbers}`) ?? 0) + 1);
   let total = 0;
-  const unchecked: string[] = [];
+  let checked = 0;
+  const unchecked = new Set<string>();
   for (const s of paper.sections) {
     if (SKIP_SECTION.test(s.heading.trim())) continue;
     for (const x of findReportedNumbers(s.text)) {
       total++;
       const key = `${s.id}\u0000${x.text}`;
       const n = left.get(key) ?? 0;
-      if (n > 0) left.set(key, n - 1);
-      else if (!unchecked.includes(s.heading)) unchecked.push(s.heading);
+      if (n > 0) {
+        left.set(key, n - 1);
+        checked++;
+      } else unchecked.add(s.heading);
     }
   }
-  const checked = claims.filter((c) => c.kind === "quantitative").length;
-  return { checked, total: Math.max(total, checked), unchecked };
+  // A paper can have a dozen tables; the first few say where to look.
+  const names = [...unchecked].map((h) => `“${h}”`);
+  return { checked, total, unchecked: names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} other sections`] : names };
 }
 
 /** "It checked 40 of the 57 numbers it found; the other 17, in “Results” and “Discussion”, were not checked." or "". */
 function coverageSentence(cov: ReturnType<typeof coverage>, subject: "I" | "It"): string {
   if (cov.total <= cov.checked) return "";
   const rest = cov.total - cov.checked;
-  const where = cov.unchecked.length ? `, in ${cov.unchecked.map((h) => `“${h}”`).join(" and ")},` : "";
+  const where = cov.unchecked.length ? `, in ${new Intl.ListFormat("en", { type: "conjunction" }).format(cov.unchecked)},` : "";
   return `${subject} checked ${cov.checked} of the ${cov.total} numbers ${subject === "I" ? "I" : "it"} found; the other ${rest}${where} ${rest === 1 ? "was" : "were"} not checked.`;
 }
 
@@ -141,7 +166,9 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const claims = parseArray<Claim>(claimsText);
   if (step === 1) {
     if (!claims) return { text: `Claim extraction failed: ${claimsText}` };
+    const cov = coverage(paper, claims, []);
     if (claims.every((c) => c.kind !== "quantitative") && !paper.doi && !codeFindings(paper, mention).length) {
+      if (cov.total) return { text: `I could not read the part of the paper that prints its ${plural(cov.total, "number")} to check, in ${new Intl.ListFormat("en", { type: "conjunction" }).format(cov.unchecked)}, so nothing was checked. Ask me again to repeat the check.` };
       return {
         text: `The rules found no test result in APA style (such as “t(28) = 2.10, p = .04”), no ratio printed with its confidence interval (such as “OR = 1.90, 95% CI 1.14–3.16”), no percentage printed with its count and total, no mean printed with its n, and no DOI ${doiPlace(paper)} that it could use, so there is nothing to recompute without a model. Add an API key under “Use your own model” to have a live model read the paper${paper.code?.length ? ` and ${codeNames(paper)}` : ""}.`,
       };
@@ -163,10 +190,10 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const [disagree, contradicted] = split(by("contradicted"));
   const [agree, consistent] = split(by("supported"));
   const failed = findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id);
-  const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${ids.join(", ")}).` : "");
+  const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${idList(ids)}).` : "");
   const parts = [
-    `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length, "item")}.`,
-    coverageSentence(coverage(paper, claims ?? []), "I"),
+    `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length - failed.length - by("unverifiable").length, "item")}.`,
+    coverageSentence(coverage(paper, claims ?? [], findings), "I"),
     count(disagree, "has printed numbers that disagree with each other", "have printed numbers that disagree with each other"),
     contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length || failed.length ? "" : "None is contradicted.",
     count(agree, "has printed numbers that agree", "have printed numbers that agree"),
@@ -175,7 +202,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(failed, "check could not run", "checks could not run"),
     findings.find((f) => f.claim_id === REFERENCES_ID)?.headline ?? "",
     count(by("unverifiable"), "could not be checked", "could not be checked"),
-    published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
+    published.startsWith(NOT_PUBLISHED) ? published : published.startsWith("Error") ? `${NOT_PUBLISHED} ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
     `Design, causal and ${paper.code?.length ? "other " : ""}code claims need a live model: add an API key under “Use your own model”.`,
   ];
@@ -214,14 +241,30 @@ function readParts(after: ChatMessage[]): Map<string, Part[]> {
   return parts;
 }
 
-/** The section's text from its start, joined only while the parts meet; a part after a gap is left out. */
+/**
+ * The section's text from its start, joined only while the parts meet; a part after a gap is left out.
+ * Where the rest could not be read, the text ends with the last whole sentence or table cell: "p = 1.00" may go on "e-5".
+ */
 function joined(list: Part[]): string {
   let text = "";
   for (const p of list) {
     if (p.offset !== text.length) break;
     text += p.text;
   }
-  return text;
+  const total = list[0]?.total ?? null;
+  return total === null || text.length >= total ? text : text.slice(0, Math.max(0, ...["\n\n", " | ", ". "].map((x) => text.lastIndexOf(x) + 1)));
+}
+
+/** A result of a table row (`tableLines` in the core): the row's name, and the result with it, "Age, Multivariate analysis: HR (95% CI) = 1.48 (1.06–2.08), p = .02". */
+function rowAround(text: string, index: number, length: number): { text: string; row?: string } {
+  const gap = text.lastIndexOf("\n\n", index);
+  const start = gap < 0 ? 0 : gap + 2;
+  const from = text.lastIndexOf(" | ", index);
+  if (from < start) return { text: sentenceAround(text, index, length) };
+  const whole = text.slice(start, text.indexOf(" | ", start));
+  const row = whole.length > 160 ? `${whole.slice(0, 160)}…` : whole;
+  const end = text.slice(index + length).search(/ \| |\n\n|$/) + index + length;
+  return { text: `${row}, ${text.slice(from + 3, end)}`, row };
 }
 
 export function ruleExtractor(req: ModelRequest): ScriptedTurn {
@@ -232,8 +275,8 @@ export function ruleExtractor(req: ModelRequest): ScriptedTurn {
   if (!outline?.ok) return { text: `I could not read the paper's outline: ${outline?.raw ?? "no result"}` };
   const listed = field(outline.data, "sections");
   const sections = (Array.isArray(listed) ? listed : [])
-    .map((s) => ({ id: field(s, "id"), heading: field(s, "heading") }))
-    .filter((s): s is { id: string; heading: string } => typeof s.id === "string" && typeof s.heading === "string" && !SKIP_SECTION.test(s.heading.trim()));
+    .map((s) => ({ id: field(s, "id"), heading: field(s, "heading"), table: field(s, "table") === true }))
+    .filter((s): s is { id: string; heading: string; table: boolean } => typeof s.id === "string" && typeof s.heading === "string" && !SKIP_SECTION.test(s.heading.trim()));
   if (step === 1) return { toolCalls: sections.map((s) => ({ id: id("read"), name: "website_read_paper_section", arguments: { section_id: s.id } })) };
 
   const parts = readParts(after);
@@ -250,17 +293,29 @@ export function ruleExtractor(req: ModelRequest): ScriptedTurn {
   }
 
   const found: Claim[] = [];
+  const room = { text: MAX_NUMBERS, table: MAX_TABLE_NUMBERS };
   for (const s of sections) {
     const list = parts.get(s.id);
     if (!list?.length) continue;
     const text = joined(list);
     for (const x of findReportedNumbers(text)) {
-      if (found.length >= MAX_NUMBERS) break;
-      found.push({ id: `C${found.length + 1}`, text: sentenceAround(text, x.index, x.text.length), kind: "quantitative", location: s.id, section: list[0]!.heading, numbers: x.text });
+      if (room[s.table ? "table" : "text"]-- <= 0) break;
+      found.push({ id: `C${found.length + 1}`, ...(s.table ? rowAround(text, x.index, x.text.length) : { text: sentenceAround(text, x.index, x.text.length) }), kind: "quantitative", location: s.id, section: list[0]!.heading, numbers: x.text });
     }
   }
   return { text: JSON.stringify(found, null, 2) };
 }
+
+/** What the agreeing numbers of each table are listed under, by the table's section id. */
+const tableClaims = (paper: PaperDocument) =>
+  new Map(
+    paper.sections
+      .filter((s) => s.kind === "table")
+      .map((s) => {
+        const caption = s.text.split("\n\n")[0]!;
+        return [s.id, `Results printed in ${s.heading}${caption.includes(" | ") ? "" : `: ${caption.length > 200 ? `${caption.slice(0, 200)}…` : caption}`}`] as const;
+      }),
+  );
 
 /** The number a claim stands for: the one whose text is the claim's, as the extractor matched it. */
 const numberOf = (c: Claim): ReportedNumber | undefined => {
@@ -540,7 +595,8 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
     if (calls.length) return { toolCalls: calls };
   }
 
-  const cite = (c: Claim) => `${c.section}: “${c.numbers}”`;
+  // Rows of a table can print the same numbers, so the row's name goes first.
+  const cite = (c: Claim) => `${c.section}: “${c.row ? `${c.row} … ` : ""}${c.numbers}”`;
   const findings: Finding[] = [];
   const effectText = lastToolText(after, "veffect");
   const paperRobustF = mention(paper, ROBUST_F_EVIDENCE);
@@ -549,6 +605,9 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
   const paperOtherInterval = mention(paper, OTHER_INTERVAL_EVIDENCE);
   const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
+  const paperRankTest = mention(paper, RANK_TEST_EVIDENCE);
+  const paperFisher = mention(paper, FISHER_EVIDENCE);
+  const tables = tableClaims(paper);
   const seenIn = new Map<string, number>();
   for (const c of claims) {
     const x = parsed.get(c.id);
@@ -597,7 +656,23 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
     if (x.kind === "test") {
       const tool = `check_p_value: ${explanation}`;
       const p = num(field(r.data, "recomputedP"));
-      if (x.comparator === "=" && Number(x.reportedP) === 0) {
+      // An exact p counts the possible outcomes; in a small sample it is not the p of the z or χ² printed with it. Fisher's can be much larger.
+      const reported = Number(x.reportedP);
+      const near = p !== null && (Math.max(reported / p, p / reported) <= 4 || (reported < 0.01 && p < 0.01));
+      const exact =
+        x.test === "z" && near
+          ? RANK_TEST_EVIDENCE.exec(c.text)?.[0] ?? paperRankTest
+          : x.test === "chi2" && (near || (p !== null && reported > p))
+            ? FISHER_EVIDENCE.exec(c.text)?.[0] ?? paperFisher
+            : null;
+      const zero = x.comparator === "=" && reported === 0 && (field(r.data, "consistent") === true || !exact);
+      const moreDecimals = p !== null && p >= 0.001 ? `it needs more decimals, such as p = ${p.toFixed(3)}` : "APA style writes p < .001";
+      if (zero && tables.has(c.location) && field(r.data, "consistent") === true) {
+        // Statistics programs fill whole columns with .000, so in a table it is a note on the row, not a finding of its own.
+        findings.push({ claim_id: c.id, status: "supported", rationale: `${explanation} ${P_ZERO}: ${moreDecimals}.`, evidence: [cite(c), tool] });
+        continue;
+      }
+      if (zero) {
         const zeroNote = multivariateNote(c.text, x, numbersAt(c.text, c.numbers, occurrence));
         const fits = field(r.data, "consistent") === true;
         // Beside the statistic F comes from, significance is not decided from F alone (multivariateNote).
@@ -606,7 +681,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         findings.push({
           claim_id: c.id,
           status: "contradicted",
-          rationale: `${P_ZERO}, so p = ${x.reportedP} is a reporting error${fits ? `; ${p !== null && p >= 0.001 ? `it needs more decimals, such as p = ${p.toFixed(3)}` : "APA style writes p < .001"}` : ""}. ${fits ? `The recomputed p${p !== null ? `, ${fmtP(p)},` : ""} ${ZERO_P_FITS} ${x.reportedP}.` : fromF}${zeroNote ? ` ${zeroNote}` : ""}`,
+          rationale: `${P_ZERO}, so p = ${x.reportedP} is a reporting error${fits ? `; ${moreDecimals}` : ""}. ${fits ? `The recomputed p${p !== null ? `, ${fmtP(p)},` : ""} ${ZERO_P_FITS} ${x.reportedP}.` : fromF}${zeroNote ? ` ${zeroNote}` : ""}`,
           evidence: [cite(c), `check_p_value: ${fromF}`],
         });
         continue;
@@ -642,6 +717,15 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
           status: "inconclusive",
           rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here. ${wording}; check whether they describe a correction applied to this p.`,
           evidence: [cite(c), tool, ...(!own && paperCorrection ? [paperCorrection.cite] : [])],
+        });
+        continue;
+      }
+      if (exact) {
+        findings.push({
+          claim_id: c.id,
+          status: "inconclusive",
+          rationale: `${explanation} ${x.test === "z" ? "The exact p of a rank test" : "The p of Fisher's exact test"} differs from the p of the ${x.test === "z" ? "z" : "χ²"} in a small sample. ${typeof exact === "string" ? `Its sentence has the words “${exact}”` : `The paper has the words “${exact.words}” (${exact.cite})`}; check which test this p comes from.`,
+          evidence: [cite(c), tool, ...(typeof exact === "string" ? [] : [exact.cite])],
         });
         continue;
       }
@@ -830,7 +914,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const { input, after } = turnMessages(req);
   if (stepOf(after) > 0) {
     const r = lastToolText(after, "publish");
-    return { text: r.startsWith("Error") ? `The report could not be published: ${r}` : `The report is published on the page and covers ${String(field(result(after, "publish")?.data ?? null, "verdicts") ?? "its")} items.` };
+    return { text: r.startsWith("Error") ? `${NOT_PUBLISHED} ${r}` : `The report is published on the page and covers ${String(field(result(after, "publish")?.data ?? null, "verdicts") ?? "its")} items.` };
   }
   let claims: Claim[] = [];
   let findings: Finding[] = [];
@@ -876,6 +960,9 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     return x?.kind === "eta_squared" ? `eta squared ${x.value} against F(${x.df1}, ${x.df2}) = ${x.f}` : c.numbers;
   };
   const claimText = new Map(claims.map((c) => [c.id, c.text]));
+  // A table can hold dozens of numbers that agree: they share one line of the report. One that does not keeps its own row's name.
+  const tables = tableClaims(paper);
+  const tableClaim = new Map(claims.flatMap((c) => (c.kind === "quantitative" && tables.has(c.location) ? [[c.id, tables.get(c.location)!] as const] : [])));
   // Every number verdict names its number, so its status reads as "numbers agree/disagree" and not as a verdict on the sentence's conclusion.
   // A p printed as 0 that its statistic rounds to is not a disagreement, so it keeps the plain status.
   const zeroP = new Set(findings.filter(formatOnly).map((f) => f.claim_id));
@@ -901,7 +988,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const oneTailedFlips = oneTailed.filter((f) => /changes significance/.test(f.rationale)).map((f) => f.claim_id);
   const numberFindings = findings.filter((f) => isNumber.has(f.claim_id));
   const open = ids((f) => isNumber.has(f.claim_id) && (f.status === "inconclusive" || f.status === "unverifiable") && !(f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT)));
-  const list = (xs: string[]) => xs.join(", ");
+  const list = idList;
   const lead = [
     record?.headline ?? "",
     decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
@@ -921,6 +1008,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         ? ""
         : "No recomputed number contradicts what the paper reports.";
   const openLine = open.length ? `${plural(open.length, lead.length ? "other number" : "number")} could not be settled by the rules and ${open.length === 1 ? "is" : "are"} left to the reader (${list(open)}).` : "";
+  const cov = coverage(paper, claims, findings);
   const found = numberFindings.length
     ? `it recomputed ${new Intl.ListFormat("en", { type: "conjunction" }).format([
         plural(kinds.test, "test result"),
@@ -929,7 +1017,9 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         plural(kinds.mean, "mean"),
         ...(kinds.eta_squared ? [plural(kinds.eta_squared, "eta squared", "eta squared values")] : []),
       ])} found by pattern with this site's statistics tools${kinds.eta_squared ? " and the Effect Size MCP server on another site" : ""}${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
-    : "it found no reported number by pattern";
+    : cov.total
+      ? "it could not read the part of the paper whose numbers it found"
+      : "it found no reported number by pattern";
   const printed = paper.doi ? null : findDoi(paperHeader(paper.sections));
   const recordLine = !paper.doi
     ? printed
@@ -945,7 +1035,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     numbersLine,
     openLine,
     `This check ran without a model: ${found}${paper.doi && !NOT_LOOKED_UP.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
-    coverageSentence(coverage(paper, claims), "It"),
+    coverageSentence(cov, "It"),
     recordLine,
     paper.code?.length
       ? codeIds.length
@@ -964,7 +1054,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           summary: summary.join(" "),
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
-            claim: f.claim ?? CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id,
+            claim: f.claim ?? CODE_CLAIMS[f.claim_id] ?? (f.status === "supported" ? tableClaim.get(f.claim_id) : undefined) ?? claimText.get(f.claim_id) ?? f.claim_id,
             ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,

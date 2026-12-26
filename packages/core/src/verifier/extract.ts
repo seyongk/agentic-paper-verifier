@@ -221,6 +221,8 @@ const MARGIN_TEST = /(?<![A-Za-z])(?:non[\s\-‐‑–]{0,3}inferior(?:ity)?|equ
 /** HR, RR and PR also abbreviate heart, respiratory and pulse rates. */
 const VITAL_RATE = /(?<![A-Za-z])(?:heart|respirat(?:ory|ion)|breathing|pulse)[\s\-‐‑–]{1,3}rates?(?![A-Za-z])/i;
 
+const BLANK_LINE = /\n[ \t]*\n/;
+
 /** Ratios printed with their confidence interval, and with their p when it is right before or after the interval. */
 export function findRatios(text: string): ReportedRatio[] {
   const out: ReportedRatio[] = [];
@@ -231,13 +233,18 @@ export function findRatios(text: string): ReportedRatio[] {
       const pick = { "ratio-ci": [0, 1, 2, 3], "ratio-p-ci": [0, 3, 4, 5], "ci-ratio": [1, 0, 2, 3] }[order];
       const [estimate, level, lower, upper] = pick.map((i) => g[i]!) as [string, string, string, string];
       if (!(Number(estimate) > 0) || Number(lower) === Number(upper) || Number(level) < 80) continue;
-      const sentence = sentenceAround(text, m.index, m[0].length, 2000);
+      if (BLANK_LINE.test(m[0])) continue;
+      const from = Math.max(0, m.index - 2000);
+      const sentence = sentenceAround(text.slice(from, m.index + m[0].length + 2000), m.index - from, m[0].length, 2000);
       if (/^(?:HR|RR|PR)/.test(m[1]!) && ((Number(estimate) >= 20 && Number(lower) >= 20) || VITAL_RATE.test(sentence))) continue;
-      const after = order === "ratio-p-ci" || MARGIN_TEST.test(sentence) ? null : P_AFTER.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60));
+      // A p in the next paragraph, or in the note under a table, is another statement's.
+      const after = order === "ratio-p-ci" || MARGIN_TEST.test(sentence) ? null : P_AFTER.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 60).split(BLANK_LINE)[0]!);
       if (order === "ratio-p-ci" && MARGIN_TEST.test(sentence)) continue;
       const [comparator, reportedP] = order === "ratio-p-ci" ? [g[1]!, g[2]!] : after ? [after[1]!, plain(after[2])] : [];
       const p = comparator && reportedP && Number(reportedP) <= 1 ? { comparator: comparator as "=" | "<" | ">", reportedP } : {};
-      out.push({ kind: "ratio", estimate, lower, upper, level: Number(level), ...p, text: collapse(m[0] + (after && "reportedP" in p ? after[0] : "")), index: m.index });
+      const open = (m[0].match(/[(\[]/g)?.length ?? 0) > (m[0].match(/[)\]]/g)?.length ?? 0);
+      const tail = after && "reportedP" in p ? after[0] : open ? (/^[)\]]/.exec(text.slice(m.index + m[0].length, m.index + m[0].length + 1))?.[0] ?? "") : "";
+      out.push({ kind: "ratio", estimate, lower, upper, level: Number(level), ...p, text: collapse(m[0] + tail), index: m.index });
     }
   }
   return out.sort((a, b) => a.index - b.index);
@@ -334,6 +341,10 @@ export const SPHERICITY_EVIDENCE = new RegExp(
   String.raw`(?<![A-Za-z])(?:greenhouse${DASH}geisser|huynh${DASH}feldt|sphericity${DASH}(?:correct|adjust)|(?:gg|hf)${DASH}(?:correct|adjust))`,
   "i",
 );
+/** Words of a rank test or an exact p: the p printed beside such a test's z can be the exact one. */
+export const RANK_TEST_EVIDENCE = new RegExp(String.raw`(?<![A-Za-z])(?:wilcoxon|mann${DASH}whitney|signed${DASH}ranks?|ranks?${DASH}sum|exact\s(?:p|sig|two|2))(?![a-z])`, "i");
+/** Fisher's exact test: papers print its p beside the χ² of the same table. */
+export const FISHER_EVIDENCE = new RegExp(String.raw`(?<![A-Za-z])fisher(?:['’]?s)?(?:${DASH}freeman${DASH}halton)?${DASH}exact`, "i");
 
 const DOI_RE = /(?<![\w.])10\.\d{4,9}\/[-._;()/:A-Za-z0-9]{1,200}/g;
 

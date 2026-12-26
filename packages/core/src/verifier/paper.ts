@@ -6,6 +6,8 @@ export interface PaperSection {
   id: string;
   heading: string;
   text: string;
+  /** Set on a table read as lines of text (`tableLines`): not the paper's prose. */
+  kind?: "table";
 }
 
 export interface PaperCodeFile {
@@ -158,11 +160,11 @@ export function searchPaper(doc: PaperDocument, query: string, maxResults = 5): 
   }));
 }
 
-export function outline(doc: PaperDocument): { title: string; doi?: string; sections: Array<{ id: string; heading: string; words: number }>; codeFiles: string[] } {
+export function outline(doc: PaperDocument): { title: string; doi?: string; sections: Array<{ id: string; heading: string; words: number; table?: true }>; codeFiles: string[] } {
   return {
     title: doc.title,
     ...(doc.doi ? { doi: doc.doi } : {}),
-    sections: doc.sections.map((s) => ({ id: s.id, heading: s.heading, words: s.text.split(/\s+/).filter(Boolean).length })),
+    sections: doc.sections.map((s) => ({ id: s.id, heading: s.heading, words: s.text.split(/\s+/).filter(Boolean).length, ...(s.kind === "table" ? { table: true as const } : {}) })),
     codeFiles: (doc.code ?? []).map((c) => c.path),
   };
 }
