@@ -275,7 +275,7 @@ const PUBLIC = new URL("../public/", import.meta.url);
 const QUESTION = "Ask Replication Desk for a second opinion on t(58) = 2.10, p = .02.";
 const ANSWER = { ok: true, verdict: { level: "warn", summary: "1 of 1 number is worth a look." }, toLookAt: [{ quote: "t(58) = 2.10, p = .02", problem: "Fits only a one-sided test", explanation: "The usual two-sided test gives p = .0401." }] };
 
-async function second(question: string, { approve = true, list = true, paper = DEMO_PAPER }: { approve?: boolean; list?: boolean; paper?: PaperDocument } = {}) {
+async function second(question: string, { approve = true, list = true, paper = DEMO_PAPER, reply = async () => ANSWER }: { approve?: boolean; list?: boolean; paper?: PaperDocument; reply?: () => Promise<unknown> } = {}) {
   const deskFiles = {
     "agent-manifest.json": { networks: [{ name: "replication_desk", front_man: "replication_desk_assistant", hocon: "./replication_desk.network.json" }], actions: { version: 1, bridge: "./bridge/action-bridge.html", agentTools: ["check_passage"] } },
     "replication_desk.network.json": {
@@ -311,7 +311,7 @@ async function second(question: string, { approve = true, list = true, paper = D
     } as never,
     sharedActions: {
       list: async () => (list ? [{ name: "check_passage", description: "Checks text.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] : Promise.reject(new Error("The site's action page did not answer within 10 s."))),
-      run: async (r) => (sent.push(r.args), ANSWER as unknown as JsonValue),
+      run: async (r) => (sent.push(r.args), (await reply()) as JsonValue),
     },
     onEvent: (e) => events.push(e),
   }).run({ network, input: question });
@@ -442,6 +442,34 @@ test("the sample question declined, unreachable, or without a result", async () 
   }
   const two = await second("I checked t(58) = 2.10, p = .02. Ask Replication Desk for a second opinion on F(2, 116) = 2.91, p < .05.");
   assert.deepEqual([two.consents.length, two.res.answer], [0, "Name one printed test result at a time, so that I send the right sentence."]);
+});
+
+test("whatever the other site's check says, its words stand as its own and no agreement is claimed for it", async () => {
+  const own = /^\*\*This page:\*\* t\(58\) = 2\.10 gives p = 0\.0401/;
+  const answer = async (reply: () => Promise<unknown>) => {
+    const { res, sent } = await second(QUESTION, { reply });
+    assert.deepEqual([res.status, sent.length], ["completed", 1]);
+    assert.match(res.answer, own);
+    return res.answer.split("**Replication Desk, another team's site:** ")[1] ?? res.answer;
+  };
+  const agrees = { ...ANSWER, verdict: { summary: "1 of 1 number adds up." }, toLookAt: [] };
+  assert.match(await answer(async () => agrees), /^check_passage: 1 of 1 number adds up\.\n\nIts answer is advice/);
+  const other = { ...ANSWER, toLookAt: [{ ...ANSWER.toLookAt[0], explanation: "The usual two-sided test gives p = .0392." }] };
+  assert.match(await answer(async () => other), /gives p = \.0392\.\n\nIts answer is advice/);
+  for (const [reply, said] of [
+    [async () => Promise.reject(new Error("The site's action failed: too busy")), /^The check gave no result: .*too busy/],
+    [async () => ({ ok: false, error: "Text too long" }), /^The check gave no result: Text too long\n/],
+    [async () => ({ ok: true, verdict: null }), /^The check gave no result: its answer has a form this page does not know\./],
+    [async () => ({ ok: false, error: "", reason: "Unsupported statistic" }), /^The check gave no result: Unsupported statistic\n/],
+    [async () => ({ ok: false, error: "x".repeat(400) }), /^The check gave no result: x{300}… \(cut here; /],
+    [async () => "p = .0401", /^The check gave no result: p = \.0401\n/],
+    [async () => null, /^The check gave no result: its answer has a form this page does not know\./],
+  ] as Array<[() => Promise<unknown>, RegExp]>) {
+    const text = await answer(reply);
+    assert.match(text, said);
+    assert.match(text, /\n\nReplication Desk gave no verdict\. Ask again to try it once more\.$/);
+    assert.doesNotMatch(text, /Its answer is advice|outcome|[{}]/);
+  }
 });
 
 test("without a key, another site's agent that poses as this page's lead gets nothing of the paper", async () => {
