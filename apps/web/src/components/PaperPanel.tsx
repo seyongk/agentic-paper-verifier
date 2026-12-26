@@ -269,13 +269,13 @@ export function PaperPanel({ session, className }: { session: Session; className
       actions={
         <>
           <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(DEMO_PAPER), setPasting(false))} disabled={session.running}>
-            <FlaskConical className="size-3.5" aria-hidden /> Sample
+            <FlaskConical className="size-3.5 @max-[346px]:hidden" aria-hidden /> Sample
           </Button>
           <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(REAL_PAPER), setPasting(false))} disabled={session.running} title="Three paragraphs of a published open-access paper">
-            <ScrollText className="size-3.5" aria-hidden /> Real paper
+            <ScrollText className="size-3.5 @max-[346px]:hidden" aria-hidden /> Real paper
           </Button>
           <Button size="sm" variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
-            <ClipboardPaste className="size-3.5" aria-hidden /> Paste
+            <ClipboardPaste className="size-3.5 @max-[346px]:hidden" aria-hidden /> Paste
           </Button>
         </>
       }
