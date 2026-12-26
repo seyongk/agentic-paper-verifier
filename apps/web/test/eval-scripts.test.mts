@@ -87,6 +87,15 @@ test("a refusal is stored without the account and can be repeated", async () => 
   assert.deepEqual(JSON.parse(one.requests[0].raw), { error: { message: "Rate limit exceeded: free-models-per-day.", code: 429 } });
 });
 
+test("an answer without a word is a run that found nothing, not a refusal to repeat", async () => {
+  const args = ["--reader", "code_reader", "--out", join(dir, "empty"), "--max-requests", "1", "--max-seconds", "60", paper()];
+  await script("bench.mjs", args, { OPENROUTER_API_KEY: KEY }, [provider(20, sse())]);
+  const [one] = await stored("empty");
+  assert.ok(!one.file.includes("refused"), one.file);
+  assert.equal(one.rows, null);
+  assert.equal(one.requests.length, 1, "--max-requests holds");
+});
+
 test("wrong use costs nothing", async () => {
   for (const args of [["--reader", "code_reader"], ["--reader", "lead", "--out", dir, paper()], ["--reader", "code_reader", "--out", join(EVAL, "x"), paper()], ["--reader", "code_reader", "--effort", "high", "--out", dir, paper()], ["--reader", "code_reader", "--out", dir, paper()]]) assert.equal((await script("bench.mjs", args)).code, 2, args.join(" "));
 });
