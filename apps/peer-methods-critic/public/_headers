@@ -5,6 +5,14 @@
   Access-Control-Allow-Origin: *
 /links.json
   Access-Control-Allow-Origin: *
+# This site's own page. Its chat, the reference runtime's, adds a style element and calls the model provider the visitor picks.
+/
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
+# The action bridge other sites frame. Pages serves it at both paths.
+/bridge/action-bridge.html
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'
+/bridge/action-bridge
+  Content-Security-Policy: default-src 'none'; script-src 'self'; connect-src 'self'; base-uri 'none'; form-action 'none'
 # The demo caller page (Reviewer Desk). It runs the reference runtime, which loads the verifier's public files and frames its action bridge.
 /caller/
   Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https://agentic-paper-verifier.pages.dev; frame-src https://agentic-paper-verifier.pages.dev; worker-src 'self'; base-uri 'none'; form-action 'self'; frame-ancestors 'none'
@@ -15,5 +23,5 @@
 /caller/links.json
   Access-Control-Allow-Origin: *
 # The reference runtime refuses to run coded tools unless its worker has this policy.
-/caller/runtime/sandbox-worker.js
+/runtime/sandbox-worker.js
   Content-Security-Policy: default-src 'none'; script-src blob:; connect-src 'none'; worker-src 'none'

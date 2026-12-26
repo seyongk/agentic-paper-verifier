@@ -1,5 +1,5 @@
-import { Engine } from "./runtime/engine.js";
-import { TraceBus } from "./runtime/trace.js";
+import { Engine } from "../runtime/engine.js";
+import { TraceBus } from "../runtime/trace.js";
 import { installScriptedModel, reportedTest } from "./scripted-model.js";
 
 const $ = (id) => document.getElementById(id);
@@ -71,7 +71,7 @@ $("ask").addEventListener("submit", async (event) => {
   try {
     const trace = new TraceBus();
     trace.addEventListener("event", follow);
-    const engine = new Engine({ originUrl: here, trace, sandboxWorkerUrl: `${here}/runtime/sandbox-worker.js` });
+    const engine = new Engine({ originUrl: here, trace, sandboxWorkerUrl: new URL("../runtime/sandbox-worker.js", location.href).href });
     engine.onConsent = askConsent;
     const { text: answer } = await engine.runTurn(text);
     engine.sandbox.dispose();

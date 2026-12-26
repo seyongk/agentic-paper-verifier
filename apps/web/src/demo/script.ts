@@ -89,7 +89,7 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
             name: "methods_critic",
             arguments: {
               inquiry:
-                "Study design (from the paper's Methods): 60 undergraduates randomised 1:1 by computer-generated sequence to a ten-minute daily breath-focused audio session for 14 days, or to a waiting list with no activity. Outcomes: 2-back accuracy and forward digit span at baseline, week 1 and week 2. Analysis stated as two-tailed t tests and a 2 × 3 mixed ANOVA; preregistration is claimed but no registry identifier is given. Claim to assess: the training causes measurable gains in working memory. Does the design support this causal claim?",
+                "Study design (from the paper's Methods): 60 undergraduates randomised 1:1 by computer-generated sequence to a ten-minute daily breath-focused audio session for 14 days, or to a waiting list with no activity. Outcomes: 2-back accuracy and forward digit span at baseline, week 1 and week 2. Analysis stated as two-tailed t tests and a 2 × 3 mixed ANOVA; preregistration is claimed but no registry identifier is given. Reported effect on 2-back accuracy: d = 0.54. Claim to assess: the training causes measurable gains in working memory. Does the design support this causal claim?",
             },
           },
         ],
@@ -319,8 +319,24 @@ function effectChecker(req: ModelRequest): ScriptedTurn {
   return { text: `${line("esd", "check_effect_size")}\n${line("esp", "power_t_test")}` };
 }
 
-const CRITIC_ANSWER =
-  "The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) Sixty participants give low power for a medium effect; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.";
+/** The tool Methods Critic's own site shares with callers through its action bridge. */
+const SENSITIVITY_TOOL = "website_detectable_effect";
+
+/** The partner's agent: it calls its site's tool when this page was given it, and otherwise says less about the sample. */
+function critic(req: ModelRequest): ScriptedTurn {
+  const { after } = turnMessages(req);
+  if (stepOf(after) === 0 && offers(req, (n) => n === SENSITIVITY_TOOL)) {
+    return { toolCalls: [{ id: id("sensitivity"), name: SENSITIVITY_TOOL, arguments: { design: "independent", n1: 30, n2: 30 } }] };
+  }
+  const d = field(result(after, "sensitivity")?.data ?? null, "detectable_d_80");
+  const sample =
+    typeof d === "number"
+      ? `With 30 per group, a two-tailed t test reaches 80% power only for effects of d = ${d.toFixed(2)} or larger (computed by my site's own tool); the reported d = 0.54 is smaller, so a replication of this size could easily miss it`
+      : "Sixty participants give low power for a medium effect";
+  return {
+    text: `The design cannot support the causal claim as stated. Ranked threats: (1) the waiting-list control receives no activity, so expectancy, engagement and demand effects are confounded with the training; an active control (e.g. a matched audio podcast) is needed. (2) ${sample}; one significant outcome among several is fragile. (3) A preregistration without a registry identifier cannot be checked for outcome switching or a planned one- versus two-tailed test. (4) Practice effects across three sessions can differ between groups if engagement differs. Ask the authors for the registry entry and the prespecified primary outcome and test direction.`,
+  };
+}
 
 const CANNOT_RECOMPUTE = "Cannot recompute the p value:";
 
@@ -367,7 +383,7 @@ export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPo
       case "effect":
         return ruleEffect(req) ?? effectChecker(req);
       case "critic":
-        return { text: CRITIC_ANSWER };
+        return critic(req);
       case "caller":
         return caller(req);
       default:

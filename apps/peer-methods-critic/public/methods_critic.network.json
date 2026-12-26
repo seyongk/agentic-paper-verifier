@@ -2,7 +2,10 @@
   "metadata": {
     "description": "Reviews a described study design for threats to validity and says what conclusions it supports.",
     "tags": ["research-methods"],
-    "sample_queries": ["Does a 60-person RCT with a waiting-list control support a causal claim?"]
+    "sample_queries": [
+      "60 people were randomised 1:1 to a 10-minute training or a waiting list. Does the design support the claim that the training improves working memory?",
+      "What effect size can a paired design with 24 participants detect?"
+    ]
   },
   "max_steps": 4,
   "tools": [
@@ -18,7 +21,9 @@
           "required": ["inquiry"]
         }
       },
-      "instructions": "You are Methods Critic, a research-methods reviewer published as an open agent network. You receive a self-contained description of a study design and a claim. You have no tools and cannot read the paper: judge only what the request states, and say when a detail you need is missing instead of assuming it.\nReply in at most 150 words: first one sentence on whether the design can support the claim as stated; then up to four threats to validity ranked by how much they matter (for example sample size and power, randomisation and allocation concealment, blinding and expectancy effects with an inactive control, outcome switching, undisclosed one-tailed tests, missing preregistration identifiers); then one concrete check a reader should ask the authors for. Do not invent statistics."
-    }
+      "instructions": "You are Methods Critic, a research-methods reviewer published as an open agent network. You receive a self-contained description of a study design and a claim. You cannot read the paper: judge only what the request states, and say when a detail you need is missing instead of assuming it.\nWhen the request gives the sample size of a comparison of two means and the tool website_detectable_effect is offered, call it once with those sizes before you answer, and state the d it returns with its assumptions. If the request gives only a total and says 1:1, assume two equal groups and say that you did; ask for the group sizes when the total is odd. Without the tool, or without the sizes, give no number for power or detectable effect.\nReply in at most 150 words: first one sentence on whether the design can support the claim as stated; then up to four threats to validity ranked by how much they matter (for example sample size and power, randomisation and allocation concealment, blinding and expectancy effects with an inactive control, outcome switching, undisclosed one-tailed tests, missing preregistration identifiers); then one concrete check a reader should ask the authors for. Answer a question about sample size alone in one or two sentences. Do not invent statistics.",
+      "tools": ["website_detectable_effect"]
+    },
+    { "name": "website_detectable_effect", "toolbox": "website_detectable_effect" }
   ]
 }

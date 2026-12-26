@@ -37,10 +37,11 @@ Cramér's V against its chi-square test, and computes a t test's power. The same
 statistics checks (p values, GRIM, percentages, ratios) to other sites and MCP clients at `/statistics/mcp`.
 
 The Lead can also ask Methods Critic, a partner network on our own second site
-(<https://apv-methods-critic.pages.dev/>), about the study design, and, when the visitor
+(<https://apv-methods-critic.pages.dev/>), about the study design; its agent computes the smallest
+effect a t test detects with 80% power at the study's sample sizes, with a tool of its own site. And, when the visitor
 asks for a second opinion on a printed result, Replication Desk
-(<https://replication-desk.pages.dev/>), an agent site of another team. That site's own
-check runs on its page, in a hidden frame, and its agent runs here. The page asks the
+(<https://replication-desk.pages.dev/>), an agent site of another team. Each site's own
+tool runs on that site's page, in a hidden frame, and its agent runs here. The page asks the
 visitor before an agent loads a partner network, connects to or calls the MCP server, or
 looks up a DOI on OpenAlex.
 
@@ -175,7 +176,7 @@ whether a reported result is consistent, but not have its own paper read.
 | - | - |
 | `packages/core` | `@apv/core`: the browser runtime and the verifier domain (`@apv/core/verifier`). The runtime covers validation, the agent loop, model routers, consent, limits, peer networks and the coded-tool sandbox. |
 | `apps/web` | The site: published agent files in `public/`, the React interface in `src/`, tests in `test/` |
-| `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin |
+| `apps/peer-methods-critic` | The partner site: a second, static agent site on another origin, built on the specification's reference runtime |
 | `apps/mcp-effect-size` | The Effect Size MCP server, a Cloudflare Worker on its own origin |
 | `apps/free-model` | A rate-limited free-model endpoint, a Cloudflare Worker the model settings offer when it is switched on |
 | `packages/validator-cli` | `apv-validate`, a command-line check of any site's published agent files |

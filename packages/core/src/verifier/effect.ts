@@ -317,11 +317,45 @@ function powerOf(design: TDesign, d: number, n1: number, n2: number | undefined,
   return tails === 2 ? upper + noncentralTCdf(-crit, df, ncp) : upper;
 }
 
+/** The smallest |d| these sample sizes detect with 80% power, and the sentence that says so. */
+function sensitivityOf(design: TDesign, n1: number, n2: number | undefined, alpha: number, tails: 1 | 2): { detectable_d_80: number | null; sentence: string } {
+  // Power rises with |d|, so bisect d in (0, 10] for 80% at the given sizes.
+  let dLo = 0;
+  let dHi = 10;
+  for (let i = 0; i < 50; i++) {
+    const mid = (dLo + dHi) / 2;
+    if (powerOf(design, mid, n1, n2, alpha, tails) >= 0.8) dHi = mid;
+    else dLo = mid;
+  }
+  const reaches = powerOf(design, 10, n1, n2, alpha, tails) >= 0.8;
+  // Shown with three significant digits, rounded up, so the d it names does reach 80% power.
+  const step = reaches ? 10 ** (Math.floor(Math.log10(dHi)) - 2) : 1;
+  const shown = reaches ? (Math.ceil(dHi / step - 1e-9) * step).toPrecision(3) : "";
+  const sensitivity = reaches ? `detects effects of d = ${shown} or larger with 80% power (its sensitivity)` : "does not reach 80% power for any d up to 10";
+  const sample = design === "independent" ? `n1 = ${n1}, n2 = ${n2}` : `n = ${n1}`;
+  return {
+    detectable_d_80: reaches ? round(dHi, 4) : null,
+    sentence: `A ${tails}-tailed ${design.replace("_", "-")} t test at alpha = ${alpha} with ${sample} ${sensitivity}.`,
+  };
+}
+
+const checkAlpha = (alpha: number) => {
+  if (!(alpha > 0 && alpha < 0.5)) throw new RangeError("alpha must be between 0 and 0.5.");
+};
+
+/** What a t test with these sample sizes can detect. It needs no effect size, so it describes the design alone. */
+export function sensitivityTTest(input: Omit<PowerInput, "d">): { detectable_d_80: number | null; explanation: string } {
+  const alpha = input.alpha ?? 0.05;
+  checkAlpha(alpha);
+  const { detectable_d_80, sentence } = sensitivityOf(input.design, input.n1, input.n2, alpha, input.tails ?? 2);
+  return { detectable_d_80, explanation: sentence };
+}
+
 /** Power of a t test to detect `d` with these sample sizes, and the size that would give 80%. */
 export function powerTTest(input: PowerInput): PowerResult {
   const alpha = input.alpha ?? 0.05;
   const tails = input.tails ?? 2;
-  if (!(alpha > 0 && alpha < 0.5)) throw new RangeError("alpha must be between 0 and 0.5.");
+  checkAlpha(alpha);
   if (!(Math.abs(input.d) > 0 && Math.abs(input.d) <= 10)) throw new RangeError("d must be non-zero and at most 10 in size.");
   const power = powerOf(input.design, input.d, input.n1, input.n2, alpha, tails);
   // The size for 80%: equal groups for independent designs, found by bisection (power rises with n).
@@ -337,27 +371,13 @@ export function powerTTest(input: PowerInput): PowerResult {
     }
     needed = lo;
   }
-  // Sensitivity: power rises with |d|, so bisect d in (0, 10] for 80% at the given sizes.
-  let dLo = 0;
-  let dHi = 10;
-  for (let i = 0; i < 50; i++) {
-    const mid = (dLo + dHi) / 2;
-    if (powerOf(input.design, mid, input.n1, input.n2, alpha, tails) >= 0.8) dHi = mid;
-    else dLo = mid;
-  }
-  const reaches = powerOf(input.design, 10, input.n1, input.n2, alpha, tails) >= 0.8;
-  const detectable = reaches ? round(dHi, 4) : null;
-  // Shown with three significant digits, rounded up, so the d it names does reach 80% power.
-  const step = reaches ? 10 ** (Math.floor(Math.log10(dHi)) - 2) : 1;
-  const shown = reaches ? (Math.ceil(dHi / step - 1e-9) * step).toPrecision(3) : "";
-  const sensitivity = reaches ? `detects effects of d = ${shown} or larger with 80% power (its sensitivity)` : "does not reach 80% power for any d up to 10";
-  const sample = input.design === "independent" ? `n1 = ${input.n1}, n2 = ${input.n2}` : `n = ${input.n1}`;
+  const { detectable_d_80: detectable, sentence } = sensitivityOf(input.design, input.n1, input.n2, alpha, tails);
   const unit = input.design === "independent" ? " per group" : input.design === "paired" ? " pairs" : "";
   const need = needed === null ? "" : ` About ${needed}${unit} would give 80% power.`;
   return {
     power: round(power, 4),
     n_for_80_percent: needed,
     detectable_d_80: detectable,
-    explanation: `A ${tails}-tailed ${input.design.replace("_", "-")} t test at alpha = ${alpha} with ${sample} ${sensitivity}. Its power for d = ${Math.abs(input.d)} is ${(power * 100).toFixed(1)}%.${need} Power at a study's own observed effect follows from its p value, so it says little more; the sensitivity describes the design.`,
+    explanation: `${sentence} Its power for d = ${Math.abs(input.d)} is ${(power * 100).toFixed(1)}%.${need} Power at a study's own observed effect follows from its p value, so it says little more; the sensitivity describes the design.`,
   };
 }

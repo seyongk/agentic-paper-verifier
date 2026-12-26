@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits, type RuntimeEvent } from "../../../packages/core/src/index.ts";
+import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits, type RuntimeEvent, type SharedActionsRunner } from "../../../packages/core/src/index.ts";
 import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
+import { registerActions as registerBridge } from "../../peer-methods-critic/src/bridge-actions.ts";
 import { deriveTrace } from "../../../apps/web/src/lib/trace.ts";
 
 const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
@@ -93,7 +94,7 @@ const asked = order.indexOf("consent peer_network http://localhost:5174");
 assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), order.join(" | "));
 
 // A closed peer policy refuses a partner that is not listed, before any consent or request; a listed one is used.
-async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes") {
+async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes", sharedActions?: SharedActionsRunner) {
   const seen: string[] = [];
   const contacted: string[] = [];
   const events: RuntimeEvent[] = [];
@@ -111,6 +112,7 @@ async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "clo
       return answer === "unreachable" ? new Response("down", { status: 503 }) : fakeFetch(input, init);
     }) as typeof fetch,
     codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
+    ...(sharedActions ? { sharedActions } : {}),
     onEvent: (e) => {
       events.push(e);
       if (e.type === "consent.requested") seen.push(`consent ${e.request.origin}`);
@@ -129,6 +131,23 @@ const declined = await partnerRun([], "open", "no");
 assert.ok(declined.status === "completed" && declined.contacted.length === 0 && /^You declined, .*nothing was sent to its site/.test(declined.answer), JSON.stringify(declined));
 const down = await partnerRun([], "open", "unreachable");
 assert.ok(down.contacted.length > 0 && /^I could not consult Methods Critic: /.test(down.answer) && !/nothing was sent/i.test(down.answer), JSON.stringify(down));
+
+// With the partner's action bridge, its agent runs the tool its own site shares, and the number in its answer is that tool's.
+{
+  const registered: any[] = [];
+  registerBridge({ register: (a) => registered.push(a) });
+  const calls: unknown[] = [];
+  const bridge: SharedActionsRunner = {
+    list: async (url) => (calls.push(url), registered.map(({ name, description, inputSchema }) => ({ name, description, inputSchema }))),
+    run: async (r) => (calls.push(r.args), registered.find((a) => a.name === r.name).execute(r.args)),
+  };
+  const withTool = await partnerRun([], "open", "yes", bridge);
+  assert.deepEqual(calls, ["http://localhost:5174/bridge/action-bridge.html", { design: "independent", n1: 30, n2: 30 }]);
+  assert.match(withTool.answer, /80% power only for effects of d = 0\.74 or larger \(computed by my site's own tool\)/);
+  // Without it, as before, the critic names no number.
+  const without = await partnerRun([], "open");
+  assert.ok(/low power/.test(without.answer) && !/80%/.test(without.answer), without.answer);
+}
 
 // The graph marks the partner the visitor refused, and only that one; a later call that is allowed clears the mark.
 const partnerNode = (events: RuntimeEvent[]) => deriveTrace(events, network).nodes.get("net:methods_critic@http://localhost:5174");
