@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { plainMeaning } from "../src/lib/plain.ts";
-import { groupVerdicts, problemsFirst, statusCounts, statusTone } from "../src/lib/report-groups.ts";
+import { groupVerdicts, headline, problemsFirst, statusCounts, statusTone } from "../src/lib/report-groups.ts";
 
 const v = (claim_id: string, claim: string, checks: string | null = `number in ${claim_id}`) => ({ claim_id, claim, status: "supported" as const, rationale: "", evidence: [], ...(checks && { checks }) });
 
@@ -25,6 +25,17 @@ test("verdicts that do not say what they check, or have no sentence, stay apart"
 
 const s = (claim_id: string, status: "supported" | "contradicted" | "inconclusive" | "unverifiable", rationale = "", checks?: string) => ({ claim_id, claim: claim_id, status, rationale, evidence: [], ...(checks && { checks }) });
 const ids = (groups: Array<Array<{ claim_id: string }>>) => groups.map((g) => g.map((x) => x.claim_id).join("+")).join(" ");
+
+test("the report's first line counts what was found", () => {
+  assert.equal(headline([s("C1", "contradicted"), s("C2", "contradicted"), s("C3", "supported")]), "2 of 3 claims contradicted");
+  // Numbers that disagree are not a contradicted claim: the sentence can still hold.
+  assert.equal(headline([s("C1", "contradicted", "", "x"), s("C2", "contradicted", "", "y"), s("C3", "inconclusive", "", "z"), s("R1", "supported")]), "2 of 4 checked items have numbers that disagree");
+  assert.equal(headline([s("C1", "contradicted", "", "x"), s("C2", "supported", "", "y")]), "1 of 2 checked items has numbers that disagree");
+  assert.equal(headline([s("C1", "contradicted", "", "x"), s("K1", "contradicted")]), "2 of 2 checked items contradicted");
+  assert.equal(headline([s("C1", "supported"), s("C2", "inconclusive"), s("C3", "unverifiable")]), "No contradiction in 3 claims, 2 left open");
+  assert.equal(headline([s("C1", "supported", "", "x")]), "No contradiction in 1 checked item");
+  assert.equal(headline([]), null);
+});
 
 test("the report puts problems before what holds, each kind in paper order, and opens the first one", () => {
   // Until 2026-12-26 the rows were in paper order, so the problems of a long report had to be looked for.
