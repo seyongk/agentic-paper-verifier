@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
-import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits } from "../../../packages/core/src/index.ts";
+import { CodedToolSandbox, type CodedToolExecutor, AgentRuntime, ScriptedRouter, loadSite, loadNetwork, resolveLimits, type RuntimeEvent } from "../../../packages/core/src/index.ts";
 import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import { createDemoPolicy } from "../../../apps/web/src/demo/script.ts";
+import { deriveTrace } from "../../../apps/web/src/lib/trace.ts";
 
 const ROOT = fileURLToPath(new URL("../../../apps", import.meta.url));
 const files: Record<string, string> = {
@@ -95,6 +96,7 @@ assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), o
 async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes") {
   const seen: string[] = [];
   const contacted: string[] = [];
+  const events: RuntimeEvent[] = [];
   const r = await new AgentRuntime({
     pageOrigin: "http://localhost:5173",
     router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
@@ -110,12 +112,13 @@ async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "clo
     }) as typeof fetch,
     codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
     onEvent: (e) => {
+      events.push(e);
       if (e.type === "consent.requested") seen.push(`consent ${e.request.origin}`);
       if (e.type === "tool.failed") seen.push(`failed ${e.error.code}`);
       if (e.type === "network.loaded") seen.push(`loaded ${e.origin}`);
     },
   }).run({ network, input: "Ask the methods critic whether the study design supports the causal claim." });
-  return { status: r.status, answer: r.answer, seen, contacted };
+  return { status: r.status, answer: r.answer, seen, contacted, events };
 }
 const closed = await partnerRun([]);
 assert.ok(closed.seen.includes("failed origin_denied") && !closed.seen.some((x) => x.includes("5174")) && closed.contacted.length === 0, JSON.stringify(closed));
@@ -126,3 +129,35 @@ const declined = await partnerRun([], "open", "no");
 assert.ok(declined.status === "completed" && declined.contacted.length === 0 && /^You declined, .*nothing was sent to its site/.test(declined.answer), JSON.stringify(declined));
 const down = await partnerRun([], "open", "unreachable");
 assert.ok(down.contacted.length > 0 && /^I could not consult Methods Critic: /.test(down.answer) && !/nothing was sent/i.test(down.answer), JSON.stringify(down));
+
+// The graph marks the partner the visitor refused, and only that one; a later call that is allowed clears the mark.
+const partnerNode = (events: RuntimeEvent[]) => deriveTrace(events, network).nodes.get("net:methods_critic@http://localhost:5174");
+assert.deepEqual([partnerNode(declined.events)?.status, partnerNode(declined.events)?.declined], ["failed", true]);
+assert.ok(!partnerNode(down.events)?.declined && !partnerNode(closed.events)?.declined);
+const agreed = await partnerRun([], "open");
+assert.deepEqual([partnerNode([...declined.events, ...agreed.events])?.status, partnerNode([...declined.events, ...agreed.events])?.declined], ["done", false]);
+// Two open calls to one server, one refused and one allowed: the server was used, whichever ends last and whoever called.
+const call = (type: string, callId: string, invocationId = "a", more = {}) =>
+  ({ type, callId, tool: "power_t_test", kind: "mcp", target: "https://mcp.example · power_t_test", ref: { network: network.name, networkOrigin: network.origin, agent: "effect_size_checker", invocationId }, ...more }) as unknown as RuntimeEvent;
+const refused = { error: { code: "consent_declined", message: "" } };
+const server = (events: RuntimeEvent[]) => { const n = deriveTrace(events, network).nodes.get("mcp:https://mcp.example"); return [n?.status, !!n?.declined]; };
+const two = [call("tool.called", "1"), call("tool.called", "2")];
+assert.deepEqual(server([...two, call("tool.failed", "1", "a", refused), call("tool.completed", "2")]), ["done", false]);
+assert.equal(server([...two, call("tool.failed", "1", "a", refused)])[1], false);
+assert.deepEqual(server([...two, call("tool.failed", "1", "a", refused), call("tool.failed", "2", "a", refused)]), ["failed", true]);
+assert.equal(server([...two, call("tool.completed", "2"), call("tool.failed", "1", "a", refused)])[1], false);
+const fromTwo = [call("tool.called", "1"), call("tool.called", "1", "b", { ref: { network: network.name, networkOrigin: network.origin, agent: "evidence_verifier", invocationId: "b" } })];
+assert.equal(server([...fromTwo, call("tool.failed", "1", "a", refused)])[1], false);
+assert.deepEqual(server([...two, call("tool.failed", "1", "a", refused), call("tool.completed", "2"), call("tool.called", "3"), call("tool.failed", "3", "a", refused)]), ["failed", true]);
+// The same call id in another invocation is another call.
+const stats = call("tool.called", "1", "b", { tool: "check_p_value", kind: "coded_tool", target: "check_p_value" });
+const mixed = deriveTrace([call("tool.called", "1"), stats, call("tool.failed", "1", "a", refused)], network).nodes;
+assert.deepEqual([mixed.get("mcp:https://mcp.example")?.declined, !!mixed.get("tool:stats")?.declined], [true, false]);
+// Also when the provider repeats an id within one invocation, for calls to two servers.
+const other = { tool: "p_t_test", target: "https://other.example · p_t_test" };
+const twins = deriveTrace([call("tool.called", "1"), call("tool.called", "1", "a", other), call("tool.failed", "1", "a", refused), call("tool.completed", "1", "a", other)], network).nodes;
+assert.deepEqual([twins.get("mcp:https://mcp.example")?.declined, !!twins.get("mcp:https://other.example")?.declined], [true, false]);
+// A call that a stopped run never ended does not hide a refusal in the next run.
+assert.deepEqual(server([call("tool.called", "1"), call("run.started", ""), call("tool.called", "2"), call("tool.failed", "2", "a", refused)]), ["failed", true]);
+// Nor does a call that failed before it started, under the id of an open call: the open one ends allowed.
+assert.deepEqual(server([call("tool.called", "1"), call("tool.failed", "1", "a", { error: { code: "invalid_arguments", message: "" } }), call("tool.called", "2"), call("tool.failed", "2", "a", refused), call("tool.completed", "1")]), ["done", false]);
