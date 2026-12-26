@@ -134,7 +134,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
         const key = url ? netKeyOfUrl(url) : null;
         to = key ?? `slot:${ref}`;
         const host = url ? new URL(url).host : "";
-        addNode(to, PARTNER_POS, key ? { label: humanize(ref), sub: "Partner site", tone: "peer", kind: "network", icon: "network", host } : { label: humanize(ref), sub: "Partner not connected", tone: "muted", kind: "slot", icon: "network" });
+        addNode(to, PARTNER_POS, key ? { label: humanize(ref), sub: url === network.links[ref] ? "Our second site" : "Partner site", tone: "peer", kind: "network", icon: "network", host } : { label: humanize(ref), sub: "Partner not connected", tone: "muted", kind: "slot", icon: "network" });
       }
       // A site named by its address joins, like a helper, only once a run calls it.
       else if (isExternalRef(ref) && !isMcpUrl(ref)) {

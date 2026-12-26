@@ -62,7 +62,7 @@ export function ModelBar({ session }: { session: Session }) {
           <KeyRound className="size-3.5 shrink-0 text-muted" aria-hidden />
           <span className="min-w-0">
             {apiKey ? "Change your model or key" : "Use your own model"}{" "}
-            <span className="font-normal text-muted">{apiKey ? `· ${presetOf(settings.provider).label}` : "· optional; the key stays in your browser"}</span>
+            <span className="font-normal text-muted">{apiKey ? `· ${presetOf(settings.provider).label}` : "· optional; your key goes only to the provider you pick"}</span>
           </span>
         </summary>
         <form

@@ -36,7 +36,7 @@ Effect Size Checker. That agent's tools come from an MCP server on another origi
 Cramér's V against its chi-square test, and computes a t test's power. The same server offers the
 statistics checks (p values, GRIM, percentages, ratios) to other sites and MCP clients at `/statistics/mcp`.
 
-The Lead can also ask Methods Critic, a partner network on another site
+The Lead can also ask Methods Critic, a partner network on our own second site
 (<https://apv-methods-critic.pages.dev/>), about the study design, and, when the visitor
 asks for a second opinion on a printed result, Replication Desk
 (<https://replication-desk.pages.dev/>), an agent site of another team. That site's own

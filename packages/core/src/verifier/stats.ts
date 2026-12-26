@@ -281,11 +281,11 @@ export interface WilksFit {
 /**
  * Rao's F for a printed Wilks' Λ, for each way df1 splits into outcomes × effect df, taking the
  * printed df2 as given. A paper prints F(df1, df2) converted from Λ, so these say which F and
- * partial η² the Λ implies.
+ * partial η² the Λ implies. A df1 over 1,000 is no real design, and trying its splits could hang the page.
  */
 export function wilksRaoF(lambda: string, df1: number, df2: number): WilksFit[] {
   const l = Number(lambda);
-  if (!(l > 0 && l < 1) || !Number.isInteger(df1) || df1 < 1 || !(df2 > 0)) return [];
+  if (!(l > 0 && l < 1) || !Number.isInteger(df1) || df1 < 1 || df1 > 1000 || !(df2 > 0)) return [];
   const half = 0.5 * 10 ** -decimalsOf(lambda);
   const fits: WilksFit[] = [];
   for (let p = 1; p <= df1; p++) {

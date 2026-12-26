@@ -8,9 +8,12 @@ import {
   AgentRuntime, ScriptedRouter, SharedActionsClient, loadNetwork, loadSite, resolveLimits, validateNetworkDefinition,
   type BridgeOpener, type ConsentRequest, type JsonValue, type LoadedNetwork, type ModelRequest, type RuntimeEvent, type SharedActionsRunner, type SiteActionDefinition,
 } from "../../../packages/core/src/index.ts";
-import { createVerifierActions, VERIFIER_ACTIONS } from "../../../packages/core/src/verifier/index.ts";
+import { checkReportedP, createVerifierActions, findReportedTests, VERIFIER_ACTIONS, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../src/demo/paper.ts";
+import { REAL_PAPER } from "../src/demo/real-paper.ts";
+import { besideF } from "../src/demo/rules.ts";
 import { createDemoPolicy } from "../src/demo/script.ts";
+import { sampleQuestions } from "../src/lib/samples.ts";
 import { deriveTrace, logRows, netKey } from "../src/lib/trace.ts";
 
 const DESK = "https://desk.example";
@@ -236,7 +239,7 @@ const PUBLIC = new URL("../public/", import.meta.url);
 const QUESTION = "Ask Replication Desk for a second opinion on t(58) = 2.10, p = .02.";
 const ANSWER = { ok: true, verdict: { level: "warn", summary: "1 of 1 number is worth a look." }, toLookAt: [{ quote: "t(58) = 2.10, p = .02", problem: "Fits only a one-sided test", explanation: "The usual two-sided test gives p = .0401." }] };
 
-async function second(question: string, { approve = true, list = true }: { approve?: boolean; list?: boolean } = {}) {
+async function second(question: string, { approve = true, list = true, paper = DEMO_PAPER }: { approve?: boolean; list?: boolean; paper?: PaperDocument } = {}) {
   const deskFiles = {
     "agent-manifest.json": { networks: [{ name: "replication_desk", front_man: "replication_desk_assistant", hocon: "./replication_desk.network.json" }], actions: { version: 1, bridge: "./bridge/action-bridge.html", agentTools: ["check_passage"] } },
     "replication_desk.network.json": {
@@ -259,16 +262,16 @@ async function second(question: string, { approve = true, list = true }: { appro
   const consents: ConsentRequest[] = [];
   const res = await new AgentRuntime({
     pageOrigin: SITE,
-    router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
+    router: new ScriptedRouter(createDemoPolicy(() => paper), { thinkMs: 0, chunkDelayMs: 0 }),
     consent: { request: async (r) => (consents.push(r), { approved: approve, scope: "once" }) },
     limits: resolveLimits({ maxStepsPerAgent: 12 }),
-    actions: createVerifierActions({ origin: SITE, getPaper: () => DEMO_PAPER, onReport: () => {}, fetch: doFetch }),
+    actions: createVerifierActions({ origin: SITE, getPaper: () => paper, onReport: () => {}, fetch: doFetch }),
     peerPolicy: site.manifest.peer_policy,
     allowedPeers: site.manifest.allowed_peers ?? [],
     fetch: doFetch,
     codedTools: {
       ensureLoaded: async () => {},
-      run: async () => ({ explanation: "t(58) = 2.10 gives p = 0.0401." }),
+      run: async (r: { args: Record<string, string> }) => (paper === DEMO_PAPER ? { explanation: "t(58) = 2.10 gives p = 0.0401." } : checkReportedP({ test: r.args["test"] as "F", value: r.args["value"]!, ...(r.args["df1"] !== undefined && { df1: Number(r.args["df1"]) }), ...(r.args["df2"] !== undefined && { df2: Number(r.args["df2"]) }), reportedP: r.args["reported_p"]!, comparator: r.args["comparator"] as "=" })),
     } as never,
     sharedActions: {
       list: async () => (list ? [{ name: "check_passage", description: "Checks text.", inputSchema: { type: "object", properties: { text: { type: "string" } }, required: ["text"] } }] : Promise.reject(new Error("The site's action page did not answer within 10 s."))),
@@ -298,6 +301,67 @@ test("the sample question sends Replication Desk the paper's sentence only, and 
   assert.deepEqual([node?.status, node?.ownPage], ["done", "check_passage"]);
   assert.equal([...trace.nodes.keys()].some((k) => k.includes("check_passage")), false);
   assert.ok(logRows(events, network).some((r) => r.title === "Replication Desk shares 1 read-only tool"));
+});
+
+test("a paper that prints an odd result is offered a second opinion on it, and the answer weighs the Λ beside the F", async () => {
+  const listed = JSON.parse(await readFile(new URL("paper_verifier.network.json", PUBLIC), "utf8")).metadata.sample_queries as string[];
+  assert.deepEqual(sampleQuestions(listed, DEMO_PAPER), listed);
+  const offered = sampleQuestions(listed, REAL_PAPER);
+  assert.deepEqual(offered.filter((q) => /\d/.test(q)), ["Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049."]);
+  const results = REAL_PAPER.sections.find((s) => s.id === "results")!.text;
+  const { res, sent } = await second(offered.at(-1)!, { paper: REAL_PAPER });
+  const text = (sent[0] as { text: string }).text;
+  assert.ok(results.includes(text) && text.startsWith("A MANOVA revealed"), text);
+  assert.match(res.answer, /^\*\*This page:\*\* F\(4, 436\) = 2\.304 gives p = 0\.0577 \([^)]*\), inconsistent with reported p = 0\.049\. But the same sentence prints Wilks’ Λ = 0\.957, .*that Λ gives p = 0\.0477 \(range 0\.04\d\d–0\.0\d{3} after rounding\), which fits the printed p\. So the F, not the p, may be the misprint\.\n/);
+  assert.doesNotMatch(res.answer, /changes significance/);
+  assert.match(res.answer, /read it together with what this page says about Λ\.$/);
+  // A result that fits gets no word about Λ, and a paper without an odd result no such question.
+  const fits = { ...REAL_PAPER, id: "fits", sections: [{ id: "results", heading: "Results", text: "The interaction was significant, Wilks’ Λ = 0.957, F (4, 436) = 2.420, p = 0.048." }] };
+  assert.equal(sampleQuestions(listed, fits).some((q) => /\d/.test(q)), false);
+  assert.match((await second("Ask Replication Desk for a second opinion on F (4, 436) = 2.420, p = 0.048.", { paper: fits })).res.answer, /^\*\*This page:\*\* F\(4, 436\) = 2\.420 gives p = 0\.0478, consistent with reported p = 0\.048\.\n/);
+const only = (text: string): PaperDocument => ({ ...REAL_PAPER, id: "own", sections: [{ id: "results", heading: "Results", text }] });
+  const offer = (text: string) => sampleQuestions(listed, only(text)).find((q) => /\d/.test(q)) ?? null;
+  assert.equal(offer("They differed, t(0) = 2.10, p = .02."), null, "numbers the check cannot take");
+  assert.equal(offer("It rose, z = 1.80, p = .036 (one-tailed)."), null, "a one-tailed p explains it");
+  assert.equal(offer("After Bonferroni correction, t(58) = 2.10, p = .12."), null, "a correction explains a larger p");
+  assert.equal(offer("One, t(58) = 2.90, p = .001; two, t(58) = 1.10, p = .001."), "Ask Replication Desk for a second opinion on t(58) = 1.10, p = .001.");
+  const about = async (text: string, result: string) => (await second(`Ask Replication Desk for a second opinion on ${result}.`, { paper: only(text) })).res;
+  assert.match((await about("It rose, z = 1.80, p = .036 (one-tailed).", "z = 1.80, p = .036")).answer, /inconsistent with reported p = \.036\. It fits the one-tailed p after rounding, so it may be right if the test was one-tailed and the result lies on the predicted side\.\n/);
+  assert.match((await about("After Bonferroni correction, t(58) = 2.10, p = .12.", "t(58) = 2.10, p = .12")).answer, /inconsistent with reported p = \.12\. A correction, such as one for several tests, makes p larger and could explain it\.\n/);
+  // A line break after the p, which the quoted sentence turns into a space, once lost the result's place.
+  const broken = await about("They differed, t(58) = 1.10, p = .001\n95% CI [0.1, 0.9].", "t(58) = 1.10, p = .001");
+  assert.equal(broken.status, "completed", broken.error);
+  assert.match(broken.answer, /^\*\*This page:\*\* t\(58\) = 1\.10 gives p = 0\.27/);
+  const line = await about("The interaction was significant, Wilks’ Λ = 0.957, F(4, 436) = 2.304, p = .049\n95% CI [0.1, 0.9].", "F(4, 436) = 2.304, p = .049");
+  assert.match(line.answer, /inconsistent with reported p = \.049\. But the same sentence prints Wilks’ Λ = 0\.957/);
+  const wrapped = await about("The interaction was significant, Wilks’ Λ = .900, F(2, 100) = 2.00, p = .005,\npartial η² = .04.", "F(2, 100) = 2.00, p = .005");
+  assert.match(wrapped.answer, /which printed number is wrong needs reading/, "an η² on the next line backs the F");
+  const cited = await about("The interaction was significant, Wilks’ Λ = .900, F(2, 100) = 2.00, p = .005 (Fig. S1), partial η² = .04.", "F(2, 100) = 2.00, p = .005");
+  assert.match(cited.answer, /which printed number is wrong needs reading/);
+  const inside = await about("The interaction was significant, Wilks’ Λ = .900 (F(2, 100) = 2.00, p = .005).", "F(2, 100) = 2.00, p = .005");
+  assert.match(inside.answer, /But the same sentence prints Wilks’ Λ = \.900/);
+  assert.doesNotMatch(inside.answer, /changes significance/);
+  const closed = await about("The MANOVA was significant (Wilks’ Λ = .900), F(2, 100) = 2.00, p = .005.", "F(2, 100) = 2.00, p = .005");
+  assert.match(closed.answer, /But the same sentence prints Wilks’ Λ = \.900/);
+  const both = "z = 1.80, p = .048";
+  assert.equal(offer(`It rose, ${both} (one-sided, FDR-adjusted).`), null);
+  const adjusted = (await about(`It rose, ${both} (one-sided, FDR-adjusted).`, both)).answer;
+  assert.match(adjusted, /lies between the one-tailed and the two-tailed p/);
+  assert.doesNotMatch(adjusted, /changes significance/);
+  for (const z of ["3.40", "4.00"]) {
+    const zero = (await about(`It fell, z = ${z}, p = .000.`, `z = ${z}, p = .000`)).answer;
+    assert.match(zero, /A p of exactly 0 is not possible/);
+    assert.doesNotMatch(zero, /one-tailed/);
+  }
+  assert.match((await about("It fell, z = 3.00, p < .05.", "z = 3.00, p < .05")).answer, /consistent with reported p < \.05\.\n/);
+});
+
+test("Λ beside an F: rounding of a tiny p, and a df1 no design has", () => {
+  const note = (text: string) => besideF(text, findReportedTests(text)[0]!, findReportedTests(text)[0]!.index);
+  assert.match(note("Wilks’ Λ = 0.500, F(2, 100) = 1.00, p = 1.0e-13.")!, /needs reading/);
+  const start = performance.now();
+  assert.match(note("Wilks’ Λ = .500, F(100000000000, 2) = 0.00, p = .01.")!, /needs reading/);
+  assert.ok(performance.now() - start < 500);
 });
 
 test("the sample question declined, unreachable, or without a result", async () => {

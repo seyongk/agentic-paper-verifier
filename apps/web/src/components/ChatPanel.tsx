@@ -8,6 +8,7 @@ import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts } from "../lib/report-groups.ts";
+import { sampleQuestions } from "../lib/samples.ts";
 import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
@@ -70,8 +71,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
     }
     return "Starting";
   }, [events, eventsVersion, running]);
-  // A sample query that quotes numbers (d = 0.54, t(58) = 2.10) is about the sample paper; another paper doesn't print them.
-  const samples = ((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? []).filter((q) => session.paper?.id === DEMO_PAPER.id || !/\d/.test(q));
+  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper), [network, session.paper]);
 
   useEffect(() => {
     const box = scroller.current;
