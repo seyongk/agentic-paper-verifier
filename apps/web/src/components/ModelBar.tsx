@@ -57,12 +57,12 @@ export function ModelBar({ session }: { session: Session }) {
   return (
     <div className="border-b border-line bg-surface-2/60 px-3 py-2">
       <details className="group/key" onToggle={(e) => e.currentTarget.open && setOpened(true)}>
-        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[12.5px] font-medium text-fg [&::-webkit-details-marker]:hidden">
+        <summary className="flex cursor-pointer list-none items-center gap-1.5 text-[0.78125rem] font-medium text-fg [&::-webkit-details-marker]:hidden">
           <ChevronRight className="size-3.5 shrink-0 text-muted transition-transform group-open/key:rotate-90 motion-reduce:transition-none" aria-hidden />
           <KeyRound className="size-3.5 shrink-0 text-muted" aria-hidden />
-          <span className="min-w-0">
+          <span className="min-w-0 text-pretty">
             {apiKey ? "Change your model or key" : "Use your own model"}{" "}
-            <span className="font-normal text-muted">{apiKey ? `· ${presetOf(settings.provider).label}` : "· optional; your key goes only to the provider you pick"}</span>
+            <span className="font-normal text-muted">{apiKey ? `· ${presetOf(settings.provider).label}` : "· optional; your key goes only to its provider"}</span>
           </span>
         </summary>
         <form
@@ -80,7 +80,7 @@ export function ModelBar({ session }: { session: Session }) {
             aria-label="Model provider"
             value={provider}
             onChange={(e) => choose(e.target.value as ProviderId)}
-            className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[13px]"
+            className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[0.8125rem]"
           >
             {PROVIDERS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -100,7 +100,7 @@ export function ModelBar({ session }: { session: Session }) {
               value={key}
               onChange={(e) => onKey(e.target.value)}
               placeholder={apiKey ? "Key saved in this browser · paste to replace" : `Paste your ${preset.label} API key`}
-              className="h-8 w-full rounded-lg border border-line bg-surface pr-2 pl-7 font-mono text-[12px] placeholder:font-sans placeholder:text-faint"
+              className="h-8 w-full rounded-lg border border-line bg-surface pr-2 pl-7 font-mono text-[0.75rem] placeholder:font-sans placeholder:text-faint"
             />
           </div>
           {/* Filled only once a key is typed: before that, the sample question is the page's one primary action. */}
@@ -109,14 +109,14 @@ export function ModelBar({ session }: { session: Session }) {
           </Button>
         </form>
         {free && !shared && (
-          <p className="mt-1.5 flex flex-col items-start gap-1.5 text-[11.5px] text-muted">
+          <p className="mt-1.5 flex flex-col items-start gap-1.5 text-[0.71875rem] text-muted">
             <Button type="button" variant="secondary" size="sm" className="h-7" onClick={() => session.useSharedModel(free.model)}>
               Use the shared free model
             </Button>
             <span>No key needed, limited per day ({free.remaining_today} requests left today for all visitors; a full check takes about 18). The paper text goes through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep prompts.</span>
           </p>
         )}
-        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[11.5px] text-muted">
+        <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.71875rem] text-muted">
           <label className="flex items-center gap-1">
             <span>Model</span>
             <input
@@ -124,13 +124,13 @@ export function ModelBar({ session }: { session: Session }) {
               value={model}
               onChange={(e) => setModel(e.target.value)}
               onBlur={() => apiKey && provider === settings.provider && model !== settings.model && session.saveKey(provider, apiKey, model, baseUrl)}
-              className="h-6 w-44 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]"
+              className="h-6 w-44 rounded-md border border-line bg-surface px-1.5 font-mono text-[0.6875rem]"
             />
           </label>
           {provider === "custom" && (
             <label className="flex items-center gap-1">
               <span>Base URL</span>
-              <input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…/v1" className="h-6 w-52 rounded-md border border-line bg-surface px-1.5 font-mono text-[11px]" />
+              <input aria-label="Base URL" value={baseUrl} onChange={(e) => setBaseUrl(e.target.value)} placeholder="https://…/v1" className="h-6 w-52 rounded-md border border-line bg-surface px-1.5 font-mono text-[0.6875rem]" />
             </label>
           )}
           {preset.keyUrl && (
@@ -145,7 +145,7 @@ export function ModelBar({ session }: { session: Session }) {
           )}
         </div>
       </details>
-      <p className={cx("mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-[11.5px] leading-4", mode === "live" ? "bg-ok-soft text-ok" : "bg-accent-soft text-accent")}>
+      <p className={cx("mt-2 flex items-start gap-1.5 rounded-lg px-2 py-1.5 text-[0.71875rem] leading-4", mode === "live" ? "bg-ok-soft text-ok" : "bg-accent-soft text-accent")}>
         {mode === "live" ? <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : <Sparkles className="mt-px size-3.5 shrink-0" aria-hidden />}
         {mode === "live" ? (
           <span>

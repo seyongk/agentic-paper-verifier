@@ -119,13 +119,13 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={onClose}>
       <aside
         aria-label="Agent Inspector"
-        className="flex h-full w-[min(100vw,760px)] flex-col border-l border-line bg-surface shadow-2xl"
+        className="flex h-full w-[min(100vw,47.5rem)] flex-col border-l border-line bg-surface shadow-2xl"
         onClick={(e) => e.stopPropagation()}
       >
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
           <Braces className="size-4 text-muted" aria-hidden />
-          <h2 className="text-[14px] font-semibold">Agent Inspector</h2>
-          <span className="text-[12px] text-muted">What this site publishes for other agents</span>
+          <h2 className="text-[0.875rem] font-semibold">Agent Inspector</h2>
+          <span className="text-[0.75rem] text-muted">What this site publishes for other agents</span>
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose} aria-label="Close inspector">
             <X className="size-4" aria-hidden />
           </Button>
@@ -136,7 +136,7 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={cx("rounded-md px-2.5 py-1 text-[12px] whitespace-nowrap", t === "simulator" || t === "interop" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
+              className={cx("rounded-md px-2.5 py-1 text-[0.75rem] whitespace-nowrap", t === "simulator" || t === "interop" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
             >
               {label}
             </button>
@@ -156,7 +156,7 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
             />
           ) : file ? (
             <>
-              <div className="mb-3 flex flex-wrap items-center gap-2 text-[12px]">
+              <div className="mb-3 flex flex-wrap items-center gap-2 text-[0.75rem]">
                 <a href={file.url} target="_blank" rel="noreferrer" className="font-mono text-accent hover:underline">
                   {file.url}
                 </a>
@@ -165,7 +165,7 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
                 <Badge>CORS: Access-Control-Allow-Origin *</Badge>
               </div>
               {file.issues.length > 0 && (
-                <ul className="mb-3 space-y-1 rounded-lg border border-line bg-surface-2 p-2.5 text-[12px]">
+                <ul className="mb-3 space-y-1 rounded-lg border border-line bg-surface-2 p-2.5 text-[0.75rem]">
                   {file.issues.map((i, n) => (
                     <li key={n} className={i.severity === "error" ? "text-bad" : "text-warn"}>
                       <span className="font-mono">{i.path || "/"}</span> {i.message}
@@ -176,7 +176,7 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
               <JsonView value={file.raw} className="rounded-lg border border-line bg-surface-2 p-3" />
             </>
           ) : (
-            <p className="text-[13px] text-muted">Loading…</p>
+            <p className="text-[0.8125rem] text-muted">Loading…</p>
           )}
         </div>
       </aside>
@@ -229,26 +229,26 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
   return (
     <div className="space-y-5">
       <section>
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+        <h3 className="flex items-center gap-2 text-[0.8125rem] font-semibold">
           <PhoneIncoming className="size-4 text-peer" aria-hidden /> Be called by another site
         </h3>
-        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
+        <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
           Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site; the statistics checks come along as a sandboxed coded-tool bundle.
         </p>
         <JsonView value={{ tools: [ownUrl] }} className="mt-2 rounded-lg border border-line bg-surface-2 p-2.5" />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">
-          <p className="min-w-56 flex-1 text-[12.5px] leading-[19px] text-muted">
+          <p className="min-w-56 flex-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
             See it from outside: Reviewer Desk, a demo page we host on another origin, calls this network with the specification's own reference runtime.
           </p>
           <a href="https://apv-methods-critic.pages.dev/caller/" target="_blank" rel="noreferrer noopener" className="inline-flex h-9 items-center gap-1.5 rounded-lg bg-accent px-3.5 text-sm font-medium whitespace-nowrap text-accent-fg hover:opacity-90">
             Open Reviewer Desk <ExternalLink className="size-3.5" aria-hidden />
           </a>
         </div>
-        <p className="mt-4 text-[12.5px] leading-[19px] text-muted">
+        <p className="mt-4 text-[0.78125rem] leading-[1.1875rem] text-muted">
           Or simulate it here: a one-agent network of a pretend site at <span className="font-mono text-peer">{SIM_ORIGIN}</span> hands your question to this network. The runtime asks for consent because the origins differ.
         </p>
         <div className="mt-2 flex gap-2">
-          <input aria-label="Question from the caller site" value={ask} onChange={(e) => setAsk(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
+          <input aria-label="Question from the caller site" value={ask} onChange={(e) => setAsk(e.target.value)} className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 text-[0.8125rem]" />
           <Button onClick={runCaller} disabled={session.running || !ask.trim()}>
             Run simulated call
           </Button>
@@ -256,10 +256,10 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
       </section>
 
       <section>
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+        <h3 className="flex items-center gap-2 text-[0.8125rem] font-semibold">
           <Link2 className="size-4 text-peer" aria-hidden /> Partner link
         </h3>
-        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
+        <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
           The lead can hand design questions to the <span className="font-mono">methods_critic</span> partner. Bind it to any network address; the binding stays in this browser and never changes our <span className="font-mono">links.json</span>
           {publisherBinding ? (
             <>
@@ -270,7 +270,7 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
           )}
         </p>
         <div className="mt-2 flex gap-2">
-          <input aria-label="Partner network address" value={partner} onChange={(e) => setPartner(e.target.value)} placeholder="https://partner.example/methods_critic" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12px]" />
+          <input aria-label="Partner network address" value={partner} onChange={(e) => setPartner(e.target.value)} placeholder="https://partner.example/methods_critic" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[0.75rem]" />
           <Button onClick={() => session.bindLink("methods_critic", partner.trim() || null)} disabled={!partner.trim()}>
             Connect
           </Button>
@@ -279,23 +279,23 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
       </section>
 
       <section>
-        <h3 className="flex items-center gap-2 text-[13px] font-semibold">
+        <h3 className="flex items-center gap-2 text-[0.8125rem] font-semibold">
           <Search className="size-4 text-muted" aria-hidden /> Check any agent network
         </h3>
-        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">Fetch another site's manifest and network definition and validate them with the same rules this runtime applies before a run.</p>
+        <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">Fetch another site's manifest and network definition and validate them with the same rules this runtime applies before a run.</p>
         <div className="mt-2 flex gap-2">
-          <input aria-label="Network address to check" value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="https://site.example/network_name" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[12px]" />
+          <input aria-label="Network address to check" value={probe} onChange={(e) => setProbe(e.target.value)} placeholder="https://site.example/network_name" className="h-9 flex-1 rounded-lg border border-line bg-surface px-2.5 font-mono text-[0.75rem]" />
           <Button ref={checkButton} onClick={() => void inspect()} disabled={!probe.trim()}>
             Check
           </Button>
         </div>
-        <p className="mt-1.5 text-[11.5px] text-faint">
+        <p className="mt-1.5 text-[0.71875rem] text-faint">
           Link to this check: <span className="font-mono break-all">{shareUrl || `${location.origin}/?check=<network address>`}</span>
         </p>
         {probeResult && (
-          <div className={cx("mt-2 rounded-lg border p-2.5 text-[12px]", probeResult.ok ? "border-ok/40 bg-ok-soft" : "border-bad/40 bg-bad-soft text-bad")}>
+          <div className={cx("mt-2 rounded-lg border p-2.5 text-[0.75rem]", probeResult.ok ? "border-ok/40 bg-ok-soft" : "border-bad/40 bg-bad-soft text-bad")}>
             <p>{probeResult.text}</p>
-            {probeResult.agents && <p className="mt-1 font-mono text-[11px] text-muted">{probeResult.agents.join(" · ")}</p>}
+            {probeResult.agents && <p className="mt-1 font-mono text-[0.6875rem] text-muted">{probeResult.agents.join(" · ")}</p>}
             {probeResult.issues?.map((i, n) => (
               <p key={n} className={i.severity === "error" ? "text-bad" : "text-warn"}>
                 {i.path} {i.message}

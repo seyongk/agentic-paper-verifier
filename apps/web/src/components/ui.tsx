@@ -39,7 +39,7 @@ export function Button({ variant = "secondary", size = "md", className, ...rest 
 
 export function Badge({ tone = "muted", children, className }: { tone?: Tone; children: ReactNode; className?: string }) {
   return (
-    <span className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[11px] font-medium leading-4", TONE[tone].soft, TONE[tone].text, className)}>
+    <span className={cx("inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[0.6875rem] font-medium leading-4", TONE[tone].soft, TONE[tone].text, className)}>
       {children}
     </span>
   );
@@ -51,7 +51,7 @@ export function Panel({ title, icon, actions, children, className, bodyClassName
       {/* Wraps, and a container so that buttons can drop their icons: in a 260px column the last of the Paper buttons would be cut off. */}
       <header className="@container flex min-h-10 shrink-0 flex-wrap items-center gap-x-2 border-b border-line px-3 py-1">
         {icon && <span className="text-muted">{icon}</span>}
-        <h2 className="text-[13px] font-semibold tracking-tight">{title}</h2>
+        <h2 className="text-[0.8125rem] font-semibold tracking-tight">{title}</h2>
         <div className="ml-auto flex max-w-full flex-wrap items-center gap-1">{actions}</div>
       </header>
       <div className={cx("min-h-0 flex-1", bodyClassName)}>{children}</div>
@@ -64,7 +64,7 @@ export function JsonView({ value, className }: { value: unknown; className?: str
   const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   const parts = jsonParts(text);
   return (
-    <pre tabIndex={0} className={cx("overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap break-words", className)}>
+    <pre tabIndex={0} className={cx("overflow-auto font-mono text-[0.75rem] leading-5 whitespace-pre-wrap break-words", className)}>
       {parts.map((p, i) => {
         if (i % 2 === 0) return p;
         const isKey = p.startsWith('"') && (parts[i + 1] ?? "").trimStart().startsWith(":");

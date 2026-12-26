@@ -17,21 +17,21 @@ import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
 
 function Spans({ parts }: { parts: Inline[] }) {
-  return parts.map((p, i) => (p.kind === "bold" ? <strong key={i} className="font-semibold">{p.text}</strong> : p.kind === "code" ? <code key={i} className="rounded bg-surface px-1 font-mono text-[12px]">{p.text}</code> : p.text));
+  return parts.map((p, i) => (p.kind === "bold" ? <strong key={i} className="font-semibold">{p.text}</strong> : p.kind === "code" ? <code key={i} className="rounded bg-surface px-1 font-mono text-[0.75rem]">{p.text}</code> : p.text));
 }
 
 /** A model's answer with its bold, code, lists and headings drawn rather than shown as symbols. */
 function Prose({ text, className }: { text: string; className?: string }) {
   const blocks = useMemo(() => parseMarkdown(text), [text]);
   return (
-    <div className={cx("space-y-1.5 text-[13px] leading-5 wrap-break-word", className)}>
+    <div className={cx("space-y-1.5 text-[0.8125rem] leading-5 wrap-break-word", className)}>
       {blocks.map((b, i) =>
         b.kind === "p" ? (
           <p key={i} className="whitespace-pre-wrap">{b.lines.map((l, j) => (<span key={j}>{j > 0 && <br />}<Spans parts={l} /></span>))}</p>
         ) : b.kind === "h" ? (
           <p key={i} className="font-semibold"><Spans parts={b.text} /></p>
         ) : b.kind === "pre" ? (
-          <pre key={i} className="max-h-48 overflow-auto rounded bg-surface p-2 font-mono text-[11.5px] leading-4 whitespace-pre-wrap">{b.text}</pre>
+          <pre key={i} className="max-h-48 overflow-auto rounded bg-surface p-2 font-mono text-[0.71875rem] leading-4 whitespace-pre-wrap">{b.text}</pre>
         ) : b.kind === "ul" ? (
           <ul key={i} className="list-disc space-y-0.5 pl-4">{b.items.map((it, j) => <li key={j}><Spans parts={it} /></li>)}</ul>
         ) : (
@@ -44,7 +44,7 @@ function Prose({ text, className }: { text: string; className?: string }) {
 
 /** Over the answer of a simulated caller site's run, which that site would show on its own page. */
 function ReturnedTo({ caller, failed = false }: { caller: string; failed?: boolean }) {
-  return <p className="mb-1 text-[11px] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
+  return <p className="mb-1 text-[0.6875rem] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
 }
 
 export function ChatPanel({ session, className, pasting, wide, onWide }: { session: Session; className?: string; pasting: boolean; wide: boolean; onWide: (wide: boolean) => void }) {
@@ -100,7 +100,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
       <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" aria-live="polite">
         {chat.length === 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
-            <p className="text-[13px] leading-5 text-muted">
+            <p className="text-[0.8125rem] leading-5 text-muted">
               {pasting ? (
                 "Open a paper in the Paper panel, and questions to ask about it appear here."
               ) : (
@@ -119,8 +119,8 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
                   >
                     <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
                     <span className="flex-1">
-                      <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
-                      <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
+                      <span className="block text-[0.78125rem] leading-[1.125rem] font-medium text-accent">Or check a real published paper</span>
+                      <span className="block text-[0.71875rem] leading-4 text-pretty text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
                     </span>
                   </button>
                 )}
@@ -131,13 +131,13 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
         {chat.map((m) =>
           m.role === "user" ? (
             <div key={m.id} className="ml-auto w-fit max-w-[85%]">
-              {m.note && <p className="mb-1 text-right text-[11px] text-peer">{m.note}</p>}
-              <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 wrap-break-word text-accent-fg">{m.text}</div>
+              {m.note && <p className="mb-1 text-right text-[0.6875rem] text-peer">{m.note}</p>}
+              <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[0.8125rem] leading-5 wrap-break-word text-accent-fg">{m.text}</div>
             </div>
           ) : m.role === "error" ? (
             <div key={m.id}>
               {m.caller && <ReturnedTo caller={m.caller} failed />}
-              <div role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[13px] leading-5 wrap-break-word text-bad">
+              <div role="alert" className="rounded-xl border border-bad/30 bg-bad-soft px-3 py-2 text-[0.8125rem] leading-5 wrap-break-word text-bad">
                 {m.text}
               </div>
             </div>
@@ -146,7 +146,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               {m.caller && <ReturnedTo caller={m.caller} />}
               <div className={cx("rounded-xl rounded-bl-sm border bg-surface-2 px-3 py-2", m.caller ? "border-dashed border-peer/60" : "border-line")}>
                 {m.parts ? <Findings parts={m.parts} /> : <Prose text={m.text} />}
-                <div className="mt-1.5 flex items-center gap-1.5 text-[11px] text-faint">
+                <div className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
                 </div>
@@ -157,7 +157,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
         )}
         {!running && !pasting && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
-            <p className="text-[12.5px] leading-5 text-muted">A different paper is open now.</p>
+            <p className="text-[0.78125rem] leading-5 text-muted">A different paper is open now.</p>
             <Suggestions questions={samples} ask={session.send} disabled={!network} />
           </div>
         )}
@@ -166,7 +166,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
             {checks.length > 0 && <CheckedSoFar checks={checks} />}
             {readings.length > 0 && <ReadSoFar readings={readings} />}
             {live && <Prose text={live} className="mb-1" />}
-            <p className="flex items-center gap-2 text-[12px] text-muted">
+            <p className="flex items-center gap-2 text-[0.75rem] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
               <span>
                 {working}…<Elapsed paused={working === WAITING} />
@@ -176,7 +176,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
         )}
       </div>
       {pasting && !running && session.paper && (
-        <p role="status" className="border-t border-line bg-warn-soft px-3 py-2 text-[12px] leading-[17px] text-warn">
+        <p role="status" className="border-t border-line bg-warn-soft px-3 py-2 text-[0.75rem] leading-[1.0625rem] text-warn">
           No new paper is open yet. Questions still go to “{session.paper.title}”.
         </p>
       )}
@@ -200,7 +200,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
             }
           }}
           placeholder="Ask the agents to verify this paper…"
-          className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[13px] leading-5 placeholder:text-faint"
+          className="max-h-32 min-h-10 flex-1 resize-none rounded-lg border border-line bg-surface px-3 py-2 text-[0.8125rem] leading-5 placeholder:text-faint"
         />
         {running ? (
           <Button onClick={session.stop} aria-label="Stop" className="h-10">
@@ -222,18 +222,18 @@ function Suggestions({ questions, ask, disabled, children }: { questions: string
   return (
     <>
       {whole && (
-        <Button variant="primary" onClick={() => ask(whole)} disabled={disabled} className="h-auto! min-h-10 w-full py-2 text-[13.5px]! whitespace-normal!">
+        <Button variant="primary" onClick={() => ask(whole)} disabled={disabled} className="h-auto! min-h-10 w-full py-2 text-[0.84375rem]! whitespace-normal!">
           {whole}
         </Button>
       )}
       {children}
       {single.length > 0 && (
         <div>
-          <p className="text-[12px] font-medium text-muted">Or ask one thing</p>
+          <p className="text-[0.75rem] font-medium text-muted">Or ask one thing</p>
           <ul className="mt-1 divide-y divide-line">
             {single.map((q) => (
               <li key={q}>
-                <button type="button" onClick={() => ask(q)} disabled={disabled} className="group flex w-full items-start gap-2 py-1.5 text-left text-[12.5px] leading-[18px] hover:text-accent disabled:opacity-50">
+                <button type="button" onClick={() => ask(q)} disabled={disabled} className="group flex w-full items-start gap-2 py-1.5 text-left text-[0.78125rem] leading-[1.125rem] hover:text-accent disabled:opacity-50">
                   <span className="flex-1">{q}</span>
                   <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-faint group-hover:text-accent" aria-hidden />
                 </button>
@@ -259,7 +259,7 @@ function CheckedSoFar({ checks }: { checks: LiveCheck[] }) {
   const kinds = (["misfit", "unclear", "fits"] as const).map((fit) => ({ fit, of: checks.filter((c) => c.fit === fit) })).filter((k) => k.of.length > 0);
   return (
     <div className="mb-2 border-b border-line pb-2">
-      <p className="text-[12.5px] font-medium">
+      <p className="text-[0.78125rem] font-medium">
         Printed numbers recomputed so far: {kinds.map((k) => FIT[k.fit].label(k.of.length)).join(", ")}
       </p>
       <ul className="mt-1.5 space-y-1">
@@ -269,15 +269,15 @@ function CheckedSoFar({ checks }: { checks: LiveCheck[] }) {
           .map((c, i) => {
             const { icon: Icon, text } = FIT[c.fit];
             return (
-              <li key={i} className="flex items-start gap-1.5 text-[12px] leading-[17px] wrap-anywhere">
+              <li key={i} className="flex items-start gap-1.5 text-[0.75rem] leading-[1.0625rem] wrap-anywhere">
                 <Icon className={cx("mt-0.5 size-3.5 shrink-0", text)} aria-hidden />
                 <span>{c.text}</span>
               </li>
             );
           })}
       </ul>
-      {checks.length > SHOWN && <p className="mt-1 pl-5 text-[11.5px] text-muted">and {checks.length - SHOWN} more, in the activity log</p>}
-      <p className="mt-1.5 text-[11.5px] leading-4 text-muted">The tools’ results, not verdicts yet: the agents weigh them next.</p>
+      {checks.length > SHOWN && <p className="mt-1 pl-5 text-[0.71875rem] text-muted">and {checks.length - SHOWN} more, in the activity log</p>}
+      <p className="mt-1.5 text-[0.71875rem] leading-4 text-muted">The tools’ results, not verdicts yet: the agents weigh them next.</p>
     </div>
   );
 }
@@ -289,7 +289,7 @@ function Findings({ parts: { before, listed, after } }: { parts: AnswerParts }) 
       <Prose text={before} />
       <Prose text={after} className="mt-1.5 text-muted" />
       <details className="group mt-1.5">
-        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-[12px] text-accent hover:underline [&::-webkit-details-marker]:hidden">
+        <summary className="flex w-fit cursor-pointer list-none items-center gap-1 text-[0.75rem] text-accent hover:underline [&::-webkit-details-marker]:hidden">
           <ChevronDown className="size-3.5 transition-transform group-open:rotate-180" aria-hidden /> Code comparison findings as text
         </summary>
         <Prose text={listed} className="mt-1.5" />
@@ -302,18 +302,18 @@ function Findings({ parts: { before, listed, after } }: { parts: AnswerParts }) 
 function ReadSoFar({ readings }: { readings: LiveReading[] }) {
   return (
     <div className="mb-2 border-b border-line pb-2">
-      <p className="text-[12.5px] font-medium">Comparing the paper with its code, both ways</p>
+      <p className="text-[0.78125rem] font-medium">Comparing the paper with its code, both ways</p>
       <ul className="mt-1.5 space-y-1">
         {readings.map(({ agent, rows, checked, state }) => (
-          <li key={agent} className="flex items-start gap-1.5 text-[12px] leading-[17px]">
-            {state === "done" ? <Check className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden /> : state === "failed" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden /> : <span className="apv-pulse mx-1 mt-[5px] size-1.5 shrink-0 rounded-full bg-violet" aria-hidden />}
+          <li key={agent} className="flex items-start gap-1.5 text-[0.75rem] leading-[1.0625rem]">
+            {state === "done" ? <Check className="mt-0.5 size-3.5 shrink-0 text-muted" aria-hidden /> : state === "failed" ? <TriangleAlert className="mt-0.5 size-3.5 shrink-0 text-warn" aria-hidden /> : <span className="apv-pulse mx-1 mt-[0.3125rem] size-1.5 shrink-0 rounded-full bg-violet" aria-hidden />}
             <span>
               {AGENT_INFO[agent]?.role}: {checked ?? (state === "failed" ? "gave no result that could be used" : rows ? `${rows} ${rows === 1 ? "comparison" : "comparisons"} so far` : "reading")}
             </span>
           </li>
         ))}
       </ul>
-      <p className="mt-1.5 text-[11.5px] leading-4 text-muted">A program checks each comparison’s quotes and line numbers against the files before the report names a difference.</p>
+      <p className="mt-1.5 text-[0.71875rem] leading-4 text-muted">A program checks each comparison’s quotes and line numbers against the files before the report names a difference.</p>
     </div>
   );
 }
@@ -345,10 +345,10 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
-        <div className="flex items-center gap-1.5 text-[11px] font-semibold tracking-wide text-muted uppercase">
+        <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">
           <FileCheck2 className="size-3.5" aria-hidden /> Verification report
         </div>
-        <h3 className="mt-0.5 text-[13.5px] leading-5 font-semibold">{report.title}</h3>
+        <h3 className="mt-0.5 text-[0.84375rem] leading-5 font-semibold">{report.title}</h3>
         <div className="mt-1.5 flex flex-wrap gap-1">
           {statusCounts(report.verdicts).map(({ label, tone, n }) => (
             <Badge key={label} tone={tone}>
@@ -357,7 +357,7 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
           ))}
         </div>
         {unfound > 0 && (
-          <p className="mt-1.5 text-[11.5px] leading-4 text-warn">
+          <p className="mt-1.5 text-[0.71875rem] leading-4 text-warn">
             {unfound} quoted {unfound === 1 ? "passage is" : "passages are"} not where {unfound === 1 ? "its citation points" : "their citations point"} in the paper. Open the verdicts marked “quote not found” and check them by hand.
           </p>
         )}
@@ -383,10 +383,10 @@ function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport[
   const id = useId();
   return (
     <li className="py-1">
-      <p id={id} className="flex items-start gap-2 px-3 pt-1 text-[12.5px] leading-[18px]">
+      <p id={id} className="flex items-start gap-2 px-3 pt-1 text-[0.78125rem] leading-[1.125rem]">
         <span className="min-w-6 shrink-0" aria-hidden />
         <span className="flex-1">{group[0]!.claim}</span>
-        <span className="mt-px shrink-0 pr-[22px] font-mono text-[11px] text-faint">{group.length} results</span>
+        <span className="mt-px shrink-0 pr-[1.375rem] font-mono text-[0.6875rem] text-faint">{group.length} results</span>
       </p>
       <ul aria-labelledby={id}>
         {group.map((v) => (
@@ -410,24 +410,24 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
   return (
     <details open={opened} className={cx("group px-3", grouped ? "py-1" : "py-2")}>
       <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
-        <span className="mt-0.5 min-w-6 shrink-0 font-mono text-[11px] text-faint">{v.claim_id}</span>
-        <span className="min-w-0 flex-1 text-[12.5px] leading-[18px] wrap-anywhere">
+        <span className="mt-0.5 min-w-6 shrink-0 font-mono text-[0.6875rem] text-faint">{v.claim_id}</span>
+        <span className="min-w-0 flex-1 text-[0.78125rem] leading-[1.125rem] wrap-anywhere">
           {grouped ? (
-            <span className="block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{v.checks ? `checks ${v.checks}` : v.claim_id}</span>
+            <span className="block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted">{v.checks ? `checks ${v.checks}` : v.claim_id}</span>
           ) : (
             <>
               {v.claim}
-              {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">checks {v.checks}</span>}
+              {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted">checks {v.checks}</span>}
             </>
           )}
           {plain ? (
-            <span className="mt-1 block text-[12px] leading-[17px] text-muted">{plain}</span>
+            <span className="mt-1 block text-[0.75rem] leading-[1.0625rem] text-muted">{plain}</span>
           ) : (
-            v.status !== "supported" && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[17px] text-muted group-open:hidden">{v.rationale}</span>
+            v.status !== "supported" && <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-[1.0625rem] text-muted group-open:hidden">{v.rationale}</span>
           )}
         </span>
         {unquoted && (
-          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[10.5px] text-warn">
+          <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[0.65625rem] text-warn">
             <TriangleAlert className="size-3" aria-hidden /> quote not found
           </span>
         )}
@@ -437,7 +437,7 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
         </Badge>
         <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open:rotate-180" aria-hidden />
       </summary>
-      <div className="mt-1.5 space-y-1.5 pl-8 text-[12px] leading-[18px] text-muted">
+      <div className="mt-1.5 space-y-1.5 pl-8 text-[0.75rem] leading-[1.125rem] text-muted">
         <p>{v.rationale}</p>
         {v.evidence.length > 0 && (
           <ul className="space-y-0.5">
@@ -451,17 +451,17 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
               };
               const found = evidenceQuoteFound(ev, paper);
               return (
-                <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
+                <li key={i} className="border-l-2 border-line pl-2 font-mono text-[0.6875rem]">
                   {linked ? (
                     <button type="button" onClick={show} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
-                      <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
+                      <Crosshair className="mt-[0.1875rem] size-3 shrink-0" aria-hidden />
                       <span>{ev}</span>
                     </button>
                   ) : (
                     ev
                   )}
                   {found === false && (
-                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle font-sans text-[10.5px] text-warn">
+                    <span className="ml-1.5 inline-flex items-center gap-1 align-middle font-sans text-[0.65625rem] text-warn">
                       <TriangleAlert className="size-3" aria-hidden /> quote not found {target?.line ? "near that line" : "in that section"}
                     </span>
                   )}
@@ -493,7 +493,7 @@ function CopyQuestion({ text }: { text: string }) {
         {state === "copied" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
         <span aria-live="polite">{state === "copied" ? "Copied" : "Copy a question for the authors"}</span>
       </Button>
-      {state === "failed" && <p className="mt-1.5 rounded bg-surface-2 p-2 text-[11.5px] select-all">{text}</p>}
+      {state === "failed" && <p className="mt-1.5 rounded bg-surface-2 p-2 text-[0.71875rem] select-all">{text}</p>}
     </div>
   );
 }

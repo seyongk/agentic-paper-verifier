@@ -255,7 +255,7 @@ function Graph({ session, theme }: { session: Session; theme: "light" | "dark" }
     <div ref={box} className="relative h-full w-full">
       {/* The activity log counts every agent this site's network loaded; name the ones the graph does not show. */}
       {graph.waiting.length > 0 && (
-        <p className="pointer-events-none absolute bottom-2 left-3 z-10 max-w-[calc(100%-7rem)] truncate text-[11px] text-muted">
+        <p className="pointer-events-none absolute bottom-2 left-3 z-10 max-w-[calc(100%-7rem)] truncate text-[0.6875rem] text-muted">
           Shown when called: {LIST.format(graph.waiting)}
         </p>
       )}
@@ -289,7 +289,7 @@ export function AgentGraph({ session, theme, className }: { session: Session; th
       icon={<Workflow className="size-4" />}
       className={className}
       actions={
-        <div className="hidden items-center gap-3 text-[11px] text-muted sm:flex">
+        <div className="hidden items-center gap-3 text-[0.6875rem] text-muted sm:flex">
           <Legend className="border-line" label="On this site" />
           <Legend className="border-dashed border-peer" label="Other site, runs in your browser" />
           {session.events.some((e) => e.type === "tool.called" && e.kind === "mcp") && <Legend className="border-dotted border-peer" label="MCP server, runs on its site" />}
@@ -297,7 +297,7 @@ export function AgentGraph({ session, theme, className }: { session: Session; th
       }
     >
       {session.loadError ? (
-        <p className="p-4 text-[13px] text-bad">{session.loadError}</p>
+        <p className="p-4 text-[0.8125rem] text-bad">{session.loadError}</p>
       ) : (
         <ReactFlowProvider>
           <Graph session={session} theme={theme} />

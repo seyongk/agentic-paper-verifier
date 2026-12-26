@@ -72,17 +72,17 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
 
   return (
     <div className="fixed inset-0 z-40 flex justify-end bg-black/30" onClick={() => !busy && onClose()}>
-      <aside aria-label="Check a list of papers" className="flex h-full w-[min(100vw,820px)] flex-col border-l border-line bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
+      <aside aria-label="Check a list of papers" className="flex h-full w-[min(100vw,51.25rem)] flex-col border-l border-line bg-surface shadow-2xl" onClick={(e) => e.stopPropagation()}>
         <header className="flex h-12 shrink-0 items-center gap-2 border-b border-line px-4">
           <ListChecks className="size-4 text-muted" aria-hidden />
-          <h2 className="text-[14px] font-semibold">Check a list of papers</h2>
-          <span className="text-[12px] text-muted">Rule-based, no model</span>
+          <h2 className="text-[0.875rem] font-semibold">Check a list of papers</h2>
+          <span className="text-[0.75rem] text-muted">Rule-based, no model</span>
           <Button variant="ghost" size="sm" className="ml-auto" onClick={onClose} disabled={busy} aria-label="Close">
             <X className="size-4" aria-hidden />
           </Button>
         </header>
         <div className="min-h-0 flex-1 space-y-3 overflow-y-auto p-4">
-          <p className="text-[12.5px] leading-[19px] text-muted">
+          <p className="text-[0.78125rem] leading-[1.1875rem] text-muted">
             Paste up to {MAX_BATCH} PMCIDs or DOIs of open-access papers, one per line. Your browser reads each from PubMed Central at NCBI and runs the same rule-based check as one paper on this page, about one paper a second. Nothing else is contacted: the public-record and effect-size checks, which ask before reaching other sites, are skipped. A mismatch says printed numbers disagree, not which one is wrong.
           </p>
           <textarea
@@ -92,7 +92,7 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
             rows={5}
             placeholder={"PMC12829249\n10.3389/fpsyg.2025.1612768"}
             aria-label="PMCIDs or DOIs, one per line"
-            className="w-full rounded-lg border border-line bg-surface p-2 font-mono text-[12px] placeholder:text-faint focus:border-accent focus:outline-none"
+            className="w-full rounded-lg border border-line bg-surface p-2 font-mono text-[0.75rem] placeholder:text-faint focus:border-accent focus:outline-none"
           />
           <div className="flex flex-wrap items-center gap-2">
             {busy ? (
@@ -104,9 +104,9 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
                 <ListChecks className="size-3.5" aria-hidden /> Check {Math.min(refs.length, MAX_BATCH) || ""} {refs.length === 1 ? "paper" : "papers"}
               </Button>
             )}
-            {refs.length > MAX_BATCH && <span className="text-[12px] text-warn">Only the first {MAX_BATCH} are checked.</span>}
+            {refs.length > MAX_BATCH && <span className="text-[0.75rem] text-warn">Only the first {MAX_BATCH} are checked.</span>}
             {total > 0 && (
-              <span role="status" className="text-[12px] text-muted">
+              <span role="status" className="text-[0.75rem] text-muted">
                 {retrying ? `Retrying ${Math.min(retrying.done + 1, retrying.of)} of ${retrying.of}…` : busy ? `Working on ${Math.min(rows.length + 1, total)} of ${total}…` : `${rows.length} of ${total} done`}
                 {` · ${read.length} ${read.length === 1 ? "paper" : "papers"} read`}
                 {read.length > 0 && `, ${mismatches} ${mismatches === 1 ? "mismatch" : "mismatches"} in ${read.filter((r) => r.ok && r.mismatches.length).length} of them${flips ? `, ${flips} changing significance` : ""}${undecided ? `, ${undecided} where the rules leave significance to the note` : ""}`}
@@ -130,7 +130,7 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
                   {r.ok ? (
                     <>
                       <div className="flex items-start gap-2">
-                        <p className="min-w-0 flex-1 text-[13px] font-medium">{r.title}</p>
+                        <p className="min-w-0 flex-1 text-[0.8125rem] font-medium">{r.title}</p>
                         {/* Green only where at least one result was checked to the end and none disagrees. */}
                         {r.mismatches.length ? (
                           <Badge tone="bad">{`${r.mismatches.length} ${r.mismatches.length === 1 ? "mismatch" : "mismatches"}`}</Badge>
@@ -142,23 +142,23 @@ export function BatchDialog({ session, onClose }: { session: Session; onClose: (
                           <Badge tone="ok">no mismatch</Badge>
                         )}
                       </div>
-                      <p className="text-[11.5px] text-muted">
+                      <p className="text-[0.71875rem] text-muted">
                         {r.doi ? `doi:${r.doi}` : r.input} · {r.numbers} {r.numbers === 1 ? "result" : "results"} checked{r.toReader ? `, ${r.toReader} left to the reader` : ""} ·{" "}
                         <a className="text-accent hover:underline" href={`/?paper=${encodeURIComponent(r.doi ?? r.pmcid ?? r.input)}`} target="_blank" rel="noopener">
                           Open in the checker
                         </a>
                       </p>
                       {r.mismatches.map((m) => (
-                        <div key={m.claimId} className="rounded-md bg-surface-2 px-2 py-1.5 text-[12px]">
+                        <div key={m.claimId} className="rounded-md bg-surface-2 px-2 py-1.5 text-[0.75rem]">
                           <code className="font-mono">{m.printed}</code>
-                          {m.significance === "changes" && <span className="ml-2 text-[11px] font-semibold text-bad">changes significance</span>}
-                          {m.significance === "undecided" && <span className="ml-2 text-[11px] font-semibold text-warn">significance: see note</span>}
+                          {m.significance === "changes" && <span className="ml-2 text-[0.6875rem] font-semibold text-bad">changes significance</span>}
+                          {m.significance === "undecided" && <span className="ml-2 text-[0.6875rem] font-semibold text-warn">significance: see note</span>}
                           <p className={cx("mt-0.5 text-muted")}>{m.rationale}</p>
                         </div>
                       ))}
                     </>
                   ) : (
-                    <p className="text-[12.5px]">
+                    <p className="text-[0.78125rem]">
                       <code className="font-mono">{r.input}</code> <span className="text-warn">{r.error}</span>
                     </p>
                   )}

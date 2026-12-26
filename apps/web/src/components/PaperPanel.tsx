@@ -83,7 +83,7 @@ function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: Pape
           }}
         />
         {code.map((f) => (
-          <span key={f.path} className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-surface-2 pr-1 pl-2 font-mono text-[11px]">
+          <span key={f.path} className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-surface-2 pr-1 pl-2 font-mono text-[0.6875rem]">
             {f.path}
             <button type="button" aria-label={`Remove ${f.path}`} disabled={disabled} onClick={() => change(latest.current.filter((c) => c.path !== f.path), [])} className="rounded p-0.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-50">
               <X className="size-3" aria-hidden />
@@ -91,9 +91,9 @@ function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: Pape
           </span>
         ))}
       </div>
-      <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files or Jupyter notebooks, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
+      <p className="text-[0.71875rem] leading-[1.0625rem] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files or Jupyter notebooks, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
       {notes.length > 0 && (
-        <p role="status" className="text-[11.5px] leading-[17px] text-warn">
+        <p role="status" className="text-[0.71875rem] leading-[1.0625rem] text-warn">
           {notes.join(" ")}
         </p>
       )}
@@ -283,13 +283,13 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       actions={
         <>
           <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => open(DEMO_PAPER)} disabled={session.running}>
-            <FlaskConical className="size-3.5 @max-[346px]:hidden" aria-hidden /> Sample
+            <FlaskConical className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Sample
           </Button>
           <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => open(REAL_PAPER)} disabled={session.running} title="Three paragraphs of a published open-access paper">
-            <ScrollText className="size-3.5 @max-[346px]:hidden" aria-hidden /> Real paper
+            <ScrollText className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Real paper
           </Button>
           <Button size="sm" variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
-            <ClipboardPaste className="size-3.5 @max-[346px]:hidden" aria-hidden /> Paste
+            <ClipboardPaste className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Paste
           </Button>
         </>
       }
@@ -297,7 +297,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       <div ref={body} tabIndex={0} role="region" aria-label="Paper text" className="h-full overflow-y-auto focus-visible:-outline-offset-2!">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[12px] leading-[18px] text-muted">Open a paper by its number, as a PDF, or as pasted text. Without a key, fixed rules check the numbers it reports. With your key, a live model also reads the rest, attached analysis code included.</p>
+            <p className="text-[0.75rem] leading-[1.125rem] text-muted">Open a paper by its number, as a PDF, or as pasted text. Without a key, fixed rules check the numbers it reports. With your key, a live model also reads the rest, attached analysis code included.</p>
             <form
               className="flex flex-wrap items-center gap-1.5"
               onSubmit={(e) => {
@@ -308,15 +308,15 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
               <input
                 value={articleRef}
                 onChange={(e) => setArticleRef(e.target.value)}
-                placeholder="PMCID or DOI of an open-access paper"
+                placeholder="PMCID or DOI"
                 aria-label="PMCID or DOI of an open-access paper"
-                className="h-7 min-w-52 flex-1 rounded-lg border border-line bg-surface px-2 text-[12px] placeholder:text-faint focus:border-accent focus:outline-none"
+                className="h-7 min-w-52 flex-1 rounded-lg border border-line bg-surface px-2 text-[0.75rem] placeholder:text-faint focus:border-accent focus:outline-none"
               />
               <Button size="sm" type="submit" disabled={session.running || fetching || !articleRef.trim()}>
                 <Download className="size-3.5" aria-hidden /> Open from PubMed Central
               </Button>
             </form>
-            <p role="status" className={cx("text-[11.5px] leading-[17px]", fetchNote?.warn ? "text-warn" : "text-muted")}>
+            <p role="status" className={cx("text-[0.71875rem] leading-[1.0625rem]", fetchNote?.warn ? "text-warn" : "text-muted")}>
               {fetchNote?.text ?? "Your browser reads the full text from PubMed Central at NCBI (eutils.ncbi.nlm.nih.gov); nothing passes through this site."}{" "}
               <button type="button" className="inline-flex items-center gap-1 text-accent hover:underline disabled:opacity-50" onClick={() => setBatching(true)} disabled={!session.network}>
                 <ListChecks className="size-3" aria-hidden /> Check a list of papers
@@ -341,15 +341,15 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                   Cancel
                 </Button>
               ) : (
-                <span className="text-[11.5px] text-faint">or paste the text below; a line that is only a heading, such as Methods, starts a section</span>
+                <span className="text-[0.71875rem] text-faint">or paste the text below; a line that is only a heading, such as Methods, starts a section</span>
               )}
             </div>
             {pdfNote && (
-              <p role="status" className={cx("text-[11.5px] leading-[17px]", pdfNote.warn ? "text-warn" : "text-muted")}>
+              <p role="status" className={cx("text-[0.71875rem] leading-[1.0625rem]", pdfNote.warn ? "text-warn" : "text-muted")}>
                 {pdfNote.text}
               </p>
             )}
-            <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
+            <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[0.8125rem]" />
             <textarea
               aria-label="Paper text"
               value={text}
@@ -359,7 +359,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
               }}
               rows={8}
               placeholder="Abstract…"
-              className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]"
+              className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[0.75rem] leading-[1.125rem]"
             />
             <CodeFiles key={draftNo} code={code} onChange={setCode} disabled={session.running} />
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
@@ -372,28 +372,28 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
             {paper.source.kind === "fetched" && (
               <>
                 <Badge tone="info">Open-access paper · full text from PubMed Central</Badge>
-                {paper.source.note && <p className="mt-1.5 text-[11.5px] leading-[17px] text-muted">{paper.source.note}</p>}
+                {paper.source.note && <p className="mt-1.5 text-[0.71875rem] leading-[1.0625rem] text-muted">{paper.source.note}</p>}
               </>
             )}
             {paper.source.kind === "excerpt" && (
               <>
                 <Badge tone="info">Real published paper · excerpt · CC BY 4.0</Badge>
-                {paper.source.note && <p className="mt-1.5 text-[11.5px] leading-[17px] text-muted">{paper.source.note}</p>}
+                {paper.source.note && <p className="mt-1.5 text-[0.71875rem] leading-[1.0625rem] text-muted">{paper.source.note}</p>}
               </>
             )}
-            <h1 className="mt-2 text-[15px] leading-[21px] font-semibold tracking-tight">{paper.title}</h1>
+            <h1 className="mt-2 text-[0.9375rem] leading-[1.3125rem] font-semibold tracking-tight">{paper.title}</h1>
             {(paper.authors?.length || paper.venue) && (
-              <p className="mt-1 text-[12px] leading-[18px] text-muted">
+              <p className="mt-1 text-[0.75rem] leading-[1.125rem] text-muted">
                 {[paper.authors?.join(", "), paper.venue, paper.year].filter(Boolean).join(" · ")}
               </p>
             )}
             {paper.doi &&
               (paper.source.kind === "excerpt" || paper.source.kind === "fetched" ? (
-                <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 block font-mono text-[11px] text-accent underline-offset-2 hover:underline">
+                <a href={`https://doi.org/${paper.doi}`} target="_blank" rel="noopener noreferrer" className="mt-0.5 block font-mono text-[0.6875rem] text-accent underline-offset-2 hover:underline">
                   doi:{paper.doi}
                 </a>
               ) : (
-                <p className="mt-0.5 font-mono text-[11px] text-faint">doi:{paper.doi}</p>
+                <p className="mt-0.5 font-mono text-[0.6875rem] text-faint">doi:{paper.doi}</p>
               ))}
             {(paper.source.kind === "fetched" || paper.source.kind === "pasted") && (
               <div className="mt-2 space-y-1.5">
@@ -407,7 +407,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                   }}
                   disabled={session.running}
                 />
-                {!!paper.code?.length && session.mode === "rules" && <p className="text-[11.5px] leading-[17px] text-warn">Without a key, the rules look in this code only for a one-sided test or an outlier cutoff. To compare it with the paper step by step, add a key under “Use your own model”.</p>}
+                {!!paper.code?.length && session.mode === "rules" && <p className="text-[0.71875rem] leading-[1.0625rem] text-warn">Without a key, the rules look in this code only for a one-sided test or an outlier cutoff. To compare it with the paper step by step, add a key under “Use your own model”.</p>}
               </div>
             )}
             {paper.sections.map((s) => {
@@ -422,14 +422,14 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                     marked ? cx("border-mark", !marked.span && MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
                   )}
                 >
-                  <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
+                  <h2 className="flex items-center gap-2 text-[0.75rem] font-semibold tracking-wide text-muted uppercase">
                     {s.heading}
-                    {r && <span className="text-[10.5px] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
+                    {r && <span className="text-[0.65625rem] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </h2>
                   {paragraphsOf(s.text).map((p) => {
                     const [from, to] = (marked?.span ?? [0, 0]).map((n) => Math.min(Math.max(n - p.at, 0), p.text.length)) as [number, number];
                     return (
-                      <p key={p.at} className="mt-1 text-[12.5px] leading-[19px] wrap-anywhere">
+                      <p key={p.at} className="mt-1 text-[0.78125rem] leading-[1.1875rem] wrap-anywhere">
                         {p.text.slice(0, from)}
                         {to > from && <mark className={cx("box-decoration-clone rounded-sm text-inherit", MARK)}>{p.text.slice(from, to)}</mark>}
                         {p.text.slice(to)}
@@ -443,14 +443,14 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
               const r = reads.get(`c:${f.path}`);
               return (
                 <section key={f.path} data-read={`c:${f.path}`} className={cx("mt-4 overflow-hidden rounded-lg border", r?.active ? "apv-pulse border-accent" : r ? "border-accent/50" : "border-line")}>
-                  <header className="flex items-center gap-2 border-b border-line bg-surface-2 px-2.5 py-1 font-mono text-[11px] text-muted">
+                  <header className="flex items-center gap-2 border-b border-line bg-surface-2 px-2.5 py-1 font-mono text-[0.6875rem] text-muted">
                     <span className="min-w-0 wrap-anywhere">
                       {f.path}
-                      {f.from && <span className="block text-[10.5px] text-faint">{f.from}</span>}
+                      {f.from && <span className="block text-[0.65625rem] text-faint">{f.from}</span>}
                     </span>
-                    {r && <span className="font-sans text-[10.5px] text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
+                    {r && <span className="font-sans text-[0.65625rem] text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </header>
-                  <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">
+                  <pre className="overflow-x-auto py-1.5 font-mono text-[0.6875rem] leading-[1.0625rem]">
                     {f.content.split("\n").map((line, i) => (
                       <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", mark?.key === `c:${f.path}` && mark.line === i + 1 && cx(MARK, "font-semibold shadow-[inset_2px_0_0_var(--mark)] [&>span:first-child]:text-fg"))}>
                         <span className="w-8 shrink-0 pr-2 text-right text-faint select-none">{i + 1}</span>
@@ -463,7 +463,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
             })}
           </article>
         ) : (
-          <p className="p-4 text-[13px] text-muted">No paper loaded.</p>
+          <p className="p-4 text-[0.8125rem] text-muted">No paper loaded.</p>
         )}
       </div>
       {batching && <BatchDialog session={session} onClose={() => setBatching(false)} />}

@@ -101,16 +101,16 @@ export function InteropChecks({
 
   return (
     <div className="space-y-5">
-      <p className="text-[12.5px] leading-[19px] text-muted">
+      <p className="text-[0.78125rem] leading-[1.1875rem] text-muted">
         Section 6 of the Worldwide Agentic Web MVP spec lists what an interoperable site must demonstrate. The first four items are this site's ordinary flow; the rest run here, with two security rules of section 5.
       </p>
 
       <section>
-        <h3 className="text-[13px] font-semibold">Shown by this site's own flow</h3>
+        <h3 className="text-[0.8125rem] font-semibold">Shown by this site's own flow</h3>
         <ol className="mt-2 space-y-2.5">
           {shown.map((s, i) => (
-            <li key={i} className="flex gap-2.5 text-[12.5px] leading-[19px]">
-              <span className="mt-px flex size-[18px] shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[10.5px] text-muted" aria-hidden>
+            <li key={i} className="flex gap-2.5 text-[0.78125rem] leading-[1.1875rem]">
+              <span className="mt-px flex size-[1.125rem] shrink-0 items-center justify-center rounded-full bg-surface-2 font-mono text-[0.65625rem] text-muted" aria-hidden>
                 {i + 1}
               </span>
               <div className="min-w-0">
@@ -134,21 +134,21 @@ export function InteropChecks({
       {/* As tall as the panel, so that a link to the checks can scroll them to the top before they have results. */}
       <section ref={ranHere} className="min-h-[calc(100dvh-7rem)]">
         <div className="flex items-center gap-2">
-          <h3 className="text-[13px] font-semibold">Run here</h3>
-          <span role="status" className="text-[12px] text-fg">
+          <h3 className="text-[0.8125rem] font-semibold">Run here</h3>
+          <span role="status" className="text-[0.75rem] text-fg">
             {done.length > 0 ? `${passed} of ${done.length} passed` : ""}
           </span>
           <Button size="sm" variant="primary" className={cx("ml-auto", inert)} aria-disabled={busy} onClick={() => void run(CHECKS.map((c) => c.id))}>
             <Play className="size-3.5" aria-hidden /> Run all
           </Button>
         </div>
-        <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
+        <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
           Each check runs this page's own agent runtime and model-router code against small stand-in sites that the page serves itself (<span className="font-mono">*.example</span>), with a made-up key; no other site is contacted. The verdict comes from what the runtime did and what each stand-in site received.
         </p>
         <div className="mt-3 space-y-2.5">
           {CHECKS.map((c, i) => (
             <div key={c.id}>
-              {c.spec !== CHECKS[i - 1]?.spec && <p className="mb-1.5 text-[12px] leading-[18px] text-muted">Spec {c.section}: “{c.spec}”</p>}
+              {c.spec !== CHECKS[i - 1]?.spec && <p className="mb-1.5 text-[0.75rem] leading-[1.125rem] text-muted">Spec {c.section}: “{c.spec}”</p>}
               <CheckCard check={c} state={results[c.id]} busy={busy} onRun={() => void run([c.id])} />
             </div>
           ))}
@@ -174,11 +174,11 @@ function CheckCard({ check, state, busy, onRun }: { check: InteropCheck; state: 
           <XCircle className="mt-0.5 size-4 shrink-0 text-bad" role="img" aria-label={state.status === "crashed" ? "Could not run" : "Failed"} />
         )}
         <div className="min-w-0 flex-1">
-          <h4 className="text-[13px] font-semibold">{check.title}</h4>
+          <h4 className="text-[0.8125rem] font-semibold">{check.title}</h4>
           {/* Only the one-line outcome is announced; the details below are there to read. */}
           <div role="status">
-            {state?.status === "crashed" && <p className="mt-0.5 text-[12.5px] text-bad">The check could not run: {state.message}</p>}
-            {run && <p className="mt-0.5 text-[12.5px] leading-[19px] text-fg">{run.headline}</p>}
+            {state?.status === "crashed" && <p className="mt-0.5 text-[0.78125rem] text-bad">The check could not run: {state.message}</p>}
+            {run && <p className="mt-0.5 text-[0.78125rem] leading-[1.1875rem] text-fg">{run.headline}</p>}
           </div>
         </div>
         <Button size="sm" className={inert} aria-disabled={busy} aria-label={`${state ? "Run again" : "Run"}: ${check.title}`} onClick={onRun}>
@@ -187,7 +187,7 @@ function CheckCard({ check, state, busy, onRun }: { check: InteropCheck; state: 
       </div>
       <div className="ml-6">
         {run?.error && (
-          <p className="mt-1.5 rounded-md border border-bad/50 bg-surface px-2 py-1 font-mono text-[11.5px] leading-[17px] text-bad">
+          <p className="mt-1.5 rounded-md border border-bad/50 bg-surface px-2 py-1 font-mono text-[0.71875rem] leading-[1.0625rem] text-bad">
             <span className="font-sans text-muted">The runtime's error: </span>
             {run.error.code}: {run.error.message}
           </p>
@@ -203,8 +203,8 @@ function Measured({ run }: { run: CheckRun }) {
   const rows = logRows(run.events, run.network);
   return (
     <details className="mt-1" open={!run.passed}>
-      <summary className="cursor-pointer text-[12px] text-accent hover:underline">What was measured, with the runtime trace ({rows.length} events)</summary>
-      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-[18px] text-muted">
+      <summary className="cursor-pointer text-[0.75rem] text-accent hover:underline">What was measured, with the runtime trace ({rows.length} events)</summary>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[0.75rem] leading-[1.125rem] text-muted">
         {run.facts.map((f) => (
           <li key={f}>{f}</li>
         ))}

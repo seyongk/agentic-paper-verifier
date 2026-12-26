@@ -58,27 +58,27 @@ export function ConsentDialog({ session }: { session: Session }) {
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h2 id="apv-consent-title" className="text-[15px] leading-5 font-semibold">
+            <h2 id="apv-consent-title" className="text-[0.9375rem] leading-5 font-semibold">
               {copy.title}
             </h2>
-            <p className="mt-1 text-[12.5px] leading-[18px] text-muted">
+            <p className="mt-1 text-[0.78125rem] leading-[1.125rem] text-muted">
               {humanize(request.agent)} asks to {shortPurpose(request.purpose, request.kind)}
             </p>
           </div>
         </div>
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-3">
-          <div className="text-[11px] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
-          <div className="mt-0.5 font-mono text-[13px] break-all text-peer">{request.origin}</div>
-          <p className="mt-2 text-[12px] leading-[18px] text-muted">{copy.body.replace("{runs}", runsOn(session.runMode))}</p>
+          <div className="text-[0.6875rem] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
+          <div className="mt-0.5 font-mono text-[0.8125rem] break-all text-peer">{request.origin}</div>
+          <p className="mt-2 text-[0.75rem] leading-[1.125rem] text-muted">{copy.body.replace("{runs}", runsOn(session.runMode))}</p>
           {typeof sent === "string" && (
             <>
-              <div className="mt-2.5 text-[11px] font-medium tracking-wide text-muted uppercase">Request</div>
-              <p className="mt-0.5 max-h-28 overflow-y-auto text-[12.5px] leading-[18px] whitespace-pre-wrap">{sent}</p>
+              <div className="mt-2.5 text-[0.6875rem] font-medium tracking-wide text-muted uppercase">Request</div>
+              <p className="mt-0.5 max-h-28 overflow-y-auto text-[0.78125rem] leading-[1.125rem] whitespace-pre-wrap">{sent}</p>
             </>
           )}
           {detail !== undefined && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-[12px] text-muted">Details</summary>
+              <summary className="cursor-pointer text-[0.75rem] text-muted">Details</summary>
               <JsonView value={detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />
             </details>
           )}
