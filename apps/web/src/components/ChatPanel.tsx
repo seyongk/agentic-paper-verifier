@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { ArrowUp, Check, ChevronDown, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -9,7 +9,8 @@ import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { sampleQuestions } from "../lib/samples.ts";
-import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
+import { liveChecks, workingLine, type Fit, type LiveCheck } from "../lib/live-checks.ts";
+import { countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
@@ -50,16 +51,8 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
   const live = useMemo(() => (running ? liveAnswer(events) : ""), [events, eventsVersion, running]);
-  const working = useMemo(() => {
-    if (!running) return "";
-    for (let i = events.length - 1; i >= 0; i--) {
-      const e = events[i]!;
-      if (e.type === "agent.started") return `${humanize(e.ref.agent)} is working`;
-      if (e.type === "tool.called") return `${humanize(e.ref.agent)} called ${e.kind === "agent" ? humanize(e.tool) : e.tool}`;
-      if (e.type === "consent.requested") return "Waiting for your answer";
-    }
-    return "Starting";
-  }, [events, eventsVersion, running]);
+  const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
+  const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
   const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper), [network, session.paper]);
 
   useEffect(() => {
@@ -71,7 +64,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
     const answer = !running && last?.role === "assistant" ? box.querySelector<HTMLElement>(`[data-message="${last.id}"]`) : null;
     const top = answer ? box.scrollTop + answer.getBoundingClientRect().top - box.getBoundingClientRect().top - 12 : box.scrollHeight;
     box.scrollTo({ top, behavior: "smooth" });
-  }, [chat.length, live, running]);
+  }, [chat.length, live, checks.length, running]);
 
   // Switching papers after a run puts the suggested questions for the new one at the end; bring them into view.
   const paperId = session.paper?.id;
@@ -185,6 +178,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         )}
         {running && (
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
+            {checks.length > 0 && <CheckedSoFar checks={checks} />}
             {live && <Prose text={live} className="mb-1" />}
             <p className="flex items-center gap-2 text-[12px] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
@@ -226,6 +220,42 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         )}
       </form>
     </Panel>
+  );
+}
+
+const FIT: Record<Fit, { label: (n: number) => string; icon: typeof Check; text: string }> = {
+  misfit: { label: (n) => (n === 1 ? "1 does not fit" : `${n} do not fit`), icon: TriangleAlert, text: "text-warn" },
+  unclear: { label: (n) => `${n} unclear`, icon: CircleHelp, text: "text-muted" },
+  fits: { label: (n) => (n === 1 ? "1 fits" : `${n} fit`), icon: Check, text: "text-ok" },
+};
+const SHOWN = 6;
+
+/** What the statistics tools have found while the agents still work, so the wait shows results: what
+ *  does not fit first, as many rows as the pane holds. Amber, not red: these are not verdicts yet. */
+function CheckedSoFar({ checks }: { checks: LiveCheck[] }) {
+  const kinds = (["misfit", "unclear", "fits"] as const).map((fit) => ({ fit, of: checks.filter((c) => c.fit === fit) })).filter((k) => k.of.length > 0);
+  return (
+    <div className="mb-2 border-b border-line pb-2">
+      <p className="text-[12.5px] font-medium">
+        Printed numbers recomputed so far: {kinds.map((k) => FIT[k.fit].label(k.of.length)).join(", ")}
+      </p>
+      <ul className="mt-1.5 space-y-1">
+        {kinds
+          .flatMap((k) => k.of)
+          .slice(0, SHOWN)
+          .map((c, i) => {
+            const { icon: Icon, text } = FIT[c.fit];
+            return (
+              <li key={i} className="flex items-start gap-1.5 text-[12px] leading-[17px] wrap-anywhere">
+                <Icon className={cx("mt-0.5 size-3.5 shrink-0", text)} aria-hidden />
+                <span>{c.text}</span>
+              </li>
+            );
+          })}
+      </ul>
+      {checks.length > SHOWN && <p className="mt-1 pl-5 text-[11.5px] text-muted">and {checks.length - SHOWN} more, in the activity log</p>}
+      <p className="mt-1.5 text-[11.5px] leading-4 text-muted">The tools’ results, not verdicts yet: the agents weigh them next.</p>
+    </div>
   );
 }
 

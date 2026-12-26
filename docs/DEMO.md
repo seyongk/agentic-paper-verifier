@@ -85,7 +85,7 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 | 시간 | 화면에서 할 일 | 자막 | 내레이션 |
 | - | - | - | - |
 | 0:00-0:13 | `/real-papers#code` 탭. `One paper’s code against its Methods` 표 첫 행의 Wilcoxon, `pairwise.t.test`, `64`를 차례로 가리킨다. | 위 표와 같다 | 위 표와 같다 |
-| 0:25-0:43 | 사이트 탭. `Verify the key claims of this paper.`를 누른다. OpenAlex 동의에 `Allow`. 실행(약 14초) 동안 그래프를 따라간다. 보고서가 `C1`을 펼친 채 열리면 `analysis/main.py line 16: alternative="greater"`를 눌러 16번째 줄 강조를 보여 준다. | `fictional sample, model scripted · Methods: two-tailed · code line 16: one-tailed` | "Here they are at work, on a fictional sample paper with the model's part scripted. One agent lists the claims, one checks the numbers and the code. One click opens the line: a one-tailed test, where the Methods say two-tailed." |
+| 0:25-0:43 | 사이트 탭. `Verify the key claims of this paper.`를 누른다. OpenAlex 동의에 `Allow`. 실행(약 14초) 동안 그래프를 따라가고, 약 5초부터 오른쪽 대화 칸에 뜨는 `Printed numbers recomputed so far: 4 do not fit, 1 fits`를 가리킨다. 보고서가 `C1`을 펼친 채 열리면 `analysis/main.py line 16: alternative="greater"`를 눌러 16번째 줄 강조를 보여 준다. | `fictional sample, model scripted · Methods: two-tailed · code line 16: one-tailed` | "Here they are at work, on a fictional sample paper with the model's part scripted. One agent lists the claims, one checks the numbers and the code. One click opens the line: a one-tailed test, where the Methods say two-tailed." |
 | 1:39-1:52 | 같은 탭의 보고서에서 펼쳐진 `C1`의 `Copy a question for the authors`를 누르고, 입력창에 붙여 넣어 보여 준다(보내지 않는다). | 위 표와 같다 | 위 표와 같다 |
 
 실제 모델 실행 기록의 재생이 사이트에 공개되면(`docs/GOAL.md`의 `사용자:` 항목) 키 없이도 `/?example=code`에서 창 1의 세 장면을 찍을 수 있다(실행 약 11초). 자막에 "recorded live run, replayed 4× faster"를 단다.
