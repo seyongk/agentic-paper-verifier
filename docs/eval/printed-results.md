@@ -1,6 +1,6 @@
-# Printed results the keyless check can recompute: protocol
+# Printed results the keyless check can recompute
 
-Written before the papers were drawn. The site's keyless check recomputes p values from printed test results and ratios. It used to read the text only; now it also reads the tables of papers opened from PubMed Central. This measures, on papers that nobody used to build it:
+The protocol was written before the papers were drawn (`fd279ae`); the results are at the end. The site's keyless check recomputes p values from printed test results and ratios. It used to read the text only; now it also reads the tables of papers opened from PubMed Central. This measures, on papers that nobody used to build it:
 
 1. in how many papers it finds something to recompute, in the text and in the tables;
 2. how many of those results do not fit;
@@ -26,3 +26,29 @@ The program is the page's own check with every contact declined, [`scripts/eval/
 - So are 100 table results drawn at random from all of them, by a reader who sees the table's XML and the line the program made, and not the program's code.
 
 A result that does not fit is not a mistake by itself: the p can come from another test than the one printed. We do not name the papers.
+
+## Results (2026-12-27)
+
+drand round 6762272 (15:33 UTC on 2026-12-26, after the push of the rules). The search listed 53,226 papers; the first 300 all had a full text, and 238 of them have tables. The rules are those of `fd279ae`.
+
+| | Text | Tables | Both together |
+| - | - | - | - |
+| Results found | 781 | 1,227 | 2,008 |
+| Recomputed (the rest is over the limit of one run) | 746 | 1,176 | 1,922 |
+| They agree | 725 | 1,150 | 1,875 |
+| They do not fit | 7 | 8 | 15 |
+| Left to the reader | 14 | 18 | 32 |
+| Papers with a result that does not fit | 4 | 4 | 7 |
+
+116 of the 300 papers have a result to recompute: 60 in the text only, 7 in tables only, 49 in both. Reading the tables adds few papers, but more than doubles the results that are checked.
+
+Read by hand, against the tables of the papers:
+
+- The 8 table results that do not fit are all read as printed.
+- Of the 18 table results left to the reader, 13 are read as printed and 5 are not. In four, all in one table, the p of a factor with five levels was given to its first level: the publisher fills the empty p cells of the other levels with a character of no width, so they did not look empty. In one, the interval belongs to the coefficient β, not to the odds ratio printed after it; the check itself said that the interval looks like that of the log ratio.
+- Of 100 table results drawn at random, 98 are read as printed. The other two are among those four. The readers were six separate runs of a language model (Claude Opus 5.6) that saw the table's XML, shortened to its cells, spans and notes, and the lines of the program, but not its code.
+- One of the 7 text results that do not fit is our mistake: a hazard ratio of 1.43 (1.05–1.95) with p = 0.99 is a one-tailed test whose result went the other way.
+
+After this we fixed those three causes, each with a test. The same 300 papers then give 1,226 table results, 14 that do not fit and 28 left to the reader. That is not a measurement, since we had seen the papers.
+
+What this does not say: how many results the check misses. Most tables print results without a df, without a p, or in columns that leave open which p belongs to which test, and the check leaves those alone.
