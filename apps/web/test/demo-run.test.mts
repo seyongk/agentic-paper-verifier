@@ -92,18 +92,22 @@ const asked = order.indexOf("consent peer_network http://localhost:5174");
 assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), order.join(" | "));
 
 // A closed peer policy refuses a partner that is not listed, before any consent or request; a listed one is used.
-async function partnerRun(allowedPeers: string[]) {
+async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes") {
   const seen: string[] = [];
   const contacted: string[] = [];
   const r = await new AgentRuntime({
     pageOrigin: "http://localhost:5173",
     router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
-    consent: { request: async () => ({ approved: true, scope: "once" }) },
+    consent: { request: async () => ({ approved: answer !== "no", scope: "once" }) },
     limits: resolveLimits({ maxStepsPerAgent: 12 }),
     actions,
-    peerPolicy: { ...site.manifest.peer_policy, mode: "closed" },
+    peerPolicy: { ...site.manifest.peer_policy, mode },
     allowedPeers,
-    fetch: ((input: RequestInfo | URL, init?: RequestInit) => (String(input).startsWith("http://localhost:5174") && contacted.push(String(input)), fakeFetch(input, init))) as typeof fetch,
+    fetch: (async (input: RequestInfo | URL, init?: RequestInit) => {
+      if (!String(input).startsWith("http://localhost:5174")) return fakeFetch(input, init);
+      contacted.push(String(input));
+      return answer === "unreachable" ? new Response("down", { status: 503 }) : fakeFetch(input, init);
+    }) as typeof fetch,
     codedTools: new CodedToolSandbox(nodeExecutor, { fetch: fakeFetch }),
     onEvent: (e) => {
       if (e.type === "consent.requested") seen.push(`consent ${e.request.origin}`);
@@ -111,9 +115,14 @@ async function partnerRun(allowedPeers: string[]) {
       if (e.type === "network.loaded") seen.push(`loaded ${e.origin}`);
     },
   }).run({ network, input: "Ask the methods critic whether the study design supports the causal claim." });
-  return { status: r.status, seen, contacted };
+  return { status: r.status, answer: r.answer, seen, contacted };
 }
 const closed = await partnerRun([]);
 assert.ok(closed.seen.includes("failed origin_denied") && !closed.seen.some((x) => x.includes("5174")) && closed.contacted.length === 0, JSON.stringify(closed));
 const listed = await partnerRun(["http://localhost:5174"]);
 assert.ok(listed.seen.includes("consent http://localhost:5174") && listed.seen.includes("loaded http://localhost:5174"), JSON.stringify(listed));
+// After a no, nothing reaches the partner and the answer says so; after a yes to a site that is down, it must not say so.
+const declined = await partnerRun([], "open", "no");
+assert.ok(declined.status === "completed" && declined.contacted.length === 0 && /^You declined, .*nothing was sent to its site/.test(declined.answer), JSON.stringify(declined));
+const down = await partnerRun([], "open", "unreachable");
+assert.ok(down.contacted.length > 0 && /^I could not consult Methods Critic: /.test(down.answer) && !/nothing was sent/i.test(down.answer), JSON.stringify(down));

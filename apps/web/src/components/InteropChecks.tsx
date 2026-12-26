@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useMemo, useState } from "react";
+import { WorkerExecutor } from "@apv/core";
 import { CheckCircle2, Circle, Loader2, Play, XCircle } from "lucide-react";
 import { CHECKS, type CheckRun, type InteropCheck } from "../lib/interop.ts";
 import { logRows } from "../lib/trace.ts";
@@ -33,6 +34,8 @@ export function InteropChecks({
   onAsk: ((question: string) => void) | null;
 }) {
   const [busy, setBusy] = useState(false);
+  // It starts a worker only when a check runs a bundle.
+  const sandbox = useMemo(() => new WorkerExecutor(`${import.meta.env.BASE_URL}coded-tool-worker.js`), []);
 
   const run = async (ids: string[]) => {
     if (busy) return;
@@ -41,7 +44,7 @@ export function InteropChecks({
       setResults((r) => ({ ...r, [check.id]: { status: "running" } }));
       let next: CheckState;
       try {
-        next = { status: "done", run: await check.run() };
+        next = { status: "done", run: await check.run(sandbox) };
       } catch (err) {
         next = { status: "crashed", message: err instanceof Error ? err.message : String(err) };
       }
@@ -89,7 +92,7 @@ export function InteropChecks({
   return (
     <div className="space-y-5">
       <p className="text-[12.5px] leading-[19px] text-muted">
-        Section 6 of the Worldwide Agentic Web MVP spec lists what an interoperable site must demonstrate. The first four items are this site's ordinary flow; the rest run here.
+        Section 6 of the Worldwide Agentic Web MVP spec lists what an interoperable site must demonstrate. The first four items are this site's ordinary flow; the rest run here, with two security rules of section 5.
       </p>
 
       <section>
@@ -129,12 +132,12 @@ export function InteropChecks({
           </Button>
         </div>
         <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
-          Each check runs this page's agent runtime, the code that runs every network here, and its model-router code against small stand-in sites that this page serves itself (<span className="font-mono">*.example</span>) with a made-up key. Nothing leaves your browser, and each verdict is computed from what the runtime emitted and what each stand-in site received.
+          Each check runs this page's agent runtime, the code that runs every network here, and its model-router code against small stand-in sites that this page serves itself (<span className="font-mono">*.example</span>) with a made-up key. No other site is contacted, and each verdict is computed from what the runtime emitted and what each stand-in site received.
         </p>
         <div className="mt-3 space-y-2.5">
           {CHECKS.map((c, i) => (
             <div key={c.id}>
-              {c.spec !== CHECKS[i - 1]?.spec && <p className="mb-1.5 text-[12px] leading-[18px] text-muted">Spec §6: “{c.spec}”</p>}
+              {c.spec !== CHECKS[i - 1]?.spec && <p className="mb-1.5 text-[12px] leading-[18px] text-muted">Spec {c.section}: “{c.spec}”</p>}
               <CheckCard check={c} state={results[c.id]} busy={busy} onRun={() => void run([c.id])} />
             </div>
           ))}

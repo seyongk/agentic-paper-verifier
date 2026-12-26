@@ -95,7 +95,9 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
       };
     }
     const r = lastToolText(after, "critic");
-    if (r.startsWith("Error")) return { text: `I could not consult Methods Critic: ${r.replace(/^Error from .*?: /, "")} Nothing was sent to that site.` };
+    const reason = r.startsWith("Error") ? r.replace(/^Error from .*?: /, "") : null;
+    if (reason?.startsWith('The user declined: Load the "methods_critic" agent network')) return { text: "You declined, so I did not consult Methods Critic, and nothing was sent to its site. Whether the design supports the causal claim stays open." };
+    if (reason !== null) return { text: `I could not consult Methods Critic: ${reason || "the call failed."}` };
     return { text: `Methods Critic, a partner agent site, reviewed the design. Its view is advice from another site, not evidence about this paper:\n\n${r}` };
   }
   if (!/verif|claim|check|p.?value|statistic|code|analysis|report|consistent/i.test(input)) {

@@ -65,7 +65,7 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 5. 반대 방향도 된다. 다른 출처에 있는 우리 시연 페이지 Reviewer Desk는 우리 런타임이 아니라 규격의 참조 런타임으로 돈다. 내가 동의하면 우리 네트워크를 불러오고, 우리 도구가 바로 그 자리에서 p값을 다시 계산한다.
 6. 논문을 붙여 넣거나, PDF를 열거나, PubMed Central의 공개 논문을 DOI로 열어 보라. 숫자 검사는 키가 필요 없고, 키가 있으면 실제 에이전트가 코드까지 나머지를 읽는다. agentic-paper-verifier.pages.dev에서 써 보라.
 
-시간이 남으면 넣을 수 있는 장면: `Agent Inspector`의 `§6 checks`에서 `Run all`(대역 사이트로 하는 자체 시험). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
+시간이 남으면 넣을 수 있는 장면: `Agent Inspector`의 `Spec checks`에서 `Run all`(대역 사이트로 하는 자체 시험). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
 
 ## 녹화 뒤 확인
 

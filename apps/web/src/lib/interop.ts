@@ -1,9 +1,11 @@
 import {
   AgentRuntime,
+  CodedToolSandbox,
   OpenAICompatibleRouter,
   loadNetwork,
   loadSite,
   resolveLimits,
+  type CodedToolExecutor,
   type ConsentRequest,
   type ExecutionLimits,
   type JsonObject,
@@ -14,7 +16,7 @@ import {
   type RuntimeEvent,
 } from "@apv/core";
 
-// The spec §6 checks a visitor can run from the Agent Inspector. Each one runs this page's
+// The spec checks a visitor can run from the Agent Inspector: §6, and two rules of §5. Each runs this page's
 // AgentRuntime, the same code that runs every network here, and its real model router, against
 // small stand-in sites whose files this module serves in place of the network (`.example`
 // origins, RFC 2606), so nothing leaves the browser. Each verdict is computed from what the
@@ -26,6 +28,7 @@ const SECOND = "https://second.example";
 const BROKEN = "https://broken.example";
 const BLOCKED = "https://blocked.example";
 const LOOP = "https://loop.example";
+const LAB = "https://lab.example";
 const MODELS = "https://models.example";
 /** The router the partner's manifest asks for; a peer's router is informational only (§4). */
 const PARTNER_ROUTER = "https://partner-router.example";
@@ -50,6 +53,20 @@ function site(origin: string, networks: Array<{ name: string; agents: JsonObject
   };
 }
 
+const BUNDLE = `${LAB}/lab-tools.js`;
+/** The lab's coded tool as it published it, and with one number changed after publication. */
+const bundle = (alpha: string) => `export class IsSignificant {
+  invoke({ inquiry }) {
+    const p = Number(/p = (0?\\.\\d+)/.exec(inquiry)?.[1]);
+    return { p, significant: p < ${alpha} };
+  }
+}
+`;
+const PUBLISHED = bundle("0.05");
+const CHANGED = bundle("0.5");
+/** SHA-384 of PUBLISHED, written down as a publisher would; the check's first run fails when it is wrong. */
+const DIGEST = "sha384-tNdmU5PC8MzAlr8LCmXICjhhK/QW0sJpZApKWPc4NZDeDtn/rPO8yw6iFEuGP9j3";
+
 const FILES: Record<string, unknown> = {
   ...site(
     CALLER,
@@ -59,6 +76,7 @@ const FILES: Record<string, unknown> = {
       { name: "ask_two", agents: [agent("caller_lead", CALLER, [`${PARTNER}/partner_answer`, `${SECOND}/second_opinion`])] },
       { name: "ask_broken", agents: [agent("caller_lead", CALLER, [`${BROKEN}/broken_network`])] },
       { name: "ask_blocked", agents: [agent("caller_lead", CALLER, [`${BLOCKED}/blocked_network`])] },
+      { name: "ask_lab", agents: [agent("caller_lead", CALLER, [`${LAB}/lab_statistics`])] },
       { name: "loop_a", agents: [agent("loop_a_lead", CALLER, [`${LOOP}/loop_b`])] },
     ],
     { peer_policy: { mode: "open", deny_origins: [BLOCKED] } },
@@ -68,6 +86,20 @@ const FILES: Record<string, unknown> = {
   }),
   ...site(SECOND, [{ name: "second_opinion", agents: [agent("second_agent", SECOND)] }]),
   ...site(LOOP, [{ name: "loop_b", agents: [agent("loop_b_agent", LOOP, [`${CALLER}/loop_a`])] }]),
+  ...site(
+    LAB,
+    [
+      {
+        name: "lab_statistics",
+        agents: [
+          agent("lab_agent", LAB, ["is_significant"]),
+          { name: "is_significant", class: "lab_tools.IsSignificant", function: { description: "Is this p value below .05?", parameters: { type: "object", properties: { inquiry: { type: "string" } }, required: ["inquiry"] } } },
+        ],
+      },
+    ],
+    { coded_tools: { bundle: "lab-tools.js", integrity: DIGEST } },
+  ),
+  [BUNDLE]: PUBLISHED,
   // The manifest is fine; the network's front agent names a tool the network does not define.
   ...site(BROKEN, [{ name: "broken_network", agents: [agent("broken_agent", BROKEN, ["missing_helper"])] }]),
 };
@@ -91,8 +123,10 @@ interface Seen {
 class StandInWeb {
   readonly seen: Seen[] = [];
   private readonly needles: string[];
+  private readonly files: Record<string, unknown>;
 
-  constructor(key: string) {
+  constructor(key: string, files: Record<string, unknown>) {
+    this.files = files;
     this.needles = [key, btoa(key), encodeURIComponent(key)];
   }
 
@@ -112,11 +146,12 @@ class StandInWeb {
     }
     if (call) {
       const system = call.messages[0]?.role === "system" ? String(call.messages[0].content ?? "") : "";
-      entry.agentOf = [CALLER, PARTNER, SECOND, LOOP, BROKEN].find((o) => system.includes(`published by ${o}`)) ?? "unknown";
+      entry.agentOf = [CALLER, PARTNER, SECOND, LOOP, BROKEN, LAB].find((o) => system.includes(`published by ${o}`)) ?? "unknown";
       entry.model = String(call.model);
       if (url.origin === MODELS && url.pathname === "/v1/chat/completions") return json(reply(call));
     }
-    const file = req.method === "GET" ? FILES[url.href] : undefined;
+    const file = req.method === "GET" ? this.files[url.href] : undefined;
+    if (typeof file === "string") return new Response(file, { status: 200, headers: { "content-type": "text/javascript" } });
     return file === undefined ? new Response("Not found", { status: 404 }) : json(file);
   };
 
@@ -164,9 +199,11 @@ export interface CheckRun {
 export interface InteropCheck {
   id: string;
   title: string;
-  /** The §6 item it demonstrates, word for word; several checks can share one item. */
+  /** The section and sentence of the specification it demonstrates, word for word; several checks can share one. */
+  section: string;
   spec: string;
-  run(): Promise<CheckRun>;
+  /** `sandbox` runs a verified coded-tool bundle away from the page. */
+  run(sandbox: CodedToolExecutor): Promise<CheckRun>;
 }
 
 interface Observed {
@@ -180,9 +217,9 @@ interface Observed {
   limits: ExecutionLimits;
 }
 
-async function observe(network: string, input: string, opts: { slyData?: JsonObject; limits?: Partial<ExecutionLimits> } = {}): Promise<Observed> {
+async function observe(network: string, input: string, opts: { slyData?: JsonObject; limits?: Partial<ExecutionLimits>; approve?: boolean; files?: Record<string, unknown>; sandbox?: CodedToolExecutor } = {}): Promise<Observed> {
   const key = `demo-key-${crypto.randomUUID().slice(0, 8)}`;
-  const web = new StandInWeb(key);
+  const web = new StandInWeb(key, { ...FILES, ...opts.files });
   const site = await loadSite(`${CALLER}/`, web.fetch);
   const loaded = await loadNetwork(site, network, { fetch: web.fetch });
   const events: RuntimeEvent[] = [];
@@ -191,8 +228,9 @@ async function observe(network: string, input: string, opts: { slyData?: JsonObj
   const runtime = new AgentRuntime({
     pageOrigin: CALLER,
     router: new OpenAICompatibleRouter({ mode: "byok", provider: "custom", baseUrl: `${MODELS}/v1`, model: "stand-in-model", apiKey: key }, { fetch: web.fetch }),
-    // The visitor started the check, so it says yes for them and shows each question in its trace.
-    consent: { request: async (r) => (consents.push(r), { approved: true, scope: "once" }) },
+    // The visitor started the check, so it answers for them (yes, but in the check about a no) and shows each question in its trace.
+    consent: { request: async (r) => (consents.push(r), { approved: opts.approve ?? true, scope: "once" }) },
+    ...(opts.sandbox && { codedTools: new CodedToolSandbox(opts.sandbox, { fetch: web.fetch }) }),
     limits,
     peerPolicy: site.manifest.peer_policy,
     allowedPeers: site.manifest.allowed_peers ?? [],
@@ -220,6 +258,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "key",
     title: "Your key goes only to your model router",
+    section: "§6",
     spec: "When a user key is active, show that the second site never receives it and cannot change the caller's router.",
     async run() {
       const o = await observe("ask_partner", "Ask the partner site for its view.");
@@ -260,6 +299,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "private",
     title: "Private context reaches a partner only through a named field",
+    section: "§6",
     spec: "Show that private context is absent at the peer unless a named field is explicitly allowed.",
     async run() {
       const slyData = { paper_id: "demo-breath-2026", draft_comments: "Unpublished reviewer notes", visitor_session: "s-41f2" };
@@ -291,6 +331,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "invalid",
     title: "An invalid network is stopped",
+    section: "§6",
     spec: STOP,
     async run() {
       const o = await observe("ask_broken", "Ask the broken site.");
@@ -313,6 +354,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "cycle",
     title: "A composition cycle is stopped",
+    section: "§6",
     spec: STOP,
     async run() {
       const o = await observe("loop_a", "Ask loop_b.");
@@ -332,6 +374,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "budget",
     title: "An over-budget request is stopped",
+    section: "§6",
     spec: STOP,
     async run() {
       const o = await observe("ask_two", "Ask both partner sites.", { limits: { maxRemoteCalls: 1 } });
@@ -353,6 +396,7 @@ export const CHECKS: InteropCheck[] = [
   {
     id: "denied",
     title: "A denied origin is stopped",
+    section: "§6",
     spec: STOP,
     async run() {
       const o = await observe("ask_blocked", "Ask the blocked site.");
@@ -365,6 +409,68 @@ export const CHECKS: InteropCheck[] = [
         facts: [
           `The caller site's manifest denies ${o.policy.deny_origins?.join(", ") || "no origin"} (peer_policy.deny_origins).`,
           `${BLOCKED} received ${plural(o.web.to(BLOCKED).length, "request")}. ${asked(o)}`,
+        ],
+        events: o.events,
+        network: o.network,
+      };
+    },
+  },
+  {
+    id: "declined",
+    title: "A no sends nothing",
+    section: "§5",
+    spec: "[…] approval policy precedes third-party manifest fetches, MCP discovery, and MCP calls.",
+    async run() {
+      const o = await observe("ask_partner", "Ask the partner site for its view.", { approve: false });
+      const error = failure(o, "consent_declined");
+      const passed = !!error && o.consents.length === 1 && o.web.to(PARTNER).length === 0 && o.result.status === "completed";
+      return {
+        passed,
+        headline: passed
+          ? "The answer to the consent question was no; the partner site was never contacted, and the caller's agent finished without it."
+          : o.web.to(PARTNER).length > 0
+            ? "The no was not respected."
+            : "The partner site was not contacted, but the run did not go as planned, so this check shows nothing.",
+        ...(error ? { error } : {}),
+        facts: [
+          `The runtime asked ${plural(o.consents.length, "consent question")} (${o.consents.map((c) => c.origin).join(", ") || "none"}); this check answered no.`,
+          `${PARTNER} received ${plural(o.web.to(PARTNER).length, "request")}. The run ended as "${o.result.status}".`,
+        ],
+        events: o.events,
+        network: o.network,
+      };
+    },
+  },
+  {
+    id: "changed",
+    title: "A tool bundle changed after publication does not run",
+    section: "§5",
+    spec: "When the manifest supplies a supported SRI digest, the runtime MUST verify it before execution and MUST reject the bundle if verification fails.",
+    async run(sandbox) {
+      let handedOver = 0;
+      const counted: CodedToolExecutor = { execute: (job, signal) => (handedOver++, sandbox.execute(job, signal)) };
+      const ask = (files: Record<string, unknown> = {}) => observe("ask_lab", "Is p = 0.30 significant?", { files, sandbox: counted });
+      const before = await ask();
+      const first = handedOver;
+      const o = await ask({ [BUNDLE]: CHANGED });
+      const second = handedOver - first;
+      const answer = (x: Observed) => x.events.flatMap((e) => (e.type === "tool.completed" && e.tool === "is_significant" ? [JSON.stringify((e.result as JsonObject | null)?.["data"])] : []))[0];
+      const error = o.events.flatMap((e) => (e.type === "tool.failed" && e.tool === "is_significant" ? [e.error] : []))[0];
+      const fetched = o.web.seen.filter((s) => s.url === BUNDLE).length;
+      const refused = !!error && /does not match its published integrity digest/.test(error.message);
+      const passed = first === 1 && answer(before) !== undefined && refused && fetched === 1 && second === 0;
+      return {
+        passed,
+        headline: passed
+          ? "The lab's tool ran as published. With one number changed in the file, the runtime refused it before any of its code ran."
+          : second > 0
+            ? "The changed bundle was not stopped."
+            : "The changed bundle was not handed to the sandbox, but the run did not go as planned, so this check shows nothing.",
+        ...(error ? { error } : {}),
+        facts: [
+          `${LAB}'s manifest gives the bundle's digest, ${DIGEST.slice(0, 19)}…. The file it published was handed to the sandbox ${plural(first, "time")} and ${answer(before) ? `answered ${answer(before)}` : "gave no answer"}.`,
+          `For the second run the file at that address has 0.05 changed to 0.5, which would call p = 0.30 significant. The runtime fetched it ${plural(fetched, "time")} and handed it to the sandbox ${plural(second, "time")}.`,
+          asked(o),
         ],
         events: o.events,
         network: o.network,
