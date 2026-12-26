@@ -253,12 +253,15 @@ export function checkPercentage(count: number, total: number, reportedPercent: s
   const d = decimalsOf(reportedPercent);
   const actual = (count / total) * 100;
   const consistent = roundsTo(actual, Number(reportedPercent), d);
+  // 52/55 is 94.545…%: "94.55%, not 94.6%" would look like a rounding of it.
+  let shown = d + 1;
+  while (!consistent && shown < d + 6 && roundsTo(Number(actual.toFixed(shown)), Number(reportedPercent), d)) shown++;
   return {
     consistent,
     actual,
     explanation: consistent
       ? `${count}/${total} = ${actual.toFixed(d + 1)}%, consistent with ${reportedPercent}%.`
-      : `${count}/${total} = ${actual.toFixed(d + 1)}%, not ${reportedPercent}%.`,
+      : `${count}/${total} = ${actual.toFixed(shown)}%, not ${reportedPercent}%.`,
   };
 }
 
