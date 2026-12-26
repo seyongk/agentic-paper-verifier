@@ -429,7 +429,11 @@ These marks are part of the contract; renaming them, or hiding the key controls 
   the verdicts in. The first problem starts open, and each other row that is not supported shows the
   start of its rationale.
 - Consent is a native `<dialog>` with buttons "Allow once", "Allow this site for this visit" and "No"; an action that cannot be undone has "Allow" and "No".
-  Escape means No.
+  Escape means No. Each request starts with the focus on its title, and the second click of a double
+  click is ignored, so one click or key never answers two requests.
+- After an answer, a row above the message box offers up to two suggested questions not answered yet
+  for the open paper (`nextQuestions` in [`samples.ts`](../apps/web/src/lib/samples.ts)): a stopped
+  one again, the whole check, then the questions to other sites.
 - The key is stored in `localStorage` only (`apv:key:<provider>`), never in a cookie or
   in the page's scripts.
 

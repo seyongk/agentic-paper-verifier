@@ -10,7 +10,7 @@ import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
 import { foldsToOneLine, groupVerdicts, headline, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { reportText, type ReportOrigin } from "../lib/report-text.ts";
-import { sampleQuestions } from "../lib/samples.ts";
+import { nextQuestions, sampleQuestions } from "../lib/samples.ts";
 import { besideLine, sidesLine, sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
@@ -58,6 +58,9 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
   const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
   const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
   const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, session.mode === "rules"), [network, session.paper, session.mode]);
+
+  const otherPaper = askedAboutAnotherPaper(chat, session.paper?.id);
+  const next = chat.length > 0 && !running && !pasting && !otherPaper ? nextQuestions(samples, chat, session.paper?.id) : [];
 
   useEffect(() => {
     const box = scroller.current;
@@ -157,7 +160,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
             </div>
           ),
         )}
-        {!running && !pasting && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
+        {!running && !pasting && otherPaper && samples.length > 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[0.78125rem] leading-5 text-muted">A different paper is open now.</p>
             <Suggestions questions={samples} ask={session.send} disabled={!network} />
@@ -182,8 +185,19 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
           No new paper is open yet. Questions still go to “{session.paper.title}”.
         </p>
       )}
+      {next.length > 0 && (
+        <ul aria-label="Ask next" className="flex flex-wrap gap-1.5 border-t border-line px-2.5 pt-2.5">
+          {next.map((q) => (
+            <li key={q} className="max-w-full min-w-0">
+              <button type="button" title={q} onClick={() => session.send(q)} disabled={!network} className="block max-w-full truncate rounded-lg border border-accent/40 px-2.5 py-1 text-[0.75rem] leading-[1.125rem] text-accent hover:bg-accent-soft disabled:opacity-50">
+                {q}
+              </button>
+            </li>
+          ))}
+        </ul>
+      )}
       <form
-        className="flex items-end gap-2 border-t border-line p-2.5"
+        className={cx("flex items-end gap-2 p-2.5", next.length === 0 && "border-t border-line")}
         onSubmit={(e) => {
           e.preventDefault();
           submit();

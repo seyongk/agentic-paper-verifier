@@ -1,4 +1,5 @@
 import { checkReportedP, findReportedTests, type PaperDocument, type PCheckResult, type ReportedTest } from "@apv/core/verifier";
+import type { ChatEntry } from "../session.ts";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { fitsOneTailed } from "../demo/rules.ts";
 import { smallestExplained } from "../demo/second-opinion.ts";
@@ -31,4 +32,20 @@ export function sampleQuestions(listed: string[], paper: PaperDocument | null, r
   const pick = odd.find(({ r }) => r!.decisionError) ?? odd[0];
   const needsKey = (q: string) => rules && (/methods critic/i.test(q) || (/\bcode\b/i.test(q) && !paper.code?.length));
   return [...listed.filter((q) => !/\d/.test(q) && !needsKey(q)), ...(pick ? [`Ask Replication Desk for a second opinion on ${pick.t.text}.`] : [])];
+}
+
+/**
+ * What to offer after an answer: of the suggested questions, two not answered yet for the open paper. A run
+ * that was stopped or failed answered nothing, so its question is offered again, first. Then comes the check of
+ * the whole paper, then the questions to other sites, which add what its report does not hold.
+ */
+export function nextQuestions(samples: string[], chat: ChatEntry[], paperId: string | undefined): string[] {
+  const own = chat.filter((c) => !c.caller);
+  const answered = new Set(own.filter((c, i) => c.role === "user" && c.paperId === paperId && own[i + 1]?.role === "assistant").map((c) => c.text));
+  const last = own.findLast((c) => c.role === "user")?.text;
+  const rank = (q: string) => (q === last ? -1 : q === samples[0] ? 0 : /^Ask (?:the methods critic|Replication Desk)\b/.test(q) ? 1 : 2);
+  return samples
+    .filter((q) => !answered.has(q))
+    .sort((a, b) => rank(a) - rank(b))
+    .slice(0, 2);
 }
