@@ -1,0 +1,38 @@
+<!DOCTYPE html><html><head><meta charset="utf-8"><style>
+*{box-sizing:border-box;margin:0}
+body{width:1920px;height:1280px;background:#f8fafc;color:#0f172a;font-family:"DejaVu Sans",sans-serif;position:relative}
+h1{position:absolute;left:56px;top:40px;font-size:50px;letter-spacing:-1px}
+.sub{position:absolute;left:56px;top:114px;width:1808px;font-size:23px;line-height:1.45;color:#475569}
+.card{position:absolute;background:#fff;border:2px solid #cbd5e1;border-radius:16px;padding:28px 32px}
+.big{font-size:52px;font-weight:bold;letter-spacing:-1px}
+.lab{font-size:23px;margin-top:4px}
+.ci{font-size:20px;color:#475569;margin-top:6px}
+.grid{display:grid;grid-template-columns:repeat(9,46px);gap:8px;margin-top:22px}
+.c{width:46px;height:46px;border-radius:8px;display:grid;place-items:center;font-size:24px;font-weight:bold}
+.s{background:#4f46e5;color:#fff}.u{background:#c7d2fe;color:#312e81}.m{border:2px solid #94a3b8;color:#64748b}.a{background:#d97706;color:#fff}.o{background:#e2e8f0}
+.leg{display:flex;flex-wrap:wrap;gap:10px 26px;margin-top:22px;font-size:20px;color:#334155}
+.leg span{display:flex;align-items:center;gap:10px}.leg .c{width:30px;height:30px;font-size:17px;border-radius:6px}
+.row{display:grid;grid-template-columns:330px 400px 90px;align-items:center;font-size:20px;height:42px}
+.track{height:18px;border-radius:4px;background:#e2e8f0;position:relative}.track i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#4f46e5}
+.row b{text-align:right}
+.st{border-top:2px solid #e2e8f0;padding-top:18px;margin-top:18px;font-size:20px;line-height:1.45;color:#334155}.st b{font-size:27px;color:#0f172a;display:block}
+.st:first-child{border:0;margin:0;padding:0}
+.foot{position:absolute;left:56px;right:56px;bottom:34px;font-size:20px;color:#475569;line-height:1.45}
+</style></head><body>
+<h1>We planted 36 contradictions. The agents found 26.</h1>
+<div class="sub">12 published papers new to the agents, each with its authors’ own analysis scripts. We froze the agents and committed the rules, then ran each paper once on the public site with one general question and a free live model (NVIDIA Nemotron 3.5 Super on OpenRouter), 2026-12-26.</div>
+<div class="card" style="left:56px;top:236px;width:560px;height:520px"><div class="big">26 of 36</div><div class="lab">planted contradictions found</div><div class="ci">72%, 95% interval 53–86%</div><div class="grid" id="g1"></div>
+<div class="leg"><span><i class="c s" style="font-style:normal">✓</i>23 found</span><span><i class="c u" style="font-style:normal">?</i>3 found, marked uncertain</span><span><i class="c m"></i>10 missed</span></div></div>
+<div class="card" style="left:640px;top:236px;width:560px;height:520px"><div class="big">6 of 36</div><div class="lab">false alarms where paper and code agree</div><div class="ci">17%, 95% interval 7–35%</div><div class="grid" id="g2"></div>
+<div class="leg"><span><i class="c a" style="font-style:normal">!</i>6 wrongly reported</span><span><i class="c o"></i>30 not reported</span></div></div>
+<div class="card" style="left:1224px;top:236px;width:640px;height:520px">
+<div class="st"><b>40 to 112 seconds a paper</b>All 12 answered. In 2 of them one of the two readings was cut short, and the page said so.</div>
+<div class="st"><b>0 quotations or line numbers not in the files</b>A program checks each one. Where the model misquotes, the point is marked uncertain.</div>
+<div class="st"><b>17 of 30 other claims confirmed</b>by two judge models. No person has checked them yet.</div></div>
+<div class="card" style="left:56px;top:780px;width:1808px;height:376px"><div style="font-size:23px;font-weight:bold;margin-bottom:12px">Found, by the kind of change we planted</div><div id="k" style="display:grid;grid-template-columns:1fr 1fr;column-gap:72px;grid-auto-flow:column;grid-template-rows:repeat(4,auto);row-gap:22px;margin-top:22px"></div></div>
+<div class="foot">Planted changes are probably easier to find than real ones, and these papers describe their analysis clearly. An answer is a list of places to look at, not a verdict.</div>
+<script>
+const cells=(id,l)=>document.getElementById(id).innerHTML=l.map(([k,t,n])=>`<div class="c ${k}">${t}</div>`.repeat(n)).join("");
+cells("g1",[["s","✓",23],["u","?",3],["m","",10]]);cells("g2",[["a","!",6],["o","",30]]);
+document.getElementById("k").innerHTML=[["Cut-off or other number",6,8],["Term of a model",5,7],["Exclusion added or removed",6,6],["Averaging unit",4,5],["Recoding",2,3],["Described step taken out",1,3],["Correction for multiple tests",1,2],["Order of steps",1,2]].map(([n,f,p])=>`<div class="row"><span>${n}</span><div class="track" style="width:${p*50}px"><i style="width:${f*50}px"></i></div><b>${f} of ${p}</b></div>`).join("");
+</script></body></html>

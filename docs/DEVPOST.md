@@ -33,22 +33,22 @@ Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣�
 ```markdown
 A paper says its groups were compared with pairwise Wilcoxon tests. The R script its authors share runs pairwise t tests, on line 64. Paper & Pipeline Verifier is a website whose agents find such differences: they read a paper next to its analysis code and answer with the code line and the sentence it contradicts. [See this case](https://agentic-paper-verifier.pages.dev/real-papers#code).
 
-It is for reviewers, editors and readers who want a paper's code and numbers checked before they trust a result.
+It is for authors who want to check their own paper and scripts before they submit, and for reviewers, editors and readers who want them checked before they trust a result.
 
 ## What it does
 
-- **Code against Methods, with a model you choose.** Attach the scripts and ask. One agent reads from the code to the paper while another reads from the paper to the code. Then a program, not the model, checks every quotation and line number against the files, joins the two readings and writes the list. Where the two contradict each other, the point is normally marked uncertain.
+- **Code against Methods, with a model you choose.** Open an open-access paper from PubMed Central by its DOI, attach its scripts and ask. One agent reads from the code to the paper while another reads from the paper to the code. Then a program, not the model, checks every quotation and line number against the files, joins the two readings and writes the list. Where the two contradict each other, the point is normally marked uncertain.
 - **Printed statistics, with no key.** Fixed rules recompute p values from t, F, r, z and chi-square tests, check odds and hazard ratios against their confidence intervals, test means with GRIM, and check percentages. Paste text, open a PDF, or open an open-access paper by its DOI.
-- **Evidence you can click.** A citation scrolls the paper to that section or code line. If the quoted words are not at or next to that place, the page marks it "quote not found".
+- **Evidence you can click.** A citation scrolls the paper to that section or code line. If the words it quotes are not at or next to that place, the page marks it "quote not found" (quotes under eight characters are not checked).
 - **A question, not an accusation.** In the keyless check, a p value that does not fit its statistic comes with a neutral question you can copy to the authors.
 
 Try it without a key: "Real paper" checks three paragraphs of a published paper, and "Sample" shows the agents at work on a fictional paper, with the model's part scripted.
 
 ## Does it work?
 
-- **Differences we planted.** We froze the agents, committed the rules, and took 12 papers by screening candidates in the order of a public random number. The test report lists where we departed from the rules. AI sessions that had not seen our prompts planted 36 contradictions in their scripts. On the public site a free model found 26 of 36, 3 of them marked as uncertain (72%, 95% interval 53-86%, widened because a paper has several). Our scoring program counted 6 false alarms on 36 steps that agree. Every answer came within two minutes, though in two of the 12 one reader was cut short.
+- **Differences we planted.** We froze the agents, committed the rules, and took 12 papers by screening candidates in the order of a public random number. The test report lists where we departed from the rules. AI sessions that had not seen our prompts planted 36 contradictions in their scripts. On the public site a free model found 26 of 36, 3 of them marked as uncertain (72%, 95% interval 53-86%, widened because a paper has several). Our scoring program counted 6 false alarms on 36 steps that agree. In this test every answer came within two minutes, though in two of the 12 one reader was cut short.
 - **The Wilcoxon paper.** We picked it because another model's review of 13 papers suggested a difference there, and the agents were developed on it, among others. On 26 December 2026 we asked the public site one general question three times. All three answers named the t tests, and a natural logarithm where the text says base 10, in 43 to 93 seconds.
-- **Printed p values.** In 40 papers drawn at random from a search of four journals, none of them used to build the rules, 11 of 75 recomputed results do not match their own p value, all in 4 papers. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. statcheck, the standard tool, flags 7 of the 11, and 19 more in a paper that names a correction for multiple tests, which our rules leave to the reader. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that opens the paper to run the check again.
+- **Printed p values.** In 40 papers drawn at random from the first 200 search hits in four journals, none of them used to build the rules, 11 of 75 recomputed results do not match their own p value, all in 4 papers. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. statcheck, the standard tool, flags 7 of the 11, and 19 more in a paper that names a correction for multiple tests, which our rules leave to the reader. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that opens the paper to run the check again.
 - **Ratios, which statcheck does not check.** In 44 of 60 other medical papers our rule read 468 ratios: 448 fit their confidence interval, 17 are left to the reader and 3 lie outside it. We moved one of the 17 there after seeing the run.
 
 [Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test).
@@ -78,7 +78,7 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 - Planted differences are probably easier to find than real ones. The test had one free model, one run per paper, papers that describe their analysis clearly, no human labels and no other method for comparison.
 - A difference does not say which side is right, or that a result would change.
 - The keyless rules read standard reporting formats in sentences and do not parse tables: in 29 of the 40 papers they found nothing to recompute.
-- On the sample paper the model's part is scripted, Methods Critic's answer included, and so is Reviewer Desk's model; the pages label them. We know of no other team's site that calls our network yet.
+- Without a key, the model's part on the sample paper is scripted, Methods Critic's answer included. Reviewer Desk's model is always scripted. The pages label both. We know of no other team's site that calls our network yet.
 - Our live runs used OpenRouter. The other providers are supported, but we have not reported a full run on them.
 
 ## What we learned
@@ -142,14 +142,14 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG로(7번만 1416x944), 2026-12-21 14:10 KST 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `2-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 2번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/2-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 7번은 논문 칸을 잘라 낸 화면(1416x944)이다. 1번은 논문 문장, 저자 스크립트, 무료 모델의 실제 답을 나란히 놓은 그림이다(원본 `src/1-code-against-methods.html`, 패널 7회차 제안). 10번은 2026-12-26 공개 사이트에서 동의를 거절한 실행과 `Spec checks`의 바뀐 꾸러미 검사를 잘라 붙인 그림이다(원본 `src/10-refusals.html`, 패널 8회차 제안). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG다. 화면을 찍은 것은 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어(2·3·7번은 2026-12-26, 5·6번은 2026-12-21) 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `2-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 2번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/2-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 1번은 2026-12-26 실제 실행(43초)의 답을 띄운 화면에서 공개가 승인된 차이 두 가지, 그 근거 줄, 스크립트 64번째 줄을 잘라 붙인 그림이다(원본 `src/1-code-against-methods.html`, 패널 9회차 제안). 4번은 심은 차이 시험의 결과 그림이다(원본 `src/4-planted-test.html`, 숫자는 `docs/eval/code-vs-methods-v2.md`의 Result 표, 패널 9회차 제안). 전의 4번(실제 논문 표)은 8번과 겹쳐 뺐다. 10번은 2026-12-26 공개 사이트에서 동의를 거절한 실행과 `Spec checks`의 바뀐 꾸러미 검사를 잘라 붙인 그림이다(원본 `src/10-refusals.html`, 패널 8회차 제안). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
 
 | 파일 | 캡션 |
 | - | - |
-| `1-code-against-methods.png` | `Live free model on a published paper (doi:10.1371/journal.pone.0326750): Methods say pairwise Wilcoxon; the script runs pairwise t tests.` |
+| `1-code-against-methods.png` | `A free live model's answer on a published paper (doi:10.1371/journal.pone.0326750): Methods say Wilcoxon, script line 64 runs t tests.` |
 | `2-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
 | `3-evidence-code-line.png` | `Fictional sample with planted errors: a code citation jumps to line 16, a one-tailed test, while the Methods say two-tailed.` |
-| `4-found-in-real-papers.png` | `11 printed p values disagree with their statistics under keyless rules in 40 unseen papers; each row reopens its paper in the checker.` |
+| `4-planted-test.png` | `Planted test: in 12 papers new to the agents, a free live model found 26 of 36 contradictions, with 6 false alarms on 36 agreeing steps.` |
 | `5-caller-site.png` | `Reviewer Desk, on another origin, runs the spec's reference runtime: with consent it loads our network and recomputes p (scripted model).` |
 | `6-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
 | `7-partner-site.png` | `The lead asks Methods Critic on another origin; its network loads only after consent, and its answer is replayed in this demo.` |
