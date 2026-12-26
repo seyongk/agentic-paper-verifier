@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import { WorkerExecutor } from "@apv/core";
 import { CheckCircle2, Circle, Loader2, Play, XCircle } from "lucide-react";
 import { CHECKS, type CheckRun, type InteropCheck } from "../lib/interop.ts";
@@ -21,25 +21,28 @@ const inert = "aria-disabled:cursor-not-allowed aria-disabled:opacity-50";
 export function InteropChecks({
   results,
   setResults,
+  runNow,
   partner,
   onShowFile,
   onAsk,
 }: {
   results: Record<string, CheckState>;
   setResults: (update: (r: Record<string, CheckState>) => Record<string, CheckState>) => void;
+  /** Runs every check once as this opens, for a link that asks for them. */
+  runNow: boolean;
   /** The network the lead's methods_critic link points to, when it is a usable address. */
   partner: { host: string; name: string } | null;
   onShowFile: (file: "manifest" | "network") => void;
   /** Closes the inspector and sends a question to this site's network; null when that would not run as labelled. */
   onAsk: ((question: string) => void) | null;
 }) {
-  const [busy, setBusy] = useState(false);
+  // Kept with the results in the inspector, so that leaving this tab during a run does not allow a second one.
+  const busy = Object.values(results).some((r) => r.status === "running");
   // It starts a worker only when a check runs a bundle.
   const sandbox = useMemo(() => new WorkerExecutor(`${import.meta.env.BASE_URL}coded-tool-worker.js`), []);
 
   const run = async (ids: string[]) => {
     if (busy) return;
-    setBusy(true);
     for (const check of CHECKS.filter((c) => ids.includes(c.id))) {
       setResults((r) => ({ ...r, [check.id]: { status: "running" } }));
       let next: CheckState;
@@ -50,8 +53,15 @@ export function InteropChecks({
       }
       setResults((r) => ({ ...r, [check.id]: next }));
     }
-    setBusy(false);
   };
+  const ranHere = useRef<HTMLElement>(null);
+  const started = useRef(false);
+  useEffect(() => {
+    if (!runNow || started.current) return;
+    started.current = true;
+    ranHere.current?.scrollIntoView({ block: "start" });
+    void run(CHECKS.map((c) => c.id));
+  }, [runNow]);
 
   const shown: ShownBy[] = [
     {
@@ -121,7 +131,7 @@ export function InteropChecks({
         </ol>
       </section>
 
-      <section>
+      <section ref={ranHere}>
         <div className="flex items-center gap-2">
           <h3 className="text-[13px] font-semibold">Run here</h3>
           <span role="status" className="text-[12px] text-fg">

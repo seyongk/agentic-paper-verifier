@@ -27,7 +27,7 @@ A Verification Lead plans the check and delegates to four agents:
 
 How well the Code Checker works was measured once, on 12 papers taken after the system was frozen:
 with a free model it answered on all 12 in under two minutes, found 26 of 36 differences planted in
-the code (72%, 95% interval 53-86%) and flagged 6 of 36 steps where paper and code agree. Rules,
+the code, 3 of them marked as uncertain (72%, 95% interval 53-86%), and flagged 6 of 36 steps where paper and code agree. Rules,
 result and limits: [`docs/eval/code-vs-methods-v2.md`](docs/eval/code-vs-methods-v2.md).
 
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
@@ -139,6 +139,10 @@ site which read-only tools it shares. It runs no agent and no tool. On 26 Decemb
 In a browser, `https://agentic-paper-verifier.pages.dev/?check=<network address>` opens the
 Agent Inspector with that address filled in; pressing Check validates the site's manifest and
 that network with the runtime's rules. The checked address is not fetched until you press Check.
+
+`https://agentic-paper-verifier.pages.dev/?spec-checks` opens the Inspector on "Spec checks" and runs
+them at once: section 6 of the specification and two rules of its section 5, against stand-in sites the
+page serves itself. No other site is contacted.
 
 Check any agentic site's published files with the runtime's own rules, without a browser:
 

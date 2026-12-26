@@ -92,6 +92,11 @@ body,
   height: 100%;
 }
 
+/* The static text in index.html is for readers without JavaScript; with it, the app replaces that text at once. */
+@media (scripting: enabled) {
+  .boot { visibility: hidden; }
+}
+
 body {
   background: var(--bg);
   color: var(--fg);

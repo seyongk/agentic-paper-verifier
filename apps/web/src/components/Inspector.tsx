@@ -73,8 +73,8 @@ function peerOf(link: string | undefined): { host: string; name: string } | null
   }
 }
 
-export function Inspector({ session, onClose, probe = null }: { session: Session; onClose: () => void; probe?: string | null }) {
-  const [tab, setTab] = useState<Tab>(probe ? "simulator" : "manifest");
+export function Inspector({ session, onClose, probe = null, specChecks = false }: { session: Session; onClose: () => void; probe?: string | null; specChecks?: boolean }) {
+  const [tab, setTab] = useState<Tab>(probe ? "simulator" : specChecks ? "interop" : "manifest");
   const [files, setFiles] = useState<Partial<Record<FileTab, FileView>>>({});
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
@@ -149,6 +149,7 @@ export function Inspector({ session, onClose, probe = null }: { session: Session
             <InteropChecks
               results={checks}
               setResults={setChecks}
+              runNow={specChecks && Object.keys(checks).length === 0}
               partner={partner}
               onShowFile={setTab}
               onAsk={canAsk ? (q) => (onClose(), session.send(q)) : null}

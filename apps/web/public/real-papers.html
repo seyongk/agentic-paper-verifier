@@ -211,6 +211,11 @@
               <td>53–86%</td>
             </tr>
             <tr>
+              <td>of these, stated without a doubt; the answer marks the other 3 as uncertain</td>
+              <td>23 of 36 (64%)</td>
+              <td>44–80%</td>
+            </tr>
+            <tr>
               <td>False alarms on steps where paper and code agree</td>
               <td>6 of 36 (17%)</td>
               <td>7–35%</td>
@@ -221,7 +226,7 @@
               <td></td>
             </tr>
             <tr>
-              <td>Other claims that a step differs or that the paper leaves it out, stated without a doubt and confirmed by two judge models</td>
+              <td>Other claims that a step differs or that the paper leaves it out, stated without a doubt, with which two judge models agreed</td>
               <td>17 of 30 (57%)</td>
               <td>31–79%</td>
             </tr>
@@ -231,8 +236,8 @@
       <p>
         So an answer is a list of places to look at, not a verdict. The test used papers that describe their analysis clearly (6 of 18 were left out because too few steps could be matched).
         Planted changes are probably easier to find than real ones, no person labelled the results, and we ran no other method for comparison. These are Wilson intervals. Those for planted changes, false
-        alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not independent. The 0 is the work of a program that checks each quotation
-        against the files; the model itself misquotes, and such points are marked as uncertain. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the
+        alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not independent. The 0 is the work of a program that checks each line
+        number, and each quotation of eight or more characters, against the files; the model itself misquotes, and such points are marked as uncertain. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the
         hash of the answer key and every deviation we know of are in <code>docs/eval</code> of this site’s repository. What the agents said about these 12 papers is not published.
       </p>
 
