@@ -53,4 +53,19 @@ Of the 32 left to the reader, 14 are ratios off the center of their interval, 13
 
 After this we fixed the three causes of the misread results and of our mistake, each with a test. The same 300 papers then give 1,226 table results, 14 results that do not fit and 28 left to the reader. That is not a measurement, since we had seen the papers. Where a paper says that it made no correction, the check still leaves the result to the reader, since such a sentence can cover only some of the results, but it now says that a correction does not explain the difference if it covers this one.
 
-What this does not say: how many results the check misses. Most tables print results without a df, without a p, or in columns that leave open which p belongs to which test, and the check leaves those alone.
+## Against statcheck
+
+[statcheck](https://github.com/MicheleNuijten/statcheck) is the standard tool for test results in APA style. We gave version 1.6.1 the text of the same 300 papers as the page reads it, without the tables (2026-12-27; `printed-results.mjs statcheck` and [`statcheck.R`](../../scripts/eval/statcheck.R)). Our count is the same with the rules of `fd279ae` and with today's.
+
+| Test results (t, F, r, χ², z) | Text | Tables |
+| - | - | - |
+| statcheck reads | 103 | |
+| This check reads | 173 | 253 |
+| Both read | 99 | |
+
+- The 4 that only statcheck reads are of kinds this check skips on purpose: an inequality on the statistic (3, such as "t(180) > 9.6") and a thousands separator (1).
+- The 74 that only this check reads are 61 χ², 7 t, 3 F and 3 z tests. 58 have the df after the value ("χ² = 18.93, df = 3, P = 0.0003"), 3 a superscript two, and 13 a capital P. We gave statcheck an example of each form alone and it reads none of them; with a lowercase p it reads the same t and χ² test.
+- Of the 99, both question the same 2. This check says of one that it does not fit, and leaves the other to the reader because the paper names a correction. Of the 74, 3 do not fit.
+- The other 1,582 of the 2,008 results found are ratios with their intervals, which statcheck does not check.
+
+What this does not say: how many results neither of them reads. Many tables print results without a df, without a p, or in columns that leave open which p belongs to which test, and the check leaves those alone.
