@@ -37,10 +37,10 @@
           </a>
         </li>
         <li>
-          <a href="#ratios">
-            <span class="kind">Ratios and their intervals</span>
-            <strong>3 of 468</strong>
-            <span>odds, hazard and other ratios lie outside their own confidence interval. We found ratios to read in 44 of 60 medical papers.</span>
+          <a href="#tables">
+            <span class="kind">Text and tables of newer papers</span>
+            <strong>15 of 1,922</strong>
+            <span>test results and ratios do not fit their own numbers, one of them through our own mistake. We found some to recompute in 116 of 300 papers.</span>
           </a>
         </li>
       </ul>
@@ -304,9 +304,51 @@
 
       <h2 id="tables">300 newer papers, with their tables</h2>
       <p>
-        The counts above and below read the text only. The check now reads the tables of papers opened from PubMed Central too, so we counted again on 300 open-access papers from September and October 2026, drawn at random after the
-        rules were fixed. It recomputed 1,922 test results and ratios in 116 of them, 1,176 from tables: 1,875 agree, 15 in 7 papers do not fit, and 32 are left to the reader. One of the 15 was our mistake, a
-        one-tailed test whose result went the other way; the check now leaves such a p to the reader. We do not name these papers.
+        Our tests on 40 papers above and on <a href="#ratios">60 medical papers below</a> read the text only. The check now reads the tables of papers opened from PubMed Central too, so we counted again, on 300 open-access
+        papers in English from September and October 2026, in any journal, that mention a t test, ANOVA, chi-square, odds ratio or hazard ratio, drawn at random after the rules were fixed. In 116 of them it found test results or ratios to
+        recompute.
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="tables">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Test results and ratios, measured on 27 December 2026</th>
+              <th scope="col">In the text</th>
+              <th scope="col">In tables</th>
+              <th scope="col">Together</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Recomputed</td>
+              <td>746</td>
+              <td>1,176</td>
+              <td>1,922</td>
+            </tr>
+            <tr>
+              <td>They agree</td>
+              <td>725</td>
+              <td>1,150</td>
+              <td>1,875</td>
+            </tr>
+            <tr>
+              <td>They do not fit, in 7 papers</td>
+              <td>7</td>
+              <td>8</td>
+              <td>15</td>
+            </tr>
+            <tr>
+              <td>Left to the reader</td>
+              <td>14</td>
+              <td>18</td>
+              <td>32</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        One of the 15 was our mistake, a one-tailed test whose result went the other way; the check now leaves such a p to the reader. We do not name these papers. The count does not say how many results the check
+        misses: most tables print them without degrees of freedom, without a p, or in columns that leave open which p belongs to which test, and it leaves those alone.
       </p>
       <p>
         A table is easy to misread. A language model that had not seen the check’s code compared 100 table results, drawn at random, with their tables: 98 were read as printed. The other two gave the p of a whole factor to its

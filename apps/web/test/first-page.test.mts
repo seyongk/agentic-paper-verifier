@@ -24,6 +24,8 @@ test("its figures are the ones on the real papers page", () => {
   assert.match(page, /6 of 36 \(17%\)/);
   assert.match(text, /In 40 papers .* 75 in all, of which 11, in 4 papers,/);
   assert.match(page, /recomputed 75 test results in 11 of them and found these 11 in 4 papers/);
+  assert.match(text, /In 300 newer papers .* recomputed 1,922 test results and ratios: 15, in 7 papers, do not fit/);
+  assert.match(page, /They do not fit, in 7 papers 7 8 15 /);
 });
 
 test("the cards on the real papers page say what its tables and sections say", () => {
@@ -35,7 +37,7 @@ test("the cards on the real papers page say what its tables and sections say", (
     ["code", "Code against Methods Line 64 runs t tests where a published paper says Wilcoxon. The script is the one its authors share."],
     ["code-test", "Differences we planted 26 of 36 found in the scripts of 12 papers, 3 of the 26 marked uncertain. False alarms: 6 on 36 steps that agree."],
     ["p-values", "Printed p values 11 of 75 recomputed test results do not fit their printed p value. Of 40 papers drawn at random, 11 had results we could recompute and 4 of them a mismatch."],
-    ["ratios", "Ratios and their intervals 3 of 468 odds, hazard and other ratios lie outside their own confidence interval. We found ratios to read in 44 of 60 medical papers."],
+    ["tables", "Text and tables of newer papers 15 of 1,922 test results and ratios do not fit their own numbers, one of them through our own mistake. We found some to recompute in 116 of 300 papers."],
   ]);
   // The numbered list starts at 61, so its fourth line is 64.
   const lines = /<ol class="lines" start="61">([\s\S]*?)<\/ol>/.exec(page)![1]!.match(/<li>.*<\/li>/g)!;
@@ -46,6 +48,17 @@ test("the cards on the real papers page say what its tables and sections say", (
   assert.equal(rows.length, 11);
   assert.equal(new Set(rows.map((row) => /doi\.org\/([^"]+)"/.exec(row)![1])).size, 4);
   assert.match(section("p-values"), /drew 40 open-access papers .* recomputed 75 test results in 11 of them and found these 11 in 4 papers/);
+  // The counts are those of docs/eval/printed-results.md, and add up.
+  const measured = read("../../../docs/eval/printed-results.md");
+  const counts = [["Recomputed", "Recomputed (the rest is over the limit of one run)"], ["They agree", "They agree"], ["They do not fit, in 7 papers", "They do not fit"], ["Left to the reader", "Left to the reader"]].map(([label, there]) => {
+    const row = measured.split("\n").find((line) => line.startsWith(`| ${there} |`))!.split("|").slice(2, 5).map((cell) => cell.trim());
+    assert.ok(section("tables").includes(`${label} ${row.join(" ")} `), label);
+    return row.map((cell) => Number(cell.replace(",", "")));
+  });
+  for (const i of [0, 1, 2]) assert.equal(counts[0]![i], counts[1]![i]! + counts[2]![i]! + counts[3]![i]!);
+  for (const [text, tables, together] of counts) assert.equal(together, text! + tables!);
+  assert.match(measured, /\| Papers with a result that does not fit \| 4 \| 4 \| 7 \|\n\n116 of the 300 papers have a result to recompute/);
+  assert.match(section("tables"), /In 116 of them/);
   assert.match(section("ratios"), /468 ratios in 44 of the 60 papers: 448 fit their interval, 3 lie outside it, and 17/);
 });
 
