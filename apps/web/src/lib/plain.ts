@@ -1,4 +1,6 @@
-import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
+import { checkRatioCi, checkReportedP, findRatios, findReportedTests, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
+import { besideF, LAMBDA_FITS_P } from "../demo/rules.ts";
+import { evidenceQuoteFound, evidenceTarget, quotedSentences, wholeAt } from "./evidence.ts";
 
 type Verdict = PublishedReport["verdicts"][number];
 
@@ -47,17 +49,71 @@ export function plainMeaning(v: Verdict): string | null {
   return both;
 }
 
-/** A neutral question a reader can send to the authors about a p mismatch; null for any other verdict. */
+const named = (paper: PaperDocument) => `“${paper.title}”${paper.doi ? ` (doi:${paper.doi})` : ""}`;
+
+/**
+ * The question about code that contradicts the paper: the cited sentences and lines, copied from the
+ * paper and the files, and nothing the model wrote, whose reading of them may be wrong. A citation
+ * whose quote is not there, for code on that very line, is left out; null when no line or no sentence
+ * is left.
+ */
+function codeQuestion(v: Verdict, paper: PaperDocument): string | null {
+  if (v.status !== "contradicted") return null;
+  const said = new Set<string>();
+  const code = new Set<string>();
+  for (const e of v.evidence.filter((e) => evidenceQuoteFound(e, paper, 0))) {
+    const { key, line } = evidenceTarget(e, paper)!;
+    const section = paper.sections.find((s) => key === `s:${s.id}`);
+    const quote = section && quotedSentences(e, paper);
+    if (quote) said.add(`The section “${section.heading}” says: “${quote}”`);
+    const file = paper.code?.find((f) => key === `c:${f.path}`);
+    if (!file || !line) continue;
+    const text = file.content.split("\n")[line - 1]!.trim();
+    // A notebook is read as a script of its cells: the authors' file has neither its line numbers nor
+    // the "#" put before its text cells and between cells.
+    const notebook = /\.ipynb$/i.test(file.path);
+    if (notebook && text.startsWith("#")) continue;
+    code.add(`In ${file.path}${file.from ? ` (${file.from})` : ""}, ${notebook ? "a cell has the line" : `line ${line} reads`}: ${text.length > 300 ? `${text.slice(0, 300)}…` : text}`);
+  }
+  if (!said.size || !code.size) return null;
+  return [`I have a question about the analysis code of ${named(paper)}.`, ...said, ...code, "Do the paper and the code describe the same step here? If so, which of the two was used for the reported results?"].join("\n");
+}
+
+const spaced = (s: string) => s.replace(/\s+/g, " ").trim();
+
+/** Whether the sentence an evidence string quotes prints a Wilks' Λ that backs the p of the F `checks` names. */
+function lambdaBacksP(checks: string, evidence: string | undefined, paper: PaperDocument): boolean {
+  const sentence = (evidence && quotedSentences(evidence, paper)) || "";
+  const f = findReportedTests(sentence).find((t) => t.text === spaced(checks));
+  return !!f && !!besideF(sentence, f, f.index)?.startsWith(LAMBDA_FITS_P);
+}
+
+/**
+ * Whether the paper prints the numbers a verdict checks, and this page's own check of them gives what
+ * the rationale says: a model can write a rationale in the tool's words with other numbers.
+ */
+function checkedHere(v: Verdict, m: ReturnType<typeof mismatch>, paper: PaperDocument): boolean {
+  const printed = spaced(v.checks ?? "");
+  if (!printed || !paper.sections.some((s) => wholeAt(spaced(s.text), printed, 0) >= 0)) return false;
+  const [test] = findReportedTests(printed);
+  const [ratio] = findRatios(printed);
+  const own = test ? checkReportedP(test).explanation : ratio ? checkRatioCi(ratio).explanation : "";
+  return m ? own.includes(` gives p = ${m.recomputed} `) && own.includes(` reported ${m.printed}`) : RATIO_OUTSIDE.test(own);
+}
+
+/** A neutral question a reader can send to the authors about a p mismatch or a code line that contradicts the paper; null for any other verdict. */
 export function authorQuestion(v: Verdict, paper: PaperDocument | null): string | null {
+  if (!paper) return null;
   const m = mismatch(v);
-  if ((!m && !isOutside(v)) || !paper) return null;
-  const where = v.evidence.find((e) => v.checks && e.includes(`“${v.checks}”`));
+  if (!m && !isOutside(v)) return codeQuestion(v, paper);
+  if (!checkedHere(v, m, paper)) return null;
+  const where = v.evidence.find((e) => v.checks && e.includes(`: “${v.checks}”`) && evidenceQuoteFound(e, paper));
   const section = where?.slice(0, where.indexOf(`: “${v.checks}”`));
   const from = fromInterval(v) ? "the printed ratio and its confidence interval" : /^z/i.test(v.rationale) ? "the printed statistic" : "the printed statistic and degrees of freedom";
   return [
-    `I have a question about one result in “${paper.title}”${paper.doi ? ` (doi:${paper.doi})` : ""}.`,
+    `I have a question about one result in ${named(paper)}.`,
     `${section ? `The section “${section}”` : "The paper"} reports ${v.checks}. ${m ? `Recomputing p from ${from} gives p = ${m.recomputed}.` : "The ratio lies outside its own confidence interval."}`,
-    ...(F_IS_ODD.test(v.rationale) ? ["The Wilks’ Λ printed in the same sentence may fit the printed p better, depending on the design, so the F value may be the misprint."] : []),
+    ...(F_IS_ODD.test(v.rationale) && lambdaBacksP(v.checks!, where, paper) ? ["The Wilks’ Λ printed in the same sentence may fit the printed p better, depending on the design, so the F value may be the misprint."] : []),
     !m
       ? LOG_SCALE.test(v.rationale)
         ? "Is the interval that of the log ratio rather than of the ratio?"

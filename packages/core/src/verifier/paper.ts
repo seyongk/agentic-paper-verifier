@@ -12,6 +12,8 @@ export interface PaperCodeFile {
   path: string;
   language?: string;
   content: string;
+  /** The repository and commit it was fetched from; absent for a file from the visitor's disk. */
+  from?: string;
 }
 
 export interface PaperDocument {

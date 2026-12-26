@@ -60,10 +60,10 @@ function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: Pape
     onChange(next);
     setNotes(said);
   };
-  const attach = async (files: File[]) => {
+  const attach = async (files: File[], from?: string) => {
     if (!files.length) return;
     const read = await readCodeFiles(files, () => latest.current);
-    if (open.current) change(read.code, read.notes);
+    if (open.current) change(from ? read.code.map((f) => (latest.current.includes(f) ? f : { ...f, from })) : read.code, read.notes);
   };
   return (
     <>
@@ -395,7 +395,10 @@ export function PaperPanel({ session, className }: { session: Session; className
               return (
                 <section key={f.path} data-read={`c:${f.path}`} className={cx("mt-4 overflow-hidden rounded-lg border", r?.active ? "apv-pulse border-accent" : r ? "border-accent/50" : "border-line")}>
                   <header className="flex items-center gap-2 border-b border-line bg-surface-2 px-2.5 py-1 font-mono text-[11px] text-muted">
-                    {f.path}
+                    <span className="min-w-0 wrap-anywhere">
+                      {f.path}
+                      {f.from && <span className="block text-[10.5px] text-faint">{f.from}</span>}
+                    </span>
                     {r && <span className="font-sans text-[10.5px] text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">

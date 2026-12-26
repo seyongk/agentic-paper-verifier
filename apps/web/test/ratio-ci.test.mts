@@ -157,7 +157,8 @@ test("impossible printed numbers are refused, and a plus sign keeps the precisio
 
 test("plain words and a question for ratios", () => {
   const v = (checks: string, r: { explanation: string }): any => ({ claim_id: "C1", claim: "x", status: "contradicted", checks, rationale: r.explanation, evidence: [`Results: “${checks}”`] });
-  const paper: any = { title: "A title", doi: null, sections: [] };
+  const texts = ["OR = 1.50, 95% CI 1.20–1.88, p = .30", "OR = 1.25, 95% CI 1.31–1.90", "OR = 1.670, 95% CI: 0.021 to 1.005"];
+  const paper: any = { title: "A title", doi: null, sections: [{ id: "r", heading: "Results", text: `${texts.join("; and ")}.` }] };
   const flip = v("OR = 1.50, 95% CI 1.20–1.88, p = .30", check("1.50", "1.20", "1.88", "=", ".30"));
   assert.match(plainMeaning(flip)!, /^The paper prints p = \.30, not significant at \.05\. Its own confidence interval gives p = 0\.000\d, which is\.$/);
   assert.match(authorQuestion(flip, paper)!, /from the printed ratio and its confidence interval gives p = /);
