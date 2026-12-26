@@ -206,7 +206,9 @@ function text(n: Node | undefined, cell?: "cell" | "head"): string {
     }
   };
   walk(n);
-  return out.join("").replace(/\s+/g, " ").trim();
+  // Some publishers fill an empty cell with a character of no width.
+  const all = cell ? out.join("").replace(/[\u200B-\u200D\u2060\uFEFF]/g, "") : out.join("");
+  return all.replace(/\s+/g, " ").trim();
 }
 
 /** Paragraphs of a section, in order, without those of its subsections. */

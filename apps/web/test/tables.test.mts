@@ -115,6 +115,10 @@ test("a second table's names, a reference category and other tests' columns do n
   // One p for the factor, with the reference category between its levels.
   for (const [ref, none] of [["Reference", ""], ["1.00", "Ref."], ["1.00", "Reference"], ["1", "N/A"]]) assert.deepEqual(numbersOf([["BMI category", "OR (95% CI)", "p"]], [["Underweight", "1.01 (0.81–1.26)", "&lt;.001"], ["Normal weight", ref!, none!], ["Overweight", "4.00 (3.20–5.00)", ""]]), ["OR (95% CI) = 1.01 (0.81–1.26)", "OR (95% CI) = 4.00 (3.20–5.00)"]);
   assert.deepEqual(numbersOf([["Stage", "OR", "95% CI", "p"]], [["I", "1", "–", "Ref."], ["II", "1.01", "0.81–1.26", "&lt;.001"], ["III", "4", "3.20–5.00", "–"]]).filter((x) => x.includes("p")), []);
+  // The blank cells of the other levels hold a character of no width.
+  assert.deepEqual(numbersOf([["Disease", "OR (95% CI)", "p"]], [["ILD", "1.01 (0.81–1.26)", "&lt;.001"], ["CF", "4.00 (3.20–5.00)", "\u200B"], ["Other", "#", "\u200B"]]).filter((x) => x.includes("p")), []);
+  // The interval of the coefficient, printed before the ratio.
+  assert.deepEqual(numbersOf([["Variable", "β", "SE", "95% CI", "OR", "p"]], [["Speed", "0.611", "0.200", "0.219–1.003", "1.842", ".002"]]), []);
   // The p of the heterogeneity beside a pooled ratio, and a p that a note explains.
   assert.deepEqual(numbersOf([["Comparison", "OR (95% CI)", "P*", "I<sup>2</sup> (%)"]], [["Overall", "2.00 (1.80–2.22)", ".840", "0"]]), ["OR (95% CI) = 2.00 (1.80–2.22)"]);
   assert.deepEqual(numbersOf([["Comparison", "OR (95% CI)", "P", "I<sup>2</sup> (%)", "P for heterogeneity"]], [["Overall", "1.90 (1.14–3.16)", ".014", "0", ".840"]]), ["OR (95% CI) = 1.90 (1.14–3.16), p = .014"]);
@@ -334,4 +338,14 @@ test("an exact p that is not the p of its z or χ² is left to the reader", asyn
 test("a sign in an attribute does not end the tag", () => {
   const paper = parseJats("<article><body><sec sec-type=\"a > b\" id='x\">'><title>Results</title><p>Scores <xref rid=\"b>1\" ref-type=\"fig\">rose</xref>.</p></sec></body></article>").paper;
   assert.deepEqual(paper.sections.map((s) => [s.heading, s.text]), [["Results", "Scores rose."]]);
+});
+
+test("a one-tailed p of a result that went the other way is left to the reader", async () => {
+  const status = async (row: string[], head: string[]) => (await check(article(wrap([head], [row])))).verdicts.find((v) => v.checks)!;
+  const hr = await status(["PFS", "1.43 (1.05–1.95)", "0.99"], ["Outcome", "HR (95% CI)", "p"]);
+  assert.equal(hr.status, "inconclusive");
+  assert.match(hr.rationale, /fits a one-tailed test whose result went the other way \(0\.98\d\d\)/);
+  assert.equal((await status(["PFS", "1.43 (1.05–1.95)", "0.60"], ["Outcome", "HR (95% CI)", "p"])).status, "contradicted");
+  assert.equal((await status(["Recall", "−2.10", "0.98"], ["Outcome", "z", "p"])).status, "inconclusive");
+  assert.equal((await status(["Recall", "−2.10", "0.60"], ["Outcome", "z", "p"])).status, "contradicted");
 });
