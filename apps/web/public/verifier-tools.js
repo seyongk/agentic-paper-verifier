@@ -222,10 +222,12 @@ function checkPercentage(count, total, reportedPercent) {
 	const d = decimalsOf(reportedPercent);
 	const actual = count / total * 100;
 	const consistent = roundsTo(actual, Number(reportedPercent), d);
+	let shown = d + 1;
+	while (!consistent && shown < d + 6 && roundsTo(Number(actual.toFixed(shown)), Number(reportedPercent), d)) shown++;
 	return {
 		consistent,
 		actual,
-		explanation: consistent ? `${count}/${total} = ${actual.toFixed(d + 1)}%, consistent with ${reportedPercent}%.` : `${count}/${total} = ${actual.toFixed(d + 1)}%, not ${reportedPercent}%.`
+		explanation: consistent ? `${count}/${total} = ${actual.toFixed(d + 1)}%, consistent with ${reportedPercent}%.` : `${count}/${total} = ${actual.toFixed(shown)}%, not ${reportedPercent}%.`
 	};
 }
 /** The z at which the two-tailed normal p is `p`. */
