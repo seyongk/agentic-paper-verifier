@@ -28,3 +28,8 @@ test("scroll areas hold their absolutely placed text, so the page itself does no
   const files = ["App.tsx", ...readdirSync(new URL("components/", src)).map((f) => `components/${f}`)];
   for (const f of files) assert.deepEqual(read(f).match(/overflow-(?:[xy]-)?scroll/g) ?? [], [], `${f}: add this class to the rule in index.css`);
 });
+
+// Checked in WebKit on 2026-12-27 at 390x844: every field was 11 to 13px, and an iPhone zooms into those.
+test("on a touch screen a field's text is 16px or more, so that an iPhone does not zoom into it", () => {
+  assert.match(read("index.css"), /@media \(pointer: coarse\) \{\s*input, textarea, select \{ font-size: 1rem; \}\s*\}/);
+});

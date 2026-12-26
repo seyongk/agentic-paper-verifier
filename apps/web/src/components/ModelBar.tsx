@@ -80,7 +80,7 @@ export function ModelBar({ session }: { session: Session }) {
             aria-label="Model provider"
             value={provider}
             onChange={(e) => choose(e.target.value as ProviderId)}
-            className="h-8 w-28 shrink-0 rounded-lg border border-line bg-surface px-2 text-[0.8125rem]"
+            className="h-8 w-28 shrink-0 pointer-coarse:w-36 rounded-lg border border-line bg-surface px-2 text-[0.8125rem]"
           >
             {PROVIDERS.map((p) => (
               <option key={p.id} value={p.id}>
@@ -117,14 +117,14 @@ export function ModelBar({ session }: { session: Session }) {
           </p>
         )}
         <div className="mt-1.5 flex flex-wrap items-center gap-x-2 gap-y-1 text-[0.71875rem] text-muted">
-          <label className="flex items-center gap-1">
+          <label className="flex items-center gap-1 pointer-coarse:w-full">
             <span>Model</span>
             <input
               aria-label="Model name"
               value={model}
               onChange={(e) => setModel(e.target.value)}
               onBlur={() => apiKey && provider === settings.provider && model !== settings.model && session.saveKey(provider, apiKey, model, baseUrl)}
-              className="h-6 w-44 rounded-md border border-line bg-surface px-1.5 font-mono text-[0.6875rem]"
+              className="h-6 w-60 rounded-md border border-line bg-surface px-1.5 font-mono text-[0.6875rem] pointer-coarse:min-w-0 pointer-coarse:flex-1"
             />
           </label>
           {provider === "custom" && (
