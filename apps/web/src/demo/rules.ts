@@ -396,6 +396,15 @@ export function fitsOneTailed(x: Omit<TestNumber, "index">, range: [number, numb
   return x.comparator === "=" ? reported >= lo - tol && reported <= hi + tol : x.comparator === "<" ? lo < reported : hi > reported;
 }
 
+/** Does the reported p fit one minus half the two-tailed p: a one-tailed test whose result went the other way? */
+const fitsOtherTail = (x: { reportedP?: string; comparator?: string }, [lo, hi]: [number, number]): boolean => {
+  const reported = Number(x.reportedP);
+  if (x.reportedP === undefined || reported <= 0.5) return false;
+  const tol = 0.5 * 10 ** -decimalsOf(x.reportedP);
+  return x.comparator === "=" ? reported >= 1 - hi / 2 - tol && reported <= 1 - lo / 2 + tol : x.comparator === ">" && 1 - lo / 2 > reported;
+};
+const otherTail = (p: number) => `The reported p fits a one-tailed test whose result went the other way (${fmtP(1 - p / 2)}); check whether this test was planned one-tailed.`;
+
 /**
  * A direction label printed right after this result and nothing else: "p = .018 (one-tailed)"
  * or "p = .018, one-tailed." A number after the label ("(two-tailed .036)") makes it another
@@ -706,6 +715,10 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         );
         continue;
       }
+      if (p !== null && lo !== null && hi !== null && ["t", "z", "r"].includes(x.test) && fitsOtherTail(x, [lo, hi])) {
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} ${otherTail(p)}`, evidence: [cite(c), tool] });
+        continue;
+      }
       // A corrected p is larger than the uncorrected one recomputed here. Where the paper talks about corrections, whether this
       // p is one needs reading, so the result is left to the reader with the wording quoted.
       const own = CORRECTION_EVIDENCE.exec(c.text);
@@ -753,6 +766,9 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
     } else if (x.kind === "ratio") {
       const status = field(r.data, "status");
       const evidence = [cite(c), `check_ratio_ci: ${explanation}`];
+      const pRange = field(r.data, "pRange");
+      const [from, to] = Array.isArray(pRange) ? [num(pRange[0]), num(pRange[1])] : [null, null];
+      const ratioRange: [number, number] | null = from !== null && to !== null ? [from, to] : null;
       if (status === "consistent") {
         findings.push({ claim_id: c.id, status: "supported", rationale: `${explanation} This checks the reported numbers, not the conclusion drawn from them.`, evidence });
       } else if ((status === "outside" || status === "inconsistent") && (OTHER_INTERVAL_EVIDENCE.test(c.text) || paperOtherInterval)) {
@@ -765,6 +781,8 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} Some papers print every interval that way; check whether this one does or a limit is misprinted.`, evidence });
       } else if (status === "asymmetric") {
         findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} A misprinted number does this, and so can an interval from another method, such as a bootstrap; check the paper's table.`, evidence });
+      } else if (ratioRange && fitsOtherTail(x, ratioRange)) {
+        findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} ${otherTail(num(field(r.data, "recomputedP")) ?? ratioRange[1])}`, evidence });
       } else {
         // A correction for multiple comparisons can be in p, in the interval or in both; which needs reading.
         const own = CORRECTION_EVIDENCE.exec(c.text);

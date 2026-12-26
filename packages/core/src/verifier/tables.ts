@@ -114,6 +114,8 @@ const P_CELL = /^(?:p\s?)?([<>=]?)\s?(\d?\.\d{1,8}(?:[eE][-−–]?\d{1,3})?)$/i
 const NUMBER_CELL = new RegExp(`^${NUMBER}$`);
 const LOWER_NAME = new RegExp(String.raw`^(?:${CI}\s)?(?:lower|LL|LCI)(?:\s?(?:limit|bound|${CI}|CI))?$`, "i");
 const UPPER_NAME = new RegExp(String.raw`^(?:${CI}\s)?(?:upper|UL|UCI)(?:\s?(?:limit|bound|${CI}|CI))?$`, "i");
+/** The coefficient of a model; an interval between it and its ratio is the coefficient's. */
+const COEFFICIENT_NAME = /^(?:β|B|beta|coef(?:f|ficients?)?\.?|estimates?|est\.|log\s?\(?(?:OR|HR|RR)\)?)(?:\s?\((?:SE|S\.E\.)\))?$/i;
 const LIMIT_CELL = /^\d{1,4}\.\d{1,4}$/;
 const MEAN_SQUARE_NAME = /^(?:MS|mean\ssquares?)$/i;
 const ANOVA_NAME = /^(?:MS|SS|mean\ssquares?|(?:type\s\S+\s)?sums?\sof\ssquares|sum\ssq\.?|mean\ssq\.?)$/i;
@@ -214,7 +216,7 @@ function groupsOf(names: string[], uppers: string[], notes: string[]): Group[] {
     // unless the columns before the first p stand in the same order.
     const other = leftOf(start);
     const alike = near.findIndex((c, k) => other[k] === undefined || sort(c) !== sort(other[k]));
-    const own = near.filter((c, k) => c > stat || (stats.length === 1 && (alike < 0 || k < alike)));
+    const own = near.filter((c, k) => c > stat || (stats.length === 1 && (alike < 0 || k < alike) && (!ratio || !near.some((b) => b < c && COEFFICIENT_NAME.test(names[b]!)))));
     const at = (re: RegExp) => own.filter((c) => re.test(names[c]!));
     const [one, first, second] = [at(DF_NAME), at(DF1_NAME), at(DF2_NAME)];
     const df = one.length === 1 && !first.length && !second.length ? one : !one.length && first.length === 1 && second.length === 1 ? [first[0]!, second[0]!] : [];
