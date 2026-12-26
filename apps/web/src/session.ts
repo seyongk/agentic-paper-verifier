@@ -9,7 +9,9 @@ import {
   loadNetwork,
   loadSite,
   MAX_LIMITS,
+  openFrameBridge,
   resolveLimits,
+  SharedActionsClient,
   WorkerExecutor,
   type ConsentDecision,
   type ConsentRequest,
@@ -111,6 +113,8 @@ export function useSession() {
   const consentMemory = useMemo(() => new ConsentMemory(), []);
   // One worker for the page's coded tools; public/coded-tool-worker.js is served with the CSP it requires.
   const codedToolSandbox = useMemo(() => new CodedToolSandbox(new WorkerExecutor(`${import.meta.env.BASE_URL}coded-tool-worker.js`)), []);
+  // What other sites share with this page runs on their own pages, in hidden frames.
+  const sharedActions = useMemo(() => new SharedActionsClient(openFrameBridge), []);
   const reportRef = useRef<PublishedReport | null>(null);
   const [report, setReport] = useState<PublishedReport | null>(null);
 
@@ -254,6 +258,7 @@ export function useSession() {
           allowedPeers: site?.manifest.allowed_peers ?? [],
           links: userLinks,
           codedTools: codedToolSandbox,
+          sharedActions,
           onEvent: buffer.push,
         },
         { consentMemory },

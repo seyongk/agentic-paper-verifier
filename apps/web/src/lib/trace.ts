@@ -58,6 +58,8 @@ export interface NodeState {
   calls: number;
   active: number;
   preview: string;
+  /** The last tool of its own site a partner's agent ran, on that site's page. */
+  ownPage?: string;
   /** The visitor refused the last call to it, or every one of the last calls that overlapped. */
   declined?: boolean;
 }
@@ -82,6 +84,8 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
   // The model provider makes the call ids, so one may come back in another invocation or for another tool.
   const callKey = (e: { ref: InvocationRef; callId: string; tool: string }) => JSON.stringify([e.ref.invocationId, e.callId, e.tool]);
   const calls = new Map<string, { edge: string; to: string; target: string | null }>();
+  /** Calls of a partner's agent to a tool of its own site: the partner's node. */
+  const pageRuns = new Map<string, string>();
   // The calls to a node that overlap in time: how many are open, and whether one was not refused.
   const overlapping = new Map<string, { open: number; allowed: boolean }>();
 
@@ -149,6 +153,8 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
             const [, name = e.tool, origin = ""] = /^net:(.*)@(.*)$/.exec(to) ?? [];
             dynamicNodes.set(to, { label: humanize(name), origin, kind: "network" });
           }
+        } else if (e.kind === "shared_action") {
+          pageRuns.set(callKey(e), from);
         } else if (e.kind === "mcp") {
           const origin = e.target.split(" · ")[0] ?? e.target;
           to = `mcp:${origin}`;
@@ -176,6 +182,8 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
       }
       case "tool.completed":
       case "tool.failed": {
+        const page = pageRuns.get(callKey(e));
+        if (page && e.type === "tool.completed") node(page).ownPage = e.tool.replace(/^website_/, "");
         const c = calls.get(callKey(e));
         if (!c) break;
         const ed = edge(c.edge);
@@ -422,6 +430,8 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
       return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? (e.router.model === RULE_MODEL ? "the rule-based check (no model)" : "the scripted demo model") : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
     case "network.loaded":
       return { id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin };
+    case "network.shared":
+      return { id, t: e.t, tone: "peer", kind: "network", title: `${humanize(e.network)} shares ${e.actions.length} read-only ${e.actions.length === 1 ? "tool" : "tools"}`, detail: `${e.actions.join(", ")}; they run on ${new URL(e.origin).host}`, origin: e.origin };
     case "network.invalid":
       return { id, t: e.t, tone: "bad", kind: "network", title: `Rejected network ${e.network}`, detail: e.issues.map((x) => x.message).join(" "), origin: e.origin };
     case "agent.started":
@@ -433,7 +443,7 @@ function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow
     case "model.retrying":
       return { id, t: e.t, tone: "warn", kind: "model", title: `${who(e.ref, main)}: retrying in ${Math.max(1, Math.round(e.delayMs / 1000))} s (${e.attempt} of ${e.of})`, detail: e.reason };
     case "tool.called":
-      return { id, t: e.t, tone: e.kind === "peer_network" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), ...(!(isObject(e.args) && Object.keys(e.args).length === 0) && { data: e.args }) };
+      return { id, t: e.t, tone: e.kind === "peer_network" || e.kind === "shared_action" ? "peer" : e.kind === "agent" ? "accent" : "info", kind: "tool", title: `${who(e.ref, main)} → ${e.kind === "agent" ? humanize(e.tool) : e.tool}`, detail: briefArgs(e.args), ...(!(isObject(e.args) && Object.keys(e.args).length === 0) && { data: e.args }) };
     case "tool.completed":
       return { id, t: e.t, tone: e.outcome === "succeeded" ? "ok" : "warn", kind: "tool", title: `${AGENT_INFO[e.tool] ? humanize(e.tool) : e.tool} returned`, detail: short(readResult(e.result, ownTool(e.tool, e.ref, main), e.outcome)), ...(!(typeof e.result === "string" && !e.result.trim()) && { data: e.result }) };
     case "tool.failed":

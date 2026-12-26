@@ -16,6 +16,8 @@ export { OpenAICompatibleRouter, ToolCallAssembler } from "./llm/openai-compatib
 export { AnthropicRouter, toAnthropicMessages } from "./llm/anthropic.ts";
 export type { AnthropicRouterOptions } from "./llm/anthropic.ts";
 export { McpHttpClient } from "./mcp/client.ts";
+export { SharedActionsClient, openFrameBridge, BRIDGE_PROTOCOL } from "./bridge/shared-actions.ts";
+export type { BridgeConnection, BridgeOpener, SharedActionsOptions } from "./bridge/shared-actions.ts";
 export { CodedToolSandbox, WorkerExecutor, assertSelfContained, verifyIntegrity } from "./coded/sandbox.ts";
 export type { CodedToolExecutor, CodedToolSandboxOptions } from "./coded/sandbox.ts";
 export { ScriptedRouter } from "./llm/scripted.ts";

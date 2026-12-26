@@ -51,7 +51,8 @@ refuses to run tool code.
 Every other response carries the page policy in `public/_headers` (MVP spec §4: visitors'
 keys live in this origin, so only the site's own files run there). It allows no inline
 script, which is why the pre-paint theme script is the file `public/theme.js`; `connect-src`
-stays open to HTTPS and to `localhost` for a local model. The worker rule detaches the page
+stays open to HTTPS and to `localhost` for a local model, and `frame-src` to the same for
+the tools a peer's site shares, which run in a hidden frame of that site. The worker rule detaches the page
 policy before setting its own, since Cloudflare would otherwise join the two. The preview
 server sends all three policies (page, worker, bridge); the dev server sends only the worker's
 and the bridge's, because React Refresh injects an inline script into pages. The bridge rule
@@ -64,7 +65,7 @@ The network's agents:
 
 | Agent | Kind | Tools |
 | - | - | - |
-| `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `code_checker`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic` |
+| `verification_lead` | LLM, front man | `claim_extractor`, `evidence_verifier`, `code_checker`, `synthesis_agent`, `website_get_paper_outline`, partner slot `methods_critic`, and `https://replication-desk.pages.dev/replication_desk`, another team's network, only when the visitor asks for a second opinion |
 | `claim_extractor` | LLM | paper outline, section reading, passage search |
 | `evidence_verifier` | LLM | coded tools `check_p_value`, `grim_check`, `check_percentage`, `check_ratio_ci`; code reading, passage search, OpenAlex lookup, `effect_size_checker`, `code_checker` |
 | `effect_size_checker` | LLM | the tools of the Effect Size MCP server (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), after `mcp_discovery` and `mcp_call` consent |
@@ -100,6 +101,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
 | `ScriptedRouter(policy)` | Router whose replies come from a script; used only by the labelled no-key modes (Zero-Key Demo and the rule-based check) |
 | `createVerifierActions(env)` | The nine verifier site actions, bound to the page's current paper |
 | `CodedToolSandbox(executor, { fetch, timeoutMs })` | `CodedToolRunner` for `RuntimeHost.codedTools`: fetches a bundle once without credentials or redirects, rejects bundles with imports, verifies the SRI metadata before any run, times calls out (15 s) |
+| `SharedActionsClient(openFrameBridge)` | `SharedActionsRunner` for `RuntimeHost.sharedActions`: lists and runs the read-only actions a peer's site shares through its `actions.bridge` page (`nsdeploy-actions-v1`), one hidden frame per request. Without it, a peer's agents run without their site's tools |
 | `WorkerExecutor(workerUrl)` | Browser executor for `CodedToolSandbox`: one module Worker per bundle from `coded-tool-worker.js`; a bundle's worker is terminated and restarted when one of its calls is aborted or times out |
 
 ### One run
@@ -127,10 +129,11 @@ coded-tool bundles runs them from `verifier-tools.js`.
    `model.started` for the step, so the page clears its live preview.
    `AnthropicRouter` leaves the other retries to the SDK and resends a dropped stream the
    same way, with the SDK's retries off for the resent request.
-4. A tool call goes to one of five kinds of target (`ToolKind`):
+4. A tool call goes to one of six kinds of target (`ToolKind`):
    - `agent`: another agent of the same network, called with its `function.parameters`
      or the default required `inquiry` string;
    - `site_action`: a page-registered action, named `website_<name>`;
+   - `shared_action`: for a peer's agent, an action its own site shares, run on that site's page;
    - `coded_tool`: a `class` tool, run from the site's coded-tool bundle in a worker;
    - `peer_network`: another site's network, by URL or a `links.json` symbol;
    - `mcp`: a tool discovered from an MCP server listed in `tools`.
@@ -179,7 +182,8 @@ OpenRouter or the shared free model gets `max_tokens`.
 ### Safety rules
 
 - Consent. The runtime asks the visitor (`ConsentHandler`) before it contacts another
-  origin: loading a peer network (`peer_network`), listing or calling an MCP server's
+  origin: loading a peer network with a first request and sending it each further one
+  (`peer_network`; the dialog shows the request), listing or calling an MCP server's
   tools (`mcp_discovery`, `mcp_call`), or a site action that fetches from a third party
   (`third_party_fetch`, from the action's `contacts`). It also asks before every action
   whose effect is `irreversible` (`action_confirm`). An approval with scope `session` is
@@ -192,6 +196,19 @@ OpenRouter or the shared free model gets `max_tokens`.
   the peer never sees the visitor's key. Public files are fetched with
   `credentials: "omit"`, `redirect: "error"` and no referrer. A redirect is an error, so
   a consent is never carried to a new origin.
+- Shared actions. The consent dialog for a peer says that its own tools may receive the
+  request. After the visitor agrees, the runtime frames the peer's `actions.bridge` page (on
+  the peer's own origin only; hidden, sandboxed, and `credentialless` where the browser has
+  it) and offers the peer's agents the actions that its manifest lists in `agentTools` and
+  its bridge gives to this origin. Only actions with effect `read` that need no window are
+  offered; the page's own agents and other peers never get them. A call carries the
+  arguments, checked against the action's schema, and an empty `slyData`; `sly_data` in the
+  result is dropped, and a result that cannot be written as JSON or is over 100,000
+  characters is an error. Loading the network and listing its actions is one remote call,
+  and each run is another. What the framed page contacts is up to its site. A bridge that
+  fails leaves the peer without those tools, and an agent that names one is told. A network
+  that names no website action gives each of its agents every shared one, as the reference
+  runtime does.
 - Private context. `sly_data` is deny-by-default. It passes to a peer through the
   caller's `allow.to_downstream`, back through the peer front man's `allow.to_upstream`,
   and into the caller through `allow.from_downstream`; each filter emits `sly.filtered`.
@@ -325,7 +342,7 @@ test fixtures:
 | Mode | Router | When |
 | - | - | - |
 | Live | `AnthropicRouter` for Anthropic, `OpenAICompatibleRouter` for the other providers, with the visitor's key | After the visitor saves a key |
-| Zero-Key Demo | `ScriptedRouter` with the demo script ([`script.ts`](../apps/web/src/demo/script.ts)) | Before a key is saved, on the demo paper. Labelled on screen as a scripted replay: only the model's part is scripted (tool choices and wording, verdicts included); site actions, consent, limits, the partner call and, for the effect size sample query, the Effect Size MCP server run for real |
+| Zero-Key Demo | `ScriptedRouter` with the demo script ([`script.ts`](../apps/web/src/demo/script.ts)) | Before a key is saved, on the demo paper. Labelled on screen as a scripted replay: only the model's part is scripted (tool choices and wording, verdicts included); site actions, consent, limits, the partner call, for the effect size sample query the Effect Size MCP server, and for the second-opinion query the check that Replication Desk shares ([`second-opinion.ts`](../apps/web/src/demo/second-opinion.ts)) run for real. The second opinion also works in the next mode, for a test result named in the question |
 | Rule-based check | `ScriptedRouter` with the rule policy ([`rules.ts`](../apps/web/src/demo/rules.ts)), model name `rule-based-check` | Before a key is saved, on a pasted or fetched paper or the "Real paper" excerpt (`apps/web/src/demo/real-paper.ts`, three paragraphs of a CC BY 4.0 paper) (a pasted paper may carry up to five attached analysis code files, 100 KB in all, kept in the page; the rules compare them with the paper on two points, below). The four agents run on fixed rules. The extractor reads every section except references through `read_paper_section`, all parts of a long section at once, and finds reported numbers with [`extract.ts`](../packages/core/src/verifier/extract.ts): a narrower form of statcheck's APA test patterns that also reads a p printed as "P", and percentages and means only where the text gives their total or n. It checks at most 40 numbers, and the answer and report name the sections of the rest. The verifier recomputes each with the coded tools, sends an eta squared printed right after an F test and a comma (", η²p = .07", not η²G or words in between), at most 8 a run, to `effect_size_checker`, whose rule turn calls `check_eta_squared` on the Effect Size MCP server after the visitor agrees (declined, the item says the check could not run); a value larger than F allows is left to the reader, with the words quoted, when its sentence or the paper names a Welch, Brown–Forsythe or mixed-model F, or when the printed F disagrees with its p and the Wilks' Λ printed before the F gives both the printed p and this eta squared (1 − Λ^(1/s)) for some split of df1 into outcomes × effect df, since the F's own finding then names the F as the number that disagrees, and looks up a DOI printed before the first heading, applying the record only when the record's title is, word for word, the paper's first line or its first two lines together, so a comment, a title quoting another work's, or a cited work whose title extends the paper's does not lend its record. Prose never decides a verdict: a result whose p fits only a one-tailed test is consistent or contradicted only when a one- or two-tailed label is printed right after it ("p = .018 (one-tailed)"), and is otherwise left to the reader with both p values. A reported p above the recomputed range is left to the reader when its sentence or the paper has words that can describe a correction for multiple comparisons (Bonferroni, false discovery rate, Holm's method, Tukey HSD, Dunnett's test, "corrected for multiple comparisons", "p values were adjusted") or, for an F test, a Greenhouse–Geisser or Huynh–Feldt correction; the rationale quotes the words with their sentence and asks the reader whether they describe a correction applied to that p, never saying they do; covariate wording ("adjusted for multiple confounders", "BMI-adjusted p values") does not count; p = .000 is a reporting error, as in statcheck; a failed GRIM test is left to the reader, since the text does not say whether the data are whole numbers. The synthesis publishes the results, and its summary claims only what ran. Attached code is compared with the paper on two points only ([`code-rules.ts`](../apps/web/src/demo/code-rules.ts)): the test direction (K1, a test function called with a one-sided argument against a sentence that says the tests or p values are two-tailed) and the outlier cutoff (K2, a number applied to a z-score or an SD on a line that filters data, against the cutoff in the paper's exclusion sentence); each finding quotes the code line and the sentence, and anything less specific is left to a live model. Design, causal and other code claims are not judged |
 
 A pasted paper's text can come from a PDF: "Open PDF" reads its text layer with pdf.js

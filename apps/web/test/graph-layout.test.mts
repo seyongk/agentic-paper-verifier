@@ -8,8 +8,8 @@ const staticBoxes = (): Box[] => [...Object.entries(STATIC_POS).map(([k, p]) => 
 const right = (b: Box) => b.x + widthOf(b.kind);
 const width = (bs: Box[]) => Math.max(...bs.map(right)) - Math.min(...bs.map((b) => b.x));
 const verifier = () => ({ ...STATIC_POS["agent:evidence_verifier"]!, kind: "agent" as Kind });
-const join = (placed: Box[], kind: Kind, src: Box | undefined, callers = 0) => {
-  const b = { ...latePosition(placed, kind, src, callers), kind };
+const join = (placed: Box[], kind: Kind, src: Box | undefined) => {
+  const b = { ...latePosition(placed, kind, src), kind };
   placed.push(b);
   return b;
 };
@@ -54,12 +54,18 @@ test("more joiners from the agents' row neither overlap nor cross a tool node", 
   for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(!overlaps(placed[i]!, placed[j]!), `nodes ${i} and ${j} overlap`);
 });
 
-test("a site called by the lead still goes one row down, and a caller left of the lead", () => {
-  const placed = staticBoxes();
+test("the first site to join, called by the lead or calling it, goes left of the lead; later ones overlap nothing", () => {
   const lead = { ...STATIC_POS["agent:verification_lead"]!, kind: "agent" as Kind };
-  const peer = join(placed, "network", lead);
-  assert.equal(peer.y, STATIC_POS["agent:evidence_verifier"]!.y);
-  assert.deepEqual(latePosition(placed, "network", undefined, 0), { x: 84, y: 0 });
+  // One row down it stood right of three agents and widened the graph from 774 to 980.
+  for (const first of [lead, undefined]) {
+    const placed = staticBoxes();
+    const rest = width(placed);
+    const site = join(placed, "network", first);
+    assert.deepEqual({ x: site.x, y: site.y }, { x: 84, y: 0 });
+    assert.equal(width(placed), rest);
+    for (let i = 0; i < 6; i++) join(placed, "network", i % 2 ? lead : undefined);
+    for (let i = 0; i < placed.length; i++) for (let j = i + 1; j < placed.length; j++) assert.ok(!overlaps(placed[i]!, placed[j]!), `nodes ${i} and ${j} overlap`);
+  }
 });
 
 test("the code checker and its two readers fit without an edge across a node", () => {
