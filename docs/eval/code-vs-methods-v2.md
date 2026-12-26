@@ -111,7 +111,7 @@ All 12 counted runs were made on 2026-12-26 between 13:11 and 13:28 KST, one a p
 | of these, stated without a doubt | 23 of 36, 64% (44-80%) | |
 | False alarms where paper and code agree | 6 of 36, 17% (7-35%) | not measured |
 | Quotations or line numbers that are not in the files | 0 | none given |
-| Other differences stated without a doubt that both judges confirm | 17 of 30, 57% (31-79%) | none given |
+| Other claims that a step differs or is missing from the paper, stated without a doubt, that both judges confirm | 17 of 30, 57% (31-79%) | none given |
 
 The two versions ran on different papers under different limits, so only the first line compares them.
 
@@ -128,16 +128,41 @@ By kind of planted change:
 | correction for multiple tests | 1 | 2 |
 | order of steps | 1 | 2 |
 
+No transformation, no test or model family and no direction of a test was planted, so the result says nothing about those kinds.
+
+How to read the table:
+
+- In 2 of the 12 finished runs one of the two readings stopped at the model's output limit. The page said so, and that differences further down may be missing.
+- The 0 is a check of the program, which copies every line and sentence it prints from the files. The model itself misquoted: about a quarter of the 134 findings in the answers are marked as uncertain because its quotation was not in the cited line or sentence.
+- The 30 other claims are not all an answer contains. The answers also list 36 steps that the paper describes and the attached code lacks, with the remark that these may have been done elsewhere, and 18 other claims marked as less certain. Nobody has judged those. An answer has 3 to 14 numbered points, median 8.
+
 What the numbers do not say:
 
 - They come from planted changes, which are probably easier to find than real differences.
+- They hold for papers that describe their analysis clearly. Of the 18 papers that met the other rules, 6 were left out because fewer than 6 steps could be matched, and changes were planted only on sentences that name a number, method, variable, direction or order.
 - There is no baseline run, so they do not show that this network does better than one long prompt to the same model.
-- No person labelled anything. Models of two developers checked the places, the changes and the other claims, and they can share a mistake. Of the 30 other claims, GPT-6.3 Astra confirmed 22 and Claude Opus 5.5 confirmed 18.
-- About 4 of 10 other claims were not confirmed by both, and 1 of 6 agreeing places was flagged. An answer is a list of places to look at, not a verdict.
+- Each paper was run once, so the intervals do not show how much a second run would differ.
+- No person labelled anything. Claude Opus 5.6 wrote the places and changes, and GPT-6.3 Astra alone checked them. GPT-6.3 Astra and Claude Opus 5.5 then judged the other claims (22 and 18 of 30 confirmed). No judge is independent of the preparation, and they can share a mistake.
+- The system, the checking model and the judges all read the text without its tables, figures, footnotes and supplements. Of the 30 other claims, 9 say that the paper does not mention a step; it may stand in one of those parts.
+- 5 of the 12 papers had a preprint, which the model may have seen. On those it found 13 of 15 planted differences, on the other 7 papers 13 of 21. The planted changes are new in both groups, and the groups are too small to say why they differ.
+- Of the claims judged, about 4 of 10 were not confirmed by both. An answer is a list of places to look at, not a verdict.
 
 The papers, in the order of the draw: PMC13806487, PMC13714391, PMC13775641, PMC13873938, PMC13852133, PMC13736375, PMC13875326, PMC13752550, PMC13781705, PMC13743641, PMC13639374, PMC13809259. What the answers said about them stays private until it is cleared.
 
 ## Changes after the first run
 
-- The two changes we had written off were found. Their main line is in the file the page leaves out, as we wrote before the runs, but the same change was also made on lines of the attached files, which we had missed. The scoring program therefore counts 28 of 36, 78% (60-89%). We keep to the rule we had committed and count them as not found: 26.
-- Added after the runs, as a check on the scoring program: the two judge models read each answer and said for all 72 places whether it reports a difference there, without knowing what the program had counted. Both agree with it on 27 of the 28 it counts as found and on all 8 it counts as missed. On the 36 agreeing places both see 3 false alarms where the program counts 6. The table above has the program's counts.
+The system, the material, the key and the scoring program did not change. Two audits by fresh AI sessions, one that recomputed every number from the raw files and one that compared what we did with the protocol, confirmed the numbers above and found the following. The sections above "Result" stand as they were committed before the first run.
+
+Where we departed from the protocol, all of it before the first run:
+
+- **Places that could not be changed became controls.** The protocol did not say what happens to them. We kept them as agreeing places and changed a later place instead. So 15 of the 36 controls are places where planting had failed, and 11 of the 36 planted changes are not among the first three of their paper. The program flagged 3 of those 15 controls and 3 of the other 21.
+- **Papers that fell short got a second try.** Their places were listed again and, where there were enough, checked again. Six still fell short. A seventh, PMC13875326, went from 5 confirmed places to 6 and was kept; one of its planted changes is on a place that only the second list has. Without this paper the result is 24 of 33 found and 6 of 33 false alarms.
+- **One paper was passed over because the OSF server answered with an error,** and it was not tried again. It is among the 27 in the first row of the table of papers passed over.
+- **The judges did not see every other difference.** The protocol says so, but the scoring program hands on only differences and steps missing from the paper, not steps missing from the code (the 36 above).
+
+What the scoring counts:
+
+- A planted change took 1 to 5 edited lines, 103 in all. It also counts as found when the answer points to another of these lines, or to a further line that the key named before the runs: 147 such lines for the 36 changes, 24 for the 36 controls. Counting only the main changed line, 24 of 36 are found.
+- The program counts 28 of 36. Two of them we had written off before the runs, because their main line is in the file the page leaves out; the same change was also made in the attached files, which we had missed. We keep to the committed rule and count both as not found: 26.
+- As a check on the program, the two judge models read each answer and said for all 72 places whether it reports a difference there. They did not know the program's counts, but their question showed which places had been changed. On the planted changes both agree with the program except for one of the two written off, where they differ; read this way, 27 of 36 are reported. On the 36 agreeing places both see 3 false alarms: 2 of the program's 6, and 1 that it missed. The table has the program's counts.
+- For 4 of the 11 places that allowed no change, only the number was stored and not the reason.
