@@ -100,6 +100,44 @@ Of those last 6 papers, 2 had scripts that belong to another study, 2 describe t
 
 SHA-256 of the answer key (72 lines, kept private because it quotes the papers): `3363b6117a2f067b3a8062123419fa3c4a38f0f739797ddaded6c7f5807b5e3c`
 
+## Result
+
+All 12 counted runs were made on 2026-12-26 between 13:11 and 13:28 KST, one a paper, none repeated. In brackets the 95% interval.
+
+| Measure | Version 2 | Version 1 |
+| - | - | - |
+| Finished | 12 of 12 (76-100%), in 40 to 112 seconds, median 76, with 3 or 4 model requests | 0 of 2 within 9 minutes |
+| Planted differences found | 26 of 36, 72% (53-86%) | none planted |
+| of these, stated without a doubt | 23 of 36, 64% (44-80%) | |
+| False alarms where paper and code agree | 6 of 36, 17% (7-35%) | not measured |
+| Quotations or line numbers that are not in the files | 0 | none given |
+| Other differences stated without a doubt that both judges confirm | 17 of 30, 57% (31-79%) | none given |
+
+The two versions ran on different papers under different limits, so only the first line compares them.
+
+By kind of planted change:
+
+| Kind | Found | Planted |
+| - | - | - |
+| cut-off or other number | 6 | 8 |
+| term of a model | 5 | 7 |
+| exclusion added or removed | 6 | 6 |
+| averaging unit | 4 | 5 |
+| recoding | 2 | 3 |
+| described step taken out | 1 | 3 |
+| correction for multiple tests | 1 | 2 |
+| order of steps | 1 | 2 |
+
+What the numbers do not say:
+
+- They come from planted changes, which are probably easier to find than real differences.
+- There is no baseline run, so they do not show that this network does better than one long prompt to the same model.
+- No person labelled anything. Models of two developers checked the places, the changes and the other claims, and they can share a mistake. Of the 30 other claims, GPT-6.3 Astra confirmed 22 and Claude Opus 5.5 confirmed 18.
+- About 4 of 10 other claims were not confirmed by both, and 1 of 6 agreeing places was flagged. An answer is a list of places to look at, not a verdict.
+
+The papers, in the order of the draw: PMC13806487, PMC13714391, PMC13775641, PMC13873938, PMC13852133, PMC13736375, PMC13875326, PMC13752550, PMC13781705, PMC13743641, PMC13639374, PMC13809259. What the answers said about them stays private until it is cleared.
+
 ## Changes after the first run
 
-None so far.
+- The two changes we had written off were found. Their main line is in the file the page leaves out, as we wrote before the runs, but the same change was also made on lines of the attached files, which we had missed. The scoring program therefore counts 28 of 36, 78% (60-89%). We keep to the rule we had committed and count them as not found: 26.
+- Added after the runs, as a check on the scoring program: the two judge models read each answer and said for all 72 places whether it reports a difference there, without knowing what the program had counted. Both agree with it on 27 of the 28 it counts as found and on all 8 it counts as missed. On the 36 agreeing places both see 3 false alarms where the program counts 6. The table above has the program's counts.
