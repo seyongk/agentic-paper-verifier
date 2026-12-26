@@ -117,7 +117,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         {chat.length === 0 && (
           <div className="rounded-xl border border-dashed border-line p-3">
             <p className="text-[13px] leading-5 text-muted">
-              Ask the agents to check the paper on the left. They read it, recompute its statistics, compare its code with its Methods section, look up its public record, and publish a report. Every step shows in the graph and the activity log.
+              Ask the agents to check the open paper. They read it, recompute its statistics, compare its code with its Methods section, look up its public record, and publish a report. Every step shows in the graph and the activity log.
             </p>
             <div className="mt-2.5 flex flex-wrap gap-1.5">
               {samples.map((q, i) => (
@@ -169,7 +169,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         )}
         {!running && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
           <div className="rounded-xl border border-dashed border-line p-3">
-            <p className="text-[12.5px] leading-5 text-muted">A different paper is on the left now. Ask about it:</p>
+            <p className="text-[12.5px] leading-5 text-muted">A different paper is open now. Ask about it:</p>
             <div className="mt-2 flex flex-wrap gap-1.5">
               {samples.map((q, i) => (
                 <button

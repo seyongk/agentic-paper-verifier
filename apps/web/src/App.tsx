@@ -73,15 +73,15 @@ export function App() {
             <p className="hidden text-[11.5px] text-muted sm:block">Open agents that check a paper against its own numbers, code and public record</p>
           </div>
         </div>
-        <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1">
+        <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1 max-sm:hidden">
           {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
         </Badge>
         <div className="ml-auto flex items-center gap-1">
-          <a href="/real-papers" target="_blank" rel="noopener" className="hidden h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg md:inline-flex">
-            <FileSearch className="size-4" aria-hidden /> Found in real papers
+          <a href="/real-papers" target="_blank" rel="noopener" aria-label="Found in real papers" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[13px] text-muted hover:bg-surface-2 hover:text-fg">
+            <FileSearch className="size-4" aria-hidden /> <span className="hidden md:inline">Found in real papers</span>
           </a>
-          <Button variant="ghost" size="sm" onClick={() => setInspecting(true)}>
-            <Braces className="size-4" aria-hidden /> Agent Inspector
+          <Button variant="ghost" size="sm" onClick={() => setInspecting(true)} aria-label="Agent Inspector">
+            <Braces className="size-4" aria-hidden /> <span className="hidden sm:inline">Agent Inspector</span>
           </Button>
           <Button variant="ghost" size="sm" onClick={toggleTheme} aria-label={theme === "dark" ? "Switch to light theme" : "Switch to dark theme"}>
             {theme === "dark" ? <Sun className="size-4" aria-hidden /> : <Moon className="size-4" aria-hidden />}

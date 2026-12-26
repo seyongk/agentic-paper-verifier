@@ -63,7 +63,7 @@ export function JsonView({ value, className }: { value: unknown; className?: str
   const text = typeof value === "string" ? value : JSON.stringify(value, null, 2);
   const parts = jsonParts(text);
   return (
-    <pre className={cx("overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap break-words", className)}>
+    <pre tabIndex={0} className={cx("overflow-auto font-mono text-[12px] leading-5 whitespace-pre-wrap break-words", className)}>
       {parts.map((p, i) => {
         if (i % 2 === 0) return p;
         const isKey = p.startsWith('"') && (parts[i + 1] ?? "").trimStart().startsWith(":");

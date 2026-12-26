@@ -16,7 +16,7 @@ import { Badge, Button, Panel, cx } from "./ui.tsx";
 type Reading = { active: boolean; by: string };
 
 /** Marks the evidence a verdict cites: a stronger tint than the warn-soft token, and a bar at the left. */
-const MARK = "bg-[color-mix(in_srgb,var(--warn)_20%,transparent)]";
+const MARK = "bg-mark/20";
 
 /** Sections and code files the agents read in the current run, from the tool calls in the trace, and still in the panel as they read them. */
 function useReadings(session: Session) {
@@ -280,7 +280,7 @@ export function PaperPanel({ session, className }: { session: Session; className
         </>
       }
     >
-      <div ref={body} className="h-full overflow-y-auto">
+      <div ref={body} tabIndex={0} role="region" aria-label="Paper text" className="h-full overflow-y-auto focus-visible:-outline-offset-2!">
         {pasting ? (
           <div className="space-y-2 p-3">
             <p className="text-[12px] leading-[18px] text-muted">Open a PDF or paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
@@ -405,7 +405,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                   data-read={`s:${s.id}`}
                   className={cx(
                     "mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
-                    marked ? cx("border-warn", !marked.span && MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
+                    marked ? cx("border-mark", !marked.span && MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
                   )}
                 >
                   <h2 className="flex items-center gap-2 text-[12px] font-semibold tracking-wide text-muted uppercase">
@@ -438,7 +438,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[11px] leading-[17px]">
                     {f.content.split("\n").map((line, i) => (
-                      <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", mark?.key === `c:${f.path}` && mark.line === i + 1 && cx(MARK, "font-semibold shadow-[inset_2px_0_0_var(--warn)] [&>span:first-child]:text-fg"))}>
+                      <div key={i} data-line={i + 1} className={cx("flex transition-colors duration-500", mark?.key === `c:${f.path}` && mark.line === i + 1 && cx(MARK, "font-semibold shadow-[inset_2px_0_0_var(--mark)] [&>span:first-child]:text-fg"))}>
                         <span className="w-8 shrink-0 pr-2 text-right text-faint select-none">{i + 1}</span>
                         <span className="min-w-0 pr-3 whitespace-pre-wrap wrap-anywhere">{line}</span>
                       </div>

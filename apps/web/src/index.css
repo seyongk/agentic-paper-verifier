@@ -12,17 +12,18 @@
   --line: #e3e6eb;
   --fg: #12141a;
   --muted: #5d6573;
-  --faint: #8a92a0;
+  --faint: #666d7b;
   --accent: #4f46e5;
   --accent-soft: #eef0ff;
   --accent-fg: #ffffff;
-  --ok: #059669;
+  --ok: #047857;
   --ok-soft: #e7f7f0;
-  --bad: #e11d48;
+  --bad: #d01541;
   --bad-soft: #fdecef;
-  --warn: #d97706;
+  --warn: #985c00;
+  --mark: #d97706;
   --warn-soft: #fdf3e3;
-  --info: #0284c7;
+  --info: #0369a1;
   --info-soft: #e6f4fb;
   --peer: #c2410c;
   --peer-soft: #fff1e8;
@@ -39,7 +40,7 @@
   --line: #252a36;
   --fg: #e8eaf0;
   --muted: #9aa3b2;
-  --faint: #6b7383;
+  --faint: #858d9d;
   --accent: #8b8cf8;
   --accent-soft: #1f2140;
   --accent-fg: #0b0d12;
@@ -48,6 +49,7 @@
   --bad: #fb7185;
   --bad-soft: #33141c;
   --warn: #fbbf24;
+  --mark: #fbbf24;
   --warn-soft: #2e2410;
   --info: #38bdf8;
   --info-soft: #0d2533;
@@ -75,6 +77,7 @@
   --color-bad-soft: var(--bad-soft);
   --color-warn: var(--warn);
   --color-warn-soft: var(--warn-soft);
+  --color-mark: var(--mark);
   --color-info: var(--info);
   --color-info-soft: var(--info-soft);
   --color-peer: var(--peer);

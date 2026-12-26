@@ -9,10 +9,11 @@
       :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
       body { max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.6; }
       code { font-family: ui-monospace, monospace; font-size: 0.9em; }
-      a { color: #4f46e5; }
+      a { color: #4f46e5; color: light-dark(#4f46e5, #a5b4fc); }
     </style>
   </head>
   <body>
+    <main>
     <h1>Methods Critic</h1>
     <p>
       An open agent network that reviews a study design for threats to validity. It has no server and no tools:
@@ -33,6 +34,7 @@
       On the same origin: <a href="./caller/">Reviewer Desk</a>, a demo site that calls the Paper &amp; Pipeline
       Verifier's network with the specification's reference runtime.
     </p>
+    </main>
     <script>
       document.getElementById("addr").textContent = new URL("./methods_critic", location.href).href;
     </script>
