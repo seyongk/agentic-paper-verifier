@@ -37,9 +37,12 @@ Cramér's V against its chi-square test, and computes a t test's power. The same
 statistics checks (p values, GRIM, percentages, ratios) to other sites and MCP clients at `/statistics/mcp`.
 
 The Lead can also ask Methods Critic, a partner network on another site
-(<https://apv-methods-critic.pages.dev/>), about the study design. The page asks the visitor
-before an agent loads a partner network, connects to or calls the MCP server, or looks up a DOI
-on OpenAlex.
+(<https://apv-methods-critic.pages.dev/>), about the study design, and, when the visitor
+asks for a second opinion on a printed result, Replication Desk
+(<https://replication-desk.pages.dev/>), an agent site of another team. That site's own
+check runs on its page, in a hidden frame, and its agent runs here. The page asks the
+visitor before an agent loads a partner network, connects to or calls the MCP server, or
+looks up a DOI on OpenAlex.
 
 The site offers three ways to run:
 
@@ -98,6 +101,7 @@ npm test
 browser, using fake `fetch` functions. They cover:
 
 - the scripted demo and the partner call, including consent and peer policy;
+- the read-only tools another site shares, over a stand-in for its bridge page;
 - the rule-based check on pasted papers;
 - the comparison of attached code with the paper, from the question to the report, with a fake model;
 - the model routers against fake provider APIs;
@@ -123,6 +127,11 @@ git clone https://github.com/cognizant-ai-labs/agentic-web.git
 cd agentic-web
 node conformance/check_site.mjs http://localhost:5173/ --local-site
 ```
+
+`scripts/interop-sweep.mjs` loads the networks of the sites on the challenge's list
+(`agentic_websites.md` in the same repository) with this runtime in a browser, and asks each
+site which read-only tools it shares. It runs no agent and no tool. On 26 December 2026, 327 of
+335 sites had a network that loads, and 241 shared at least one tool.
 
 In a browser, `https://agentic-paper-verifier.pages.dev/?check=<network address>` opens the
 Agent Inspector with that address filled in; pressing Check validates the site's manifest and

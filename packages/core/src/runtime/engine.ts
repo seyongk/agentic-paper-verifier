@@ -19,6 +19,7 @@ import type {
   RunResult,
   RuntimeEvent,
   RuntimeHost,
+  SharedAction,
   SiteActionDefinition,
   ToolKind,
 } from "../types.ts";
@@ -37,8 +38,10 @@ interface NetworkScope {
   depth: number;
   /** Network keys from the top network down to this one, for cycle detection. */
   chain: string[];
-  /** Site actions this network may call; always empty for peers (spec §3.2 MVP boundary). */
+  /** This page's own actions; always empty for peers (spec §3.2 MVP boundary). */
   siteActions: ReadonlyMap<string, SiteActionDefinition>;
+  /** For a peer: the read-only actions its own site shares with this page (spec §7 extension). */
+  shared: ReadonlyMap<string, SharedAction>;
   /** Caller-owned link bindings, merged over the network's links.json (top network only). */
   links: Record<string, string>;
   /** Private context shared by the agents of this network instance. */
@@ -48,6 +51,7 @@ interface NetworkScope {
 type ToolTarget =
   | { kind: "agent"; agent: string }
   | { kind: "site_action"; action: SiteActionDefinition }
+  | { kind: "shared_action"; action: SharedAction; bridgeUrl: string }
   | { kind: "peer_network"; ref: string; label: string }
   | { kind: "mcp"; client: McpHttpClient; tool: string; schema: McpToolDescriptor["inputSchema"] }
   | { kind: "coded_tool"; name: string; className: string };
@@ -65,7 +69,7 @@ interface RunState {
   budget: RunBudget;
   gate: ConsentGate;
   emit: (e: EventInput) => void;
-  peers: Map<string, LoadedNetwork>;
+  peers: Map<string, { network: LoadedNetwork; shared: ReadonlyMap<string, SharedAction> }>;
   mcpClients: Map<string, McpHttpClient>;
   mcpTools: Map<string, McpToolDescriptor[]>;
 }
@@ -109,6 +113,11 @@ function llmAgentNames(network: LoadedNetwork): string[] {
 
 function siteKey(network: LoadedNetwork): string {
   return `${network.siteBase}::${network.name}`;
+}
+
+/** Whether any agent of the network names a website action, by its toolbox agent or by its prefixed name. */
+function namesSiteAction(network: LoadedNetwork, links: Record<string, string>): boolean {
+  return [...network.agents.values()].some((a) => isLlmAgent(a) && a.tools?.some((t) => classifyToolRef(t, network.agents, links).kind === "site_action"));
 }
 
 function kindOf(target: ToolTarget): ToolKind {
@@ -207,6 +216,7 @@ export class AgentRuntime {
       depth: 0,
       chain: [siteKey(network)],
       siteActions: new Map((this.host.actions ?? []).map((a) => [a.name, a])),
+      shared: new Map(),
       links: { ...network.links, ...(this.host.links ?? {}) },
       sly: { ...(req.slyData ?? {}) },
     };
@@ -318,7 +328,7 @@ export class AgentRuntime {
         const calls: ChatToolCall[] = [];
         let finishReason: string | undefined;
         let providerContent: JsonValue | undefined;
-        const request = { model: this.host.router.profile.model, messages, ...(schemas.length ? { tools: schemas } : {}), ...ext.turn };
+        const request = { model: this.host.router.profile.model, messages, ...(schemas.length ? { tools: schemas } : {}), ...ext.turn, ...(scope.network.origin !== this.host.pageOrigin && { peer: true as const }) };
         for await (const chunk of this.host.router.complete(request, st.signal)) {
           if (chunk.type === "text") {
             text += chunk.delta;
@@ -404,6 +414,7 @@ export class AgentRuntime {
     };
     const net = scope.network;
     const slots = new Set(Object.keys(net.definition.link_slots ?? {}));
+    const offerShared = (action: SharedAction) => add(`website_${action.name}`, action.description, action.inputSchema, { kind: "shared_action", action, bridgeUrl: net.bridge!.url });
 
     for (const toolRef of spec.tools ?? []) {
       const c = classifyToolRef(toolRef, net.agents, scope.links, slots);
@@ -427,6 +438,11 @@ export class AgentRuntime {
           break;
         }
         case "site_action": {
+          const shared = scope.shared.get(c.action);
+          if (shared) {
+            offerShared(shared);
+            break;
+          }
           // A page's actions belong to its own network: another site's network, even one run at
           // top level, never gets them, whatever names it lists.
           const found = scope.siteActions.get(c.action);
@@ -480,6 +496,9 @@ export class AgentRuntime {
           break;
       }
     }
+    // A network file written before toolbox agents names no website action; the reference
+    // runtime then gives each of its agents every action its site shares.
+    if (scope.shared.size && !namesSiteAction(net, scope.links)) for (const action of scope.shared.values()) offerShared(action);
     return out;
   }
 
@@ -525,7 +544,7 @@ export class AgentRuntime {
       return { text: `Error: the arguments for "${tool}" were not valid JSON. Send a JSON object.`, outcome: "failed" };
     }
     const schema =
-      target.kind === "site_action"
+      target.kind === "site_action" || target.kind === "shared_action"
         ? target.action.inputSchema
         : target.kind === "mcp"
           ? target.schema
@@ -562,6 +581,8 @@ export class AgentRuntime {
         return `${scope.network.name}/${target.agent}`;
       case "site_action":
         return `${target.action.origin} · website_${target.action.name}`;
+      case "shared_action":
+        return `${scope.network.origin} · website_${target.action.name}`;
       case "peer_network":
         return target.ref;
       case "mcp":
@@ -579,6 +600,13 @@ export class AgentRuntime {
       }
       case "site_action":
         return this.callSiteAction(st, scope, ref, target.action, args);
+      case "shared_action": {
+        // The visitor agreed to this site when its network was loaded, or to this request (callPeer).
+        st.budget.chargeRemoteCall(scope.network.origin);
+        const data = await this.host.sharedActions!.run({ bridgeUrl: target.bridgeUrl, name: target.action.name, args, requestId: newId("req"), signal: st.signal });
+        const payload: JsonObject = { outcome: "succeeded", data };
+        return { text: toModelText(payload), outcome: "succeeded", result: payload };
+      }
       case "peer_network": {
         const text = await this.callPeer(st, scope, ref, target.ref, args);
         return { text, outcome: "succeeded", result: preview(text, TRACE_TEXT_MAX) };
@@ -638,7 +666,12 @@ export class AgentRuntime {
       throw new RuntimeError("cycle", detail, peerRef.origin);
     }
     st.budget.assertDepth(scope.depth + 1, url);
+    const inquiry = argsToPrompt(args);
     let peer = st.peers.get(peerRef.key);
+    if (peer && peerRef.origin !== this.host.pageOrigin) {
+      // The visitor agreed to the request that loaded it; its agents can pass any further one on to their own site.
+      await st.gate.require("peer_network", peerRef.origin, `Send the "${peerRef.name}" agent network from ${peerRef.origin} another request.`, ref.agent, { url, network: peerRef.name, request: inquiry });
+    }
     if (!peer) {
       st.gate.assertAllowed("peer_network", peerRef.origin);
       st.budget.assertRemoteCallAvailable(peerRef.origin);
@@ -647,32 +680,52 @@ export class AgentRuntime {
         peerRef.origin,
         `Load the "${peerRef.name}" agent network from ${peerRef.origin} and run it in this browser alongside this page's agents.`,
         ref.agent,
-        { url, network: peerRef.name },
+        { url, network: peerRef.name, request: inquiry },
       );
       if (peerRef.origin !== this.host.pageOrigin) st.budget.chargeRemoteCall(peerRef.origin);
       const site = await loadSite(peerRef.siteBase, this.doFetch, st.signal);
-      peer = await loadNetwork(site, peerRef.name, {
+      const network = await loadNetwork(site, peerRef.name, {
         fetch: this.doFetch,
         signal: st.signal,
         codedTools: this.host.codedTools !== undefined,
         onIssues: (issues) => st.emit({ type: "network.invalid", network: peerRef.name, origin: peerRef.origin, issues }),
       });
+      st.emit({ type: "network.loaded", network: network.name, origin: network.origin, agents: llmAgentNames(network), frontMan: network.frontMan });
+      peer = { network, shared: await this.sharedActionsOf(st, network, ref) };
       st.peers.set(peerRef.key, peer);
-      st.emit({ type: "network.loaded", network: peer.name, origin: peer.origin, agents: llmAgentNames(peer), frontMan: peer.frontMan });
     }
 
     const caller = scope.network.agents.get(ref.agent);
     const down = filterSlyData(scope.sly, downstreamRule(caller));
     this.emitSly(st, "to_downstream", scope.sly, down);
-    const peerScope: NetworkScope = { network: peer, depth: scope.depth + 1, chain: [...scope.chain, peerRef.key], siteActions: new Map(), links: { ...peer.links }, sly: down };
-    const answer = await this.invokeAgent(st, peerScope, peer.frontMan, argsToPrompt(args), [], ref);
+    const { network, shared } = peer;
+    const peerScope: NetworkScope = { network, depth: scope.depth + 1, chain: [...scope.chain, peerRef.key], siteActions: new Map(), shared, links: { ...network.links }, sly: down };
+    const answer = await this.invokeAgent(st, peerScope, network.frontMan, inquiry, [], ref);
 
-    const up = filterSlyData(peerScope.sly, upstreamRule(peer.agents.get(peer.frontMan)));
+    const up = filterSlyData(peerScope.sly, upstreamRule(network.agents.get(network.frontMan)));
     this.emitSly(st, "to_upstream", peerScope.sly, up);
     const back = filterSlyData(up, fromDownstreamRule(caller));
     this.emitSly(st, "from_downstream", up, back);
     Object.assign(scope.sly, back);
     return answer;
+  }
+
+  /**
+   * What a peer's site shares with this page, of the actions its manifest offers to agents. A
+   * bridge that does not answer costs the peer its tools, not its run: its agents are told.
+   */
+  private async sharedActionsOf(st: RunState, network: LoadedNetwork, ref: InvocationRef): Promise<ReadonlyMap<string, SharedAction>> {
+    if (!network.bridge || !this.host.sharedActions || network.origin === this.host.pageOrigin) return new Map();
+    const { url, agentTools } = network.bridge;
+    try {
+      const listed = (await this.host.sharedActions.list(url, st.signal)).filter((a) => agentTools.includes(a.name));
+      if (listed.length) st.emit({ type: "network.shared", ref, network: network.name, origin: network.origin, actions: listed.map((a) => a.name) });
+      return new Map(listed.map((a) => [a.name, a]));
+    } catch (err) {
+      if (st.signal.aborted) throw err;
+      st.emit({ type: "tool.failed", ref, callId: newId("bridge"), tool: `Shared tools of ${network.origin}`, outcome: "failed", error: toErrorInfo(err) });
+      return new Map();
+    }
   }
 
   private emitSly(st: RunState, direction: "to_downstream" | "from_downstream" | "to_upstream", before: JsonObject, after: JsonObject): void {

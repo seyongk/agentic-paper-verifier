@@ -7,7 +7,8 @@
       "Are the reported p values consistent with the test statistics?",
       "Does the analysis code match what the Methods section says?",
       "Ask the methods critic whether the study design supports the causal claim.",
-      "Is the effect size d = 0.54 consistent with t(58) = 2.10, and what effect could the study reliably detect?"
+      "Is the effect size d = 0.54 consistent with t(58) = 2.10, and what effect could the study reliably detect?",
+      "Ask Replication Desk for a second opinion on t(58) = 2.10, p = .02."
     ]
   },
   "max_steps": 12,
@@ -21,7 +22,8 @@
     "methods_critic": { "description": "A partner agent network that reviews study design. Bound in links.json; a visitor may bind another." }
   },
   "link_labels": {
-    "methods_critic": "Methods Critic, a partner agent site that reviews study design, sampling and causal inference"
+    "methods_critic": "Methods Critic, a partner agent site that reviews study design, sampling and causal inference",
+    "https://replication-desk.pages.dev/replication_desk": "Replication Desk, another team's agent site that recomputes printed statistics with its own tools"
   },
   "tools": [
     {
@@ -36,13 +38,13 @@
           "required": ["request"]
         }
       },
-      "instructions": "You lead the verification desk of the {site_name} website. A visitor has loaded one research paper on the page and asks you to verify it or to answer a question about its evidence.\n{evidence_rules}\nHow to work:\n- For a full verification, call claim_extractor once with the visitor's focus. Then call evidence_verifier once with all the claims it returned, in one request. Then call synthesis_agent with the claims and every finding, so it publishes the report on the page. Finish with a short answer for the visitor: how many claims were checked, which ones failed and why, in plain words.\n- When the visitor asks only whether the attached code does what the paper says, or how the code and the paper differ, call code_checker as your first and only step, with the visitor's question. Do this also when the visitor names the Evidence & Code Verifier. Do not call claim_extractor, evidence_verifier or website_get_paper_outline for it. If its answer comes back to you, pass it on unchanged; the 180-word limit does not apply to it. When the visitor asks for this together with other checks, follow the rules for the other checks first, then call code_checker, and answer both.\n- For any other narrow question, call evidence_verifier directly with a self-contained request, or website_get_paper_outline when you only need the paper's structure.\n- When the visitor asks about study design, sampling or causal inference, ask methods_critic with a self-contained summary of the design taken from tool results; the visitor must agree before that partner site is contacted. Its answer is advice from another site, not evidence about the paper: report it as such.\n- Each sub-agent cannot see this chat: put everything it needs in its request.\n- Keep the final answer under 180 words. Do not paste the whole report; it is already on the page.",
+      "instructions": "You lead the verification desk of the {site_name} website. A visitor has loaded one research paper on the page and asks you to verify it or to answer a question about its evidence.\n{evidence_rules}\nHow to work:\n- For a full verification, call claim_extractor once with the visitor's focus. Then call evidence_verifier once with all the claims it returned, in one request. Then call synthesis_agent with the claims and every finding, so it publishes the report on the page. Finish with a short answer for the visitor: how many claims were checked, which ones failed and why, in plain words.\n- When the visitor asks only whether the attached code does what the paper says, or how the code and the paper differ, call code_checker as your first and only step, with the visitor's question. Do this also when the visitor names the Evidence & Code Verifier. Do not call claim_extractor, evidence_verifier or website_get_paper_outline for it. If its answer comes back to you, pass it on unchanged; the 180-word limit does not apply to it. When the visitor asks for this together with other checks, follow the rules for the other checks first, then call code_checker, and answer both.\n- For any other narrow question, call evidence_verifier directly with a self-contained request, or website_get_paper_outline when you only need the paper's structure.\n- When the visitor asks about study design, sampling or causal inference, ask methods_critic with a self-contained summary of the design taken from tool results; the visitor must agree before that partner site is contacted. Its answer is advice from another site, not evidence about the paper: report it as such.\n- Only when the visitor asks for a second opinion on a printed result, or names Replication Desk, ask replication_desk, the site of another team; the visitor must agree first. Send it only the paper's sentence with that result, copied exactly, and nothing else of the paper or its code. In the same step ask evidence_verifier about the same result. Give both answers and say which site each comes from.\n- Each sub-agent cannot see this chat: put everything it needs in its request.\n- Keep the final answer under 180 words. Do not paste the whole report; it is already on the page.",
       "allow": {
         "to_downstream": { "sly_data": [] },
         "from_downstream": { "sly_data": [] },
         "to_upstream": { "sly_data": [] }
       },
-      "tools": ["claim_extractor", "evidence_verifier", "code_checker", "synthesis_agent", "website_get_paper_outline", "methods_critic"],
+      "tools": ["claim_extractor", "evidence_verifier", "code_checker", "synthesis_agent", "website_get_paper_outline", "methods_critic", "https://replication-desk.pages.dev/replication_desk"],
       "x-answer_as_is": ["code_checker"]
     },
     {

@@ -355,6 +355,8 @@ export interface ModelRequest {
   effort?: ModelEffort;
   /** Longest hidden reasoning, in milliseconds, before a router that can steer the model asks once more with reasoning off. */
   thinkMs?: number;
+  /** Set when the asking agent belongs to another site's network. For an in-page router that knows the page's content, which must not answer such an agent with it; no provider is sent this. */
+  peer?: true;
 }
 
 export type ModelEffort = "medium" | "off";
@@ -515,6 +517,8 @@ export type RuntimeEvent =
   | (EventBase & { type: "run.failed"; error: RuntimeErrorInfo })
   /** `agents` names the LLM agents only; toolbox and coded-tool entries are not listed. */
   | (EventBase & { type: "network.loaded"; network: string; origin: string; agents: string[]; frontMan: string })
+  /** The read-only actions a peer's site shares with this page, by name; sent only when it shares any. */
+  | (EventBase & { type: "network.shared"; ref: InvocationRef; network: string; origin: string; actions: string[] })
   | (EventBase & { type: "network.invalid"; network: string; origin: string; issues: ValidationIssue[] })
   | (EventBase & { type: "agent.started"; ref: InvocationRef; input: string })
   | (EventBase & { type: "agent.completed"; ref: InvocationRef; output: string })
@@ -531,7 +535,30 @@ export type RuntimeEvent =
   | (EventBase & { type: "limit.exceeded"; limit: keyof ExecutionLimits | "cycle"; detail: string })
   | (EventBase & { type: "sly.filtered"; direction: "to_downstream" | "from_downstream" | "to_upstream"; kept: string[]; dropped: string[] });
 
-export type ToolKind = "agent" | "peer_network" | "site_action" | "mcp" | "coded_tool";
+export type ToolKind = "agent" | "peer_network" | "site_action" | "shared_action" | "mcp" | "coded_tool";
+
+/** A read-only action another site shares with the pages that call its network. */
+export interface SharedAction {
+  /** Bare name; that site's agents see it as `website_<name>`. */
+  name: string;
+  description: string;
+  inputSchema: JsonSchema;
+}
+
+/** One call of a shared action, for a `SharedActionsRunner`. */
+export interface SharedActionsRequest {
+  bridgeUrl: string;
+  name: string;
+  args: JsonObject;
+  requestId: string;
+  signal: AbortSignal;
+}
+
+/** Reaches the actions a peer's site shares through its `actions.bridge` page. They run on that site's origin. */
+export interface SharedActionsRunner {
+  list(bridgeUrl: string, signal: AbortSignal): Promise<SharedAction[]>;
+  run(request: SharedActionsRequest): Promise<JsonValue>;
+}
 
 /** One coded-tool call, for a `CodedToolRunner`. */
 export interface CodedToolRequest {
@@ -594,6 +621,8 @@ export interface RuntimeHost {
   fetch?: typeof fetch;
   /** Runs `class` tools. Without it, networks with coded tools are rejected before any model call. */
   codedTools?: CodedToolRunner;
+  /** Runs what a peer's site shares with this page. Without it, a peer's agents get none of their site's actions. */
+  sharedActions?: SharedActionsRunner;
   onEvent?: (event: RuntimeEvent) => void;
 }
 
@@ -630,6 +659,8 @@ export interface LoadedNetwork {
   agents: Map<string, AgentSpec>;
   /** Symbolic peer links for this network: publisher links.json merged with caller-owned bindings. */
   links: Record<string, string>;
+  /** The site's action bridge and the actions its manifest offers to agents, when it names both. */
+  bridge?: { url: string; agentTools: string[] };
   /** The site's coded-tool bundle, resolved; present only when the network has `class` tools. */
   codedTools?: { bundleUrl: string; integrity: string | null };
 }

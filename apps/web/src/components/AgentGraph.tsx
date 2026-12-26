@@ -1,7 +1,7 @@
 import { memo, useEffect, useLayoutEffect, useMemo, useRef } from "react";
 import { Background, BackgroundVariant, BaseEdge, Handle, MarkerType, Position, ReactFlow, ReactFlowProvider, getSmoothStepPath, useNodesState, useReactFlow, type BuiltInEdge, type Edge, type EdgeProps, type Node, type NodeProps } from "@xyflow/react";
 import { BarChart3, BookOpenText, Check, Code2, FileCheck2, Globe2, Network, Plug, Workflow, X } from "lucide-react";
-import { isCodedTool, isLlmAgent, type LoadedNetwork } from "@apv/core";
+import { isCodedTool, isExternalRef, isLlmAgent, isMcpUrl, type LoadedNetwork } from "@apv/core";
 import { PARTNER_POS, ROWS, STATIC_POS, isDrawn, joinOrder, latePosition, widthOf, type Kind } from "../lib/graph-layout.ts";
 import { AGENT_INFO, TOOL_GROUPS, deriveTrace, groupOfTool, humanize, netKeyOfUrl, type NodeState, type Status, type Tone } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -31,7 +31,7 @@ const STROKE: Record<Status, string> = { idle: "var(--line)", active: "var(--acc
 
 const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
   const Icon = ICONS[data.icon];
-  const { status, calls, preview, declined } = data.state;
+  const { status, calls, preview, declined, ownPage } = data.state;
   const external = data.kind === "network" || data.kind === "mcp" || data.kind === "slot";
   const tool = data.kind === "tool";
   const tone = TONE[data.tone];
@@ -48,6 +48,7 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
     >
       <Handle type="target" position={Position.Top} className={HANDLE} />
       <Handle id="left" type="target" position={Position.Left} className={HANDLE} style={SIDE} />
+      <Handle id="leftward" type="target" position={Position.Right} className={HANDLE} style={SIDE} />
       <div className={cx("flex items-center", tool ? "gap-1.5" : "gap-2")}>
         <span className={cx("grid shrink-0 place-items-center rounded-md", tool ? "size-5" : "size-6", tone.soft, tone.text)}>
           <Icon className="size-3.5" aria-hidden />
@@ -63,11 +64,17 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
           {data.host}
         </div>
       )}
+      {ownPage && (
+        <div className="truncate text-[11px] leading-snug text-muted" title={`${ownPage} ran on that site's own page`}>
+          On its page: <span className="font-mono text-[10.5px]">{ownPage}</span>
+        </div>
+      )}
       {status === "active" && preview && <div className="mt-1 truncate font-mono text-[10.5px] text-faint italic">{preview.replace(/\s+/g, " ")}</div>}
       {/* On the corner, so a narrow tool node keeps its label row for the label. */}
       {calls > 1 && <span className="absolute -top-2 right-2 rounded-full border border-line bg-surface px-1.5 font-mono text-[11px] leading-4 text-muted">×{calls}</span>}
       <Handle type="source" position={Position.Bottom} className={HANDLE} />
       <Handle id="right" type="source" position={Position.Right} className={HANDLE} style={SIDE} />
+      <Handle id="leftward" type="source" position={Position.Left} className={HANDLE} style={SIDE} />
     </div>
   );
 });
@@ -129,6 +136,11 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
         const host = url ? new URL(url).host : "";
         addNode(to, PARTNER_POS, key ? { label: humanize(ref), sub: "Partner site", tone: "peer", kind: "network", icon: "network", host } : { label: humanize(ref), sub: "Partner not connected", tone: "muted", kind: "slot", icon: "network" });
       }
+      // A site named by its address joins, like a helper, only once a run calls it.
+      else if (isExternalRef(ref) && !isMcpUrl(ref)) {
+        const key = netKeyOfUrl(ref, network.siteBase);
+        if (key && !trace.dynamicNodes.has(key)) waiting.push(humanize(key.slice(4, key.lastIndexOf("@"))));
+      }
       if (to) staticEdges.add(`${from}->${to}`);
     }
   }
@@ -139,22 +151,22 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
     const [source, target] = key.split("->") as [string, string];
     if (!calledBy.has(target)) calledBy.set(target, source);
   }
-  let callers = 0;
   for (const [key, d] of trace.dynamicNodes) late.push([key, { label: d.label, sub: d.kind === "mcp" ? "Its tools run on that server" : "Other site", tone: "peer", kind: d.kind, icon: d.kind === "mcp" ? "mcp" : "network", host: new URL(d.origin).host }]);
   const box = (n: GraphNode) => ({ ...n.position, kind: n.data.kind });
   for (const [key, data] of joinOrder(late, trace.edges.keys())) {
     if (seen.has(key)) continue;
     const from = calledBy.get(key);
     const src = from === undefined ? undefined : nodes.find((n) => n.id === from);
-    addNode(key, latePosition(nodes.map(box), data.kind, src && box(src), src ? callers : callers++), data);
+    addNode(key, latePosition(nodes.map(box), data.kind, src && box(src)), data);
   }
 
   const byId = new Map(nodes.map((n) => [n.id, n]));
   const centre = (n: GraphNode) => n.position.x + widthOf(n.data.kind) / 2;
-  // The next node to the right in the same row is reached from the side, in a straight line: the
+  // The next node to the right (or left) in the same row is reached from the side, in a straight line: the
   // gap is narrower than the run a step edge takes out of each side.
   const beside = (s: GraphNode, t: GraphNode) =>
     s.position.y === t.position.y && t.position.x > s.position.x && !nodes.some((n) => n.position.y === s.position.y && n.position.x > s.position.x && n.position.x < t.position.x);
+  const sideways = (s: GraphNode, t: GraphNode) => beside(s, t) || beside(t, s);
   const statusOf = (key: string) => trace.edges.get(key)?.status ?? "idle";
   const wires = [...new Set([...staticEdges, ...trace.edges.keys()])]
     .map((key) => {
@@ -169,7 +181,7 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
   // inside another lane turns above it, so lines from two sources meet only where they enter one node.
   const span = new Map<GraphNode, [number, number]>();
   for (const { s, t } of wires) {
-    if (beside(s, t)) continue;
+    if (sideways(s, t)) continue;
     const [lo, hi] = span.get(s) ?? [centre(s), centre(s)];
     span.set(s, [Math.min(lo, centre(t)), Math.max(hi, centre(t))]);
   }
@@ -194,7 +206,9 @@ function buildGraph(network: LoadedNetwork, links: Record<string, string>, sessi
       target: t.id,
       ...(beside(s, t)
         ? { type: "straight" as const, sourceHandle: "right", targetHandle: "left" }
-        : { type: "lane" as const, data: { turnY: next - LANE - LANE_STEP * (stepsUp.get(s) ?? 0) } }),
+        : beside(t, s)
+          ? { type: "straight" as const, sourceHandle: "leftward", targetHandle: "leftward" }
+          : { type: "lane" as const, data: { turnY: next - LANE - LANE_STEP * (stepsUp.get(s) ?? 0) } }),
       animated: status === "active",
       style: { stroke: STROKE[status], strokeWidth: status === "idle" ? 1.25 : 2, ...(status === "failed" ? { strokeDasharray: "4 3" } : {}) },
       markerEnd: { type: MarkerType.ArrowClosed, color: STROKE[status], width: 14, height: 14 },

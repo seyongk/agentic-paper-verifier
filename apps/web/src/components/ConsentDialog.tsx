@@ -7,7 +7,7 @@ import type { Session } from "../session.ts";
 import { Button, JsonView } from "./ui.tsx";
 
 const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: string }> = {
-  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}. That site gets no key and no private context." },
+  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}. That site gets no key and no private context. If it shares tools of its own, they run on its page in a hidden frame, and its agents can send that page the request below." },
   mcp_discovery: { title: "Connect to an MCP server?", icon: Plug, body: "The server is asked which tools it offers." },
   mcp_call: { title: "Call a tool on an MCP server?", icon: Plug, body: "The arguments below are sent to that server." },
   third_party_fetch: { title: "Contact a third-party service?", icon: Globe2, body: "This page's tool sends the request below to that service." },
@@ -37,6 +37,9 @@ export function ConsentDialog({ session }: { session: Session }) {
   // The Inspector's simulated caller loads this site's own network, as another site's page would.
   const copy = request.kind === "peer_network" && sameOrigin ? SELF_AS_PEER : COPY[request.kind];
   const Icon = copy.icon;
+  // What the other site's agents, and through them its shared tools, will read.
+  const { request: sent, ...rest } = (request.kind === "peer_network" ? (request.detail ?? {}) : {}) as { request?: unknown };
+  const detail = typeof sent === "string" ? rest : request.detail;
   const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
 
   return (
@@ -67,10 +70,16 @@ export function ConsentDialog({ session }: { session: Session }) {
           <div className="text-[11px] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
           <div className="mt-0.5 font-mono text-[13px] break-all text-peer">{request.origin}</div>
           <p className="mt-2 text-[12px] leading-[18px] text-muted">{copy.body.replace("{runs}", runsOn(session.runMode))}</p>
-          {request.detail !== undefined && (
+          {typeof sent === "string" && (
+            <>
+              <div className="mt-2.5 text-[11px] font-medium tracking-wide text-muted uppercase">Request</div>
+              <p className="mt-0.5 max-h-28 overflow-y-auto text-[12.5px] leading-[18px] whitespace-pre-wrap">{sent}</p>
+            </>
+          )}
+          {detail !== undefined && (
             <details className="mt-2">
               <summary className="cursor-pointer text-[12px] text-muted">Details</summary>
-              <JsonView value={request.detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />
+              <JsonView value={detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />
             </details>
           )}
         </div>

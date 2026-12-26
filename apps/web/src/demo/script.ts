@@ -2,6 +2,7 @@ import type { JsonValue, ModelRequest, ScriptPolicy, ScriptedTurn } from "@apv/c
 import { DEMO_PAPER } from "./paper.ts";
 import type { PaperDocument } from "@apv/core/verifier";
 import { ruleEffect, ruleExtractor, ruleLead, ruleSynthesis, ruleVerifier } from "./rules.ts";
+import { deskAssistant, secondOpinion } from "./second-opinion.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
 /**
@@ -344,7 +345,10 @@ function caller(req: ModelRequest): ScriptedTurn {
 export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPolicy {
   return (req) => {
     const agent = agentOf(req);
-    const paper = getPaper();
+    // The script reads the paper itself: an agent of another site, whatever it calls itself, gets none of it.
+    const paper = req.peer ? null : getPaper();
+    const second = paper && secondOpinion(req, agent, paper);
+    if (second) return second;
     if (paper && paper.id !== DEMO_PAPER.id && offers(req, (n) => n.startsWith("website_"))) {
       if (agent === "lead") return ruleLead(req, paper);
       if (agent === "extractor") return ruleExtractor(req);
@@ -367,7 +371,7 @@ export function createDemoPolicy(getPaper: () => PaperDocument | null): ScriptPo
       case "caller":
         return caller(req);
       default:
-        return { text: "This agent has no scripted demo replies. Add an API key to run it live." };
+        return deskAssistant(req) ?? { text: "This agent has no scripted demo replies. Add an API key to run it live." };
     }
   };
 }

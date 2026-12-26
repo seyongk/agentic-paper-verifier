@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { AgentManifest, AgentSpec, LinksFile, LoadedNetwork, ManifestNetworkEntry, ValidationIssue } from "../types.ts";
-import { isLoopback } from "../util.ts";
+import { isLoopback, isPlainObject } from "../util.ts";
 import { isCodedTool } from "./classify.ts";
 import { validateLinks, validateManifest, validateNetworkDefinition } from "./validate.ts";
 
@@ -108,6 +108,17 @@ export function resolveCodedTools(site: LoadedSite): { bundleUrl: string; integr
   return { bundleUrl: url.href, integrity: meta.integrity ?? null };
 }
 
+/** The site's action bridge, on the site's own origin only, with the actions its agents may call. */
+function resolveBridge(site: LoadedSite): LoadedNetwork["bridge"] {
+  const meta: unknown = site.manifest.actions;
+  if (!isPlainObject(meta) || meta["version"] !== 1 || typeof meta["bridge"] !== "string" || !Array.isArray(meta["agentTools"])) return undefined;
+  const agentTools = meta["agentTools"].filter((t): t is string => typeof t === "string");
+  if (!agentTools.length || !URL.canParse(meta["bridge"], site.siteBase)) return undefined;
+  const url = new URL(meta["bridge"], site.siteBase);
+  const own = url.origin === new URL(site.siteBase).origin && /^https?:$/.test(url.protocol) && !url.username && !url.password;
+  return own ? { url: url.href, agentTools } : undefined;
+}
+
 export interface LoadNetworkOptions {
   /** The page's registered site actions, for its own network only (see `NetworkValidationOptions.siteActions`). */
   siteActions?: ReadonlySet<string>;
@@ -141,9 +152,11 @@ export async function loadNetwork(site: LoadedSite, name: string, opts: LoadNetw
     throw new RuntimeError("invalid_network", `Network "${name}" from ${origin} is invalid: ${first?.message ?? "unknown error"}${why ? ` (${why.message})` : ""}`, origin);
   }
   const agents = new Map<string, AgentSpec>(result.value.tools.map((a) => [a.name, a]));
+  const bridge = resolveBridge(site);
   const usesCoded = bundle !== null && result.value.tools.some(isCodedTool);
   return {
     ...(usesCoded ? { codedTools: bundle } : {}),
+    ...(bridge ? { bridge } : {}),
     name,
     siteBase: site.siteBase,
     origin,

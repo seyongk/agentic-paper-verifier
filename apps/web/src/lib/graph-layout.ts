@@ -25,7 +25,7 @@ export const STATIC_POS: Record<string, Pos> = {
 export const PARTNER_POS: Pos = { x: 544, y: 0 };
 // Sites and helper agents that join during a run. One with no recorded caller (a site calling this
 // one) goes left of the lead, then in a row above it: the first one adds no row, which would
-// shrink the graph to fit the pane's height.
+// shrink the graph to fit the pane's height. A site the lead calls takes the same first place.
 const CALLER_ROW = -150;
 const CALLER_POS: Pos[] = [{ x: 84, y: 0 }, ...[314, 84, 544].map((x) => ({ x, y: CALLER_ROW }))];
 /** Just below the tools, which never grow, leaving room for the arrow into it. The pane has some
@@ -42,7 +42,9 @@ export const widthOf = (kind: Kind) => (kind === "tool" ? 142 : 208);
 const rightOf = (row: Box[]) => Math.max(...row.map((n) => n.x + widthOf(n.kind)));
 
 /** The place of a node that joins during a run, given the nodes already placed and the node that
- *  first called it (`src`), if any; `callers` counts the earlier joiners that had none.
+ *  first called it (`src`), if any.
+ *  - One without a caller, and a site called by the lead, goes beside the lead while that place is
+ *    free, which adds neither a row nor width.
  *  - One called by an agent above the tools goes in the row below them, centred on the gap between
  *    tools nearest its caller's centre (or past either end of the tool row), so its edge drops
  *    straight through the tool row without crossing a node, and nodes in that row do not overlap.
@@ -50,8 +52,15 @@ const rightOf = (row: Box[]) => Math.max(...row.map((n) => n.x + widthOf(n.kind)
  *    edge when its caller is that last node, as the helper agent that calls an MCP server is.
  *  - Any other goes one row below its caller, after the nodes already there, so that edge runs
  *    down between two rows instead of across the lead. */
-export function latePosition(placed: Box[], kind: Kind, src: Box | undefined, callers: number): Pos {
-  if (!src) return CALLER_POS[callers] ?? { x: 774 + (callers - CALLER_POS.length) * 230, y: CALLER_ROW };
+export function latePosition(placed: Box[], kind: Kind, src: Box | undefined): Pos {
+  const free = (p: Pos) => !placed.some((n) => n.x === p.x && n.y === p.y);
+  if (!src) {
+    let p = CALLER_POS.find(free);
+    for (let x = 774; !p; x += 230) if (free({ x, y: CALLER_ROW })) p = { x, y: CALLER_ROW };
+    return p;
+  }
+  const lead = STATIC_POS["agent:verification_lead"]!;
+  if (kind === "network" && src.x === lead.x && src.y === lead.y && free(CALLER_POS[0]!)) return CALLER_POS[0]!;
   const w = widthOf(kind);
   const next = ROWS.find((r) => r > src.y);
   const y = next === TOOL_ROW ? LATE_ROW : src.y === LATE_ROW ? LATE_ROW : (next ?? src.y + 150);
@@ -61,20 +70,20 @@ export function latePosition(placed: Box[], kind: Kind, src: Box | undefined, ca
   const tools = placed.filter((n) => n.y === TOOL_ROW).sort((a, b) => a.x - b.x);
   const want = src.x + widthOf(src.kind) / 2;
   // Ranges the new node's centre may take so its edge clears every tool node.
-  const free: Array<[number, number]> = [];
-  if (!tools.length) free.push([-Infinity, Infinity]);
+  const gaps: Array<[number, number]> = [];
+  if (!tools.length) gaps.push([-Infinity, Infinity]);
   else {
-    free.push([-Infinity, tools[0]!.x - CLEAR]);
+    gaps.push([-Infinity, tools[0]!.x - CLEAR]);
     for (let i = 1; i < tools.length; i++) {
       const lo = tools[i - 1]!.x + widthOf(tools[i - 1]!.kind) + CLEAR;
       const hi = tools[i]!.x - CLEAR;
       // Mid-gap, as far from both tools as the gap allows.
-      if (lo <= hi) free.push([(lo + hi) / 2, (lo + hi) / 2]);
+      if (lo <= hi) gaps.push([(lo + hi) / 2, (lo + hi) / 2]);
     }
-    free.push([rightOf(tools) + CLEAR, Infinity]);
+    gaps.push([rightOf(tools) + CLEAR, Infinity]);
   }
   const clearOfRow = (x: number) => row.every((n) => x + w + ROW_GAP <= n.x || x >= n.x + widthOf(n.kind) + ROW_GAP);
-  const fits = free
+  const fits = gaps
     .map(([lo, hi]) => Math.min(Math.max(want, lo), hi))
     .filter((c) => clearOfRow(c - w / 2))
     .sort((a, b) => Math.abs(a - want) - Math.abs(b - want));
