@@ -25,6 +25,11 @@ A Verification Lead plans the check and delegates to four agents:
 | Code Checker | Compares all attached analysis code with the paper: one reader goes from the code to the paper and one from the paper to the code, at the same time, and a program checks every line and sentence they cite before it lists the differences |
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
+How well the Code Checker works was measured once, on 12 papers taken after the system was frozen:
+with a free model it answered on all 12 in under two minutes, found 26 of 36 differences planted in
+the code (72%, 95% interval 53-86%) and flagged 6 of 36 steps where paper and code agree. Rules,
+result and limits: [`docs/eval/code-vs-methods-v2.md`](docs/eval/code-vs-methods-v2.md).
+
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
 Effect Size Checker. That agent's tools come from an MCP server on another origin
 (`https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp`), which checks a reported Cohen's d against its t test, an eta squared against its F test and a
