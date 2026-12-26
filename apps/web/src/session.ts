@@ -41,8 +41,10 @@ export interface ChatEntry {
   /** Origin of the simulated caller site whose call this message belongs to. */
   caller?: string;
   report?: PublishedReport;
-  /** Id of the paper the run checked (on a question, the paper it asked about); evidence links work only while that paper is loaded. */
+  /** On a question, the id of the paper it asked about. */
   paperId?: string;
+  /** On a report, the paper as the run checked it; evidence links work only where the loaded one is still the same. */
+  checked?: PaperDocument;
   mode?: RunMode;
   elapsedMs?: number;
 }
@@ -88,6 +90,8 @@ export function useSession() {
   // The paper a run started with. An article still being fetched then can arrive in the middle of the
   // run and change the panel, but the run must not check one paper's rows against another paper.
   const runPaperRef = useRef<PaperDocument | null>(null);
+  // The paper of the run whose events are shown, kept after the run ends.
+  const [checkedPaper, setCheckedPaper] = useState<PaperDocument | null>(null);
   // Where the paper panel should scroll and mark; `seq` makes a repeated click scroll there again.
   const [paperFocus, setPaperFocus] = useState<(PaperTarget & { seq: number }) | null>(null);
   const showInPaper = useCallback((target: PaperTarget) => setPaperFocus((f) => ({ ...target, seq: (f?.seq ?? 0) + 1 })), []);
@@ -223,8 +227,10 @@ export function useSession() {
       // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
       const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
       setRunMode(runMode);
-      runPaperRef.current = paperRef.current;
-      const paperId = paperRef.current?.id;
+      const runPaper = paperRef.current;
+      runPaperRef.current = runPaper;
+      setCheckedPaper(runPaper);
+      const paperId = runPaper?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
       const history = chatHistory(chat, caller.caller);
       setChat((c) => [...c, { id: crypto.randomUUID(), role: "user", text: input, ...(opts.note ? { note: opts.note } : {}), ...(paperId ? { paperId } : {}), ...caller }]);
@@ -256,7 +262,7 @@ export function useSession() {
         const result = await runtime.run({ network: target, input, history, signal: controller.signal });
         if (result.status === "completed") {
           const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs, ...caller };
-          if (reportRef.current) Object.assign(entry, { report: reportRef.current }, paperId ? { paperId } : {});
+          if (reportRef.current) Object.assign(entry, { report: reportRef.current }, runPaper ? { checked: runPaper } : {});
           setChat((c) => [...c, entry]);
         } else {
           setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...caller }]);
@@ -292,6 +298,7 @@ export function useSession() {
     loadError,
     paper,
     setPaper,
+    checkedPaper,
     paperFocus,
     showInPaper,
     settings,

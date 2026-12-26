@@ -21,7 +21,7 @@ export const PROVIDERS: ProviderPreset[] = [
   { id: "openai", label: "OpenAI", baseUrl: "https://api.openai.com/v1", model: "gpt-5.5", keyPrefixes: ["sk-proj-", "sk-svcacct-", "sk-"], keyUrl: "https://platform.openai.com/api-keys" },
   { id: "anthropic", label: "Anthropic", baseUrl: "https://api.anthropic.com/v1", model: "claude-opus-5-5", keyPrefixes: ["sk-ant-"], keyUrl: "https://console.anthropic.com/settings/keys" },
   { id: "gemini", label: "Google Gemini", baseUrl: "https://generativelanguage.googleapis.com/v1beta/openai", model: "models/gemini-3.8-flash", keyPrefixes: ["AIza", "AQ."], keyUrl: "https://aistudio.google.com/apikey" },
-  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "google/gemma-4-31b-it:free", keyPrefixes: ["sk-or-"], keyUrl: "https://openrouter.ai/settings/keys" },
+  { id: "openrouter", label: "OpenRouter", baseUrl: "https://openrouter.ai/api/v1", model: "nvidia/nemotron-3.5-super-vl:free", keyPrefixes: ["sk-or-"], keyUrl: "https://openrouter.ai/settings/keys" },
   { id: "custom", label: "Other (OpenAI-compatible)", baseUrl: "", model: "", keyPrefixes: [], keyUrl: "" },
 ];
 
