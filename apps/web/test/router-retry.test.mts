@@ -110,9 +110,9 @@ for (const [name, resp, code] of [
   const fetchFn = (async () => {
     throw new TypeError("Failed to fetch");
   }) as typeof fetch;
-  const r = new OpenAICompatibleRouter({ mode: "byok", provider: "openai", baseUrl: "https://api.openai.com/v1", model: "m", apiKey: "k" }, { fetch: fetchFn });
+  const r = new OpenAICompatibleRouter({ mode: "byok", provider: "openrouter", baseUrl: "https://openrouter.ai/api/v1", model: "m", apiKey: "k" }, { fetch: fetchFn });
   const res = await drain(r);
-  ok("three failed connections give the reach message", /Could not reach the AI provider at api\.openai\.com/.test(res.error?.message ?? ""));
+  ok("three failed connections give the reach message", /Could not reach the AI provider at openrouter\.ai/.test(res.error?.message ?? ""));
 }
 // 10. Abort during the wait stops at once with the abort reason.
 {

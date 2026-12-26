@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { ChatMessage, ChatToolCall, JsonValue, LlmRouter, ModelChunk, ModelRequest, RouterProfile } from "../types.ts";
-import { isPlainObject, sleep } from "../util.ts";
+import { closed, isPlainObject, sleep } from "../util.ts";
 
 interface ToolCallDelta {
   index?: number | null;
@@ -111,20 +111,43 @@ export async function* sseData(body: ReadableStream<Uint8Array>, signal: AbortSi
   if (signal.aborted) throw signal.reason ?? new DOMException("Aborted", "AbortError");
 }
 
-function providerMessage(status: number, host: string, body: string): string {
-  let detail = body.trim();
+/** Gemini answers a wrong key with HTTP 400, not 401 (seen 2026-12-27). */
+function refusedKey(status: number, body: string): boolean {
+  return status === 401 || status === 403 || (status === 400 && /pass a valid API key|API key not valid/i.test(errorWords(body)));
+}
+
+/**
+ * OpenAI answers the preflight with CORS headers but a wrong key's 401 without them (seen
+ * 2026-12-27), so a page sees a failed connection where the key was refused.
+ */
+function unreachable(host: string): string {
+  if (host === "api.openai.com") {
+    return `The AI provider at ${host} gave no answer that a web page can read. A wrong key looks like this there, so check the key first; otherwise the network may be down.`;
+  }
+  return `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
+}
+
+/** The provider's own words in an error body, or the whole body when it has no such field. */
+function errorWords(body: string): string {
   try {
-    const parsed: unknown = JSON.parse(body);
+    let parsed: unknown = JSON.parse(body);
+    // Gemini wraps the error object in an array.
+    if (Array.isArray(parsed)) parsed = parsed[0];
     if (isPlainObject(parsed)) {
       const fromError = errorDetail(parsed["error"]);
-      if (fromError) detail = fromError;
-      else if (typeof parsed["message"] === "string") detail = parsed["message"];
+      if (fromError) return fromError;
+      if (typeof parsed["message"] === "string") return parsed["message"];
     }
   } catch {
     /* plain-text error body */
   }
-  if (detail.length > 300) detail = `${detail.slice(0, 300)}…`;
-  if (status === 401 || status === 403) return `The AI provider at ${host} did not accept the key (HTTP ${status}). ${detail}`;
+  return body.trim();
+}
+
+function providerMessage(status: number, host: string, body: string): string {
+  let detail = errorWords(body);
+  detail = closed(detail.length > 300 ? `${detail.slice(0, 300)}…` : detail);
+  if (refusedKey(status, body)) return `The AI provider at ${host} did not accept the key (HTTP ${status}). ${detail}`;
   if (status === 402) return `The AI provider at ${host} needs credit on this account before it will answer (HTTP 402). ${detail}`;
   if (status === 429) return `The AI provider at ${host} is rate-limiting or out of credit (HTTP 429). ${detail}`;
   return `The AI provider at ${host} returned HTTP ${status}. ${detail}`;
@@ -379,10 +402,12 @@ export class OpenAICompatibleRouter implements LlmRouter {
     for (let retry = 0; ; retry++) {
       let wait: number | null;
       let reason: string;
+      let answered = false;
       const giveUpAfter = (ms: number) => (openRouter ? setTimeout(() => giveUp.abort(), ms) : undefined);
       let headClock = giveUpAfter(HEAD_MS);
       try {
         res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: requestSignal, credentials: "omit", referrerPolicy: "no-referrer" });
+        answered = true;
         clearTimeout(headClock);
         const isStream = res.ok && res.body !== null && (res.headers.get("content-type") ?? "").includes("text/event-stream");
         if (isStream) whole = undefined;
@@ -398,7 +423,8 @@ export class OpenAICompatibleRouter implements LlmRouter {
         clearTimeout(headClock);
         if (signal.aborted) throw signal.reason ?? err;
         if (giveUp.signal.aborted) throw new StreamDropped(`The AI provider at ${host} did not answer within ${HEAD_MS / 1000} s.`);
-        reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
+        // Headers that came mean the connection worked and the key was not refused out of sight.
+        reason = answered ? `The connection to the AI provider at ${host} dropped while it was answering.` : unreachable(host);
         if (retry >= maxRetries) throw new RuntimeError("model_error", reason, this.origin);
         wait = retryWait(null, retry)!;
         yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
@@ -412,7 +438,8 @@ export class OpenAICompatibleRouter implements LlmRouter {
       reason = providerMessage(res.status, host, text);
       // An error whose body never ended can hold the reason not to try again, such as the daily quota.
       wait = retry < maxRetries && !giveUp.signal.aborted && shouldRetry(res, text) ? retryWait(res, retry) : null;
-      if (wait === null) throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", reason, this.origin);
+      // A model the site pays for has no key of the visitor's to check.
+      if (wait === null) throw new RuntimeError(this.profile.mode === "byok" && refusedKey(res.status, text) ? "missing_key" : "model_error", reason, this.origin);
       yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
       await sleep(wait, signal);
     }
