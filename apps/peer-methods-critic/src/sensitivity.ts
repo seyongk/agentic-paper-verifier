@@ -23,6 +23,12 @@ export function smallestDetectableEffect(request: SensitivityRequest): Sensitivi
   }
 }
 
+/** The page's large number: as the sentence below it rounds it (up, so that it does reach 80%), not a second rounding beside it. */
+export function headlineOf(answer: SensitivityAnswer): string {
+  const d = answer.ok ? /effects of d = (\S+) or larger/.exec(answer.explanation)?.[1] : undefined;
+  return d ? `d ≥ ${d}` : "";
+}
+
 /** The action as the reference runtime registers it; `site-actions.ts` offers it to this page's agent and `bridge-actions.ts` to other sites. */
 export const SENSITIVITY_ACTION = {
   name: "detectable_effect",

@@ -1,6 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, ListChecks, Paperclip, ScrollText, X } from "lucide-react";
-import { parsePlainTextPaper, type PaperCodeFile, type PaperRepository } from "@apv/core/verifier";
+import { parsePlainTextPaper, type PaperCodeFile, type PaperDocument, type PaperRepository } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
@@ -129,6 +129,16 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
     body.current?.querySelector(`[data-read="${CSS.escape(activeKey)}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [activeKey]);
 
+  /** Back to the open paper. An article still on its way must not replace it later. */
+  const leavePasting = () => {
+    fetchAbort.current?.abort();
+    setPasting(false);
+  };
+  const open = (doc: PaperDocument) => {
+    leavePasting();
+    session.setPaper(doc);
+  };
+
   const placeOf = (t: PaperTarget) => {
     const box = body.current?.querySelector(`[data-read="${CSS.escape(t.key)}"]`);
     return t.line ? box?.querySelector(`[data-line="${t.line}"]`) : ((t.span && box?.querySelector("mark")) ?? box);
@@ -141,14 +151,12 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
   useEffect(() => {
     if (!session.running) return;
     setMark(null);
-    // A run reads the open paper, so that is what the panel shows; the draft is kept. An article still on its way would replace it.
-    setPasting(false);
-    fetchAbort.current?.abort();
+    leavePasting(); // A run reads the open paper, so that is what the panel shows; the draft is kept.
   }, [session.running]);
   useEffect(() => {
     const focus = session.paperFocus;
     if (!focus) return;
-    setPasting(false);
+    leavePasting();
     setMark(focus);
   }, [session.paperFocus]);
   // Once the mark is on the page: go to it. "Wide report" and "Show agents" change this panel's
@@ -185,10 +193,9 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
   const usePasted = () => {
     if (!text.trim()) return;
     const doc = parsePlainTextPaper(text, title.trim() || undefined);
-    session.setPaper(code.length ? { ...doc, code } : doc);
+    open(code.length ? { ...doc, code } : doc);
     setDraftId(doc.id);
     setPdfNote(null);
-    setPasting(false);
   };
 
   const draft = useRef({ text, code });
@@ -250,7 +257,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       setFetchNote(null);
       setPasting(false);
     } catch (err) {
-      setFetchNote(ac.signal.aborted ? { text: "Stopped when the run started. Open the article again to check it.", warn: false } : { text: err instanceof Error ? err.message : String(err), warn: true });
+      setFetchNote(ac.signal.aborted ? { text: "Stopped: another paper was opened or a run started first. Open the article again to check it.", warn: false } : { text: err instanceof Error ? err.message : String(err), warn: true });
     } finally {
       setFetching(false);
     }
@@ -275,10 +282,10 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       className={className}
       actions={
         <>
-          <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(DEMO_PAPER), setPasting(false))} disabled={session.running}>
+          <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => open(DEMO_PAPER)} disabled={session.running}>
             <FlaskConical className="size-3.5 @max-[346px]:hidden" aria-hidden /> Sample
           </Button>
-          <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => (session.setPaper(REAL_PAPER), setPasting(false))} disabled={session.running} title="Three paragraphs of a published open-access paper">
+          <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => open(REAL_PAPER)} disabled={session.running} title="Three paragraphs of a published open-access paper">
             <ScrollText className="size-3.5 @max-[346px]:hidden" aria-hidden /> Real paper
           </Button>
           <Button size="sm" variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
