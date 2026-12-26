@@ -107,12 +107,13 @@ export function authorQuestion(v: Verdict, paper: PaperDocument | null): string 
   const m = mismatch(v);
   if (!m && !isOutside(v)) return codeQuestion(v, paper);
   if (!checkedHere(v, m, paper)) return null;
-  const where = v.evidence.find((e) => v.checks && e.includes(`: “${v.checks}”`) && evidenceQuoteFound(e, paper));
-  const section = where?.slice(0, where.indexOf(`: “${v.checks}”`));
+  const where = v.evidence.find((e) => v.checks && (e.includes(`: “${v.checks}”`) || e.endsWith(` … ${v.checks}”`)) && evidenceQuoteFound(e, paper));
+  const inRow = !!where && !where.includes(`: “${v.checks}”`);
+  const section = where?.slice(0, where.indexOf(inRow ? ": “" : `: “${v.checks}”`));
   const from = fromInterval(v) ? "the printed ratio and its confidence interval" : /^z/i.test(v.rationale) ? "the printed statistic" : "the printed statistic and degrees of freedom";
   return [
     `I have a question about one result in ${named(paper)}.`,
-    `${section ? `The section “${section}”` : "The paper"} reports ${v.checks}. ${m ? `Recomputing p from ${from} gives p = ${m.recomputed}.` : "The ratio lies outside its own confidence interval."}`,
+    `${inRow ? `${section} (row “${where!.slice(section!.length + 3, where!.lastIndexOf(" … "))}”)` : section ? `The section “${section}”` : "The paper"} reports ${v.checks}. ${m ? `Recomputing p from ${from} gives p = ${m.recomputed}.` : "The ratio lies outside its own confidence interval."}`,
     ...(F_IS_ODD.test(v.rationale) && lambdaBacksP(v.checks!, where, paper) ? ["The Wilks’ Λ printed in the same sentence may fit the printed p better, depending on the design, so the F value may be the misprint."] : []),
     !m
       ? LOG_SCALE.test(v.rationale)

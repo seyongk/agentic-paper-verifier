@@ -1,7 +1,7 @@
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { evidenceQuoteFound } from "./evidence.ts";
 import { authorQuestion, named, plainMeaning } from "./plain.ts";
-import { groupVerdicts, problemsFirst, statusCounts, statusLabel } from "./report-groups.ts";
+import { foldsToOneLine, groupVerdicts, problemsFirst, statusCounts, statusLabel } from "./report-groups.ts";
 import { countLabel } from "./trace.ts";
 
 /** How and when a report was made, for a reader who has only its text. */
@@ -40,7 +40,8 @@ const MADE_BY = {
 
 /** The whole report as Markdown that also reads as plain text: rows in the order of the page, then the questions for the authors. */
 export function reportText(report: PublishedReport, paper: PaperDocument | null, origin: ReportOrigin): string {
-  const verdicts = problemsFirst(groupVerdicts(report.verdicts)).groups.flat();
+  const { groups } = problemsFirst(groupVerdicts(report.verdicts));
+  const verdicts = groups.flat();
   const questions = verdicts.map((v) => authorQuestion(v, paper)).filter((q) => q !== null);
   const on = origin.endedAt === undefined ? "" : ` on ${day(origin.endedAt)}`;
   return [
@@ -49,11 +50,11 @@ export function reportText(report: PublishedReport, paper: PaperDocument | null,
     `Made on ${origin.site}${on} ${MADE_BY[origin.mode](origin)}.`,
     `Results: ${statusCounts(report.verdicts).map(({ label, n }) => countLabel(n, label)).join("; ")}.`,
     "The agents can be wrong. Check a finding against the paper and its files before you rely on it.",
-    ...verdicts.flatMap((v) => {
+    ...groups.flatMap((g) => (foldsToOneLine(g) ? [`## ${line(g[0]!.claim_id)} and ${g.length - 1} more: ${statusLabel(g[0]!)}`, `Claim: ${line(g[0]!.claim)}`, g.map((v) => `- ${line(v.claim_id)} checks ${code(v.checks!)}${/cannot be exactly 0/.test(v.rationale) ? `: ${line(v.rationale)}` : ""}`).join("\n")] : g.flatMap((v) => {
       const plain = plainMeaning(v);
       const evidence = v.evidence.map((e) => `- ${code(e)}${evidenceQuoteFound(e, paper) === false ? " (quote not found at that place)" : ""}`);
       return [`## ${line(v.claim_id)}: ${statusLabel(v)}`, `Claim: ${line(v.claim)}`, ...(v.checks ? [`Checks ${code(v.checks)}`] : []), ...(plain ? [`In short: ${plain}`] : []), `Finding: ${line(v.rationale)}`, ...(evidence.length ? [evidence.join("\n")] : [])];
-    }),
+    }))),
     ...(questions.length ? ["## Questions for the authors", questions.map((q, i) => `${i + 1}. ${q.replaceAll("\n", "\n   ")}`).join("\n")] : []),
   ].join("\n\n");
 }

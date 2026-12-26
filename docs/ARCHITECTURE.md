@@ -313,8 +313,8 @@ read. For a step called "not in the paper", both show one sentence that may cove
 other reading paired one with that line or one names the same method; it is a pointer, not evidence.
 
 The checks prove that a quotation and a line number are real, not that the model read them
-correctly. Tables, figures and supplements are not in the paper's text, so differences that only
-they show are not found.
+correctly. The comparison reads the paper's text alone, without tables, figures and supplements, as it
+was when it was measured, so differences that only they show are not found.
 
 The statistical functions are tested against closed-form values to 1e-9 relative
 (`apps/web/test/p-values.test.mts`) and t-test power against R's `pwr` to four decimals
@@ -357,8 +357,11 @@ E-utilities (`eutils.ncbi.nlm.nih.gov`): a DOI is looked up with esearch, and on
 whose esummary DOI is the same is taken; the full text comes as JATS XML from efetch. Each
 request has `credentials: "omit"`, `redirect: "error"` and no referrer, and a network error,
 429 or 5xx is tried once more after 1.5 s. [`parseJats`](../packages/core/src/verifier/jats.ts)
-keeps the title, journal, year, DOI, license, abstract and body sections, and leaves out
-tables, figures, display formulas and references. The paper's `source.kind` is `fetched`,
+keeps the title, journal, year, DOI, license, abstract, body sections and tables, and leaves out
+figures, display formulas and references. Each table is a section of its own (`kind: "table"`), one
+line per row ([`tables.ts`](../packages/core/src/verifier/tables.ts)): a statistic, its df and its p
+are written together only where the table's columns show that they belong to each other, in a form the
+extractor reads, and all other values are set apart so that no pattern joins them. The paper's `source.kind` is `fetched`,
 and the rule-based check runs on it as on a pasted paper. An article that PubMed Central
 does not offer for download, or a DOI that is not there, gets a message, not a paper.
 A link to `/?paper=<PMCID or DOI>` opens the Paste view with that identifier and presses the

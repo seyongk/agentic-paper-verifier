@@ -176,7 +176,7 @@ const cases: [string, () => Promise<void>][] = [
   // The "Real paper" button's excerpt (doi:10.3389/fpsyg.2025.1612768, listed at /real-papers) through the keyless check.
   ["rule-based check on the real-paper excerpt: its two printed mismatches, and an eta squared that only the misprinted F disagrees with", async () => {
     const { report, res } = await run(true, true, "Verify the key claims of this paper.", REAL_PAPER);
-    assert.match(res.answer, /checked 4 items\. 2 have printed numbers that disagree with each other \(C1, C2\)\. 1 needs a reader's judgement \(C3\)\. 1 (?:is consistent|could not be checked) \(R1\)\./, res.answer);
+    assert.match(res.answer, /checked (?:4 items\. 2 have printed numbers that disagree with each other \(C1, C2\)\. 1 needs a reader's judgement \(C3\)\. 1 is consistent|3 items\. 2 have printed numbers that disagree with each other \(C1, C2\)\. 1 needs a reader's judgement \(C3\)\. 1 could not be checked) \(R1\)\./, res.answer);
     const v = Object.fromEntries(report!.verdicts.map((x) => [x.claim_id, x]));
     assert.equal(v["C1"]!.status, "contradicted");
     assert.match(v["C1"]!.rationale, /chi2\(1\) = 2\.47 gives p = 0\.1160/);

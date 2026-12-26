@@ -224,8 +224,8 @@ export function paragraphsOf(text: string): Array<{ at: number; text: string }> 
 function quotedRange(evidence: string, paper: PaperDocument): { text: string; at: number; words: string } | null {
   const cited = citedSection(evidence, paper);
   if (!cited) return null;
-  // Over line breaks: a text read from a PDF has them inside sentences.
-  const all = splitSentences(cited.section.text);
+  // Over line breaks: a text read from a PDF has them inside sentences. A table's rows are its sentences.
+  const all = cited.section.kind === "table" ? cited.section.text.split(/\n{2,}/).map((row) => row.replace(/\s+/g, " ").trim()) : splitSentences(cited.section.text);
   const words = (from: number, to: number) => all.slice(from, to).join(" ");
   const quote = evidence.slice(cited.end);
   // The fullest reading the paper has: a full stop counts ("5 MHz." is not "5 MHz below"), and so does a

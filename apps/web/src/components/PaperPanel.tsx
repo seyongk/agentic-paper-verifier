@@ -429,7 +429,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                   {paragraphsOf(s.text).map((p) => {
                     const [from, to] = (marked?.span ?? [0, 0]).map((n) => Math.min(Math.max(n - p.at, 0), p.text.length)) as [number, number];
                     return (
-                      <p key={p.at} className="mt-1 text-[0.78125rem] leading-[1.1875rem] wrap-anywhere">
+                      <p key={p.at} className={cx("text-[0.78125rem] leading-[1.1875rem] wrap-anywhere", s.kind === "table" ? "border-t border-line py-1 tabular-nums first-of-type:border-0" : "mt-1")}>
                         {p.text.slice(0, from)}
                         {to > from && <mark className={cx("box-decoration-clone rounded-sm text-inherit", MARK)}>{p.text.slice(from, to)}</mark>}
                         {p.text.slice(to)}

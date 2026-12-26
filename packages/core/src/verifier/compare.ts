@@ -110,9 +110,12 @@ export function splitSentences(line: string): string[] {
   return out;
 }
 
+/** The paper without its tables: this comparison was measured on the text alone (docs/eval/code-vs-methods-v2.md). */
+const proseOf = (paper: PaperDocument) => paper.sections.filter((s) => s.kind !== "table");
+
 /** The usual line length of a text whose paragraphs are broken at the page's width, as a PDF gives it; 0 when every paragraph is one line. */
 function wrapWidth(paper: PaperDocument): number {
-  const lengths = paper.sections.flatMap((s) => s.text.split("\n").map((l) => l.trim().length)).filter(Boolean).sort((a, b) => a - b);
+  const lengths = proseOf(paper).flatMap((s) => s.text.split("\n").map((l) => l.trim().length)).filter(Boolean).sort((a, b) => a - b);
   const sum = (n: number[]) => n.reduce((a, b) => a + b, 0);
   return sum(lengths.filter((n) => n > 150)) < sum(lengths) * 0.2 ? lengths[Math.floor(lengths.length * 0.8)]! : 0;
 }
@@ -176,7 +179,7 @@ export function selectSentences(paper: PaperDocument): { kept: Sentence[]; left:
     const own = headingNumber(h);
     if (own && number && part === "off" && own !== number && !own.startsWith(`${number}.`)) part = "on";
   };
-  for (const s of paper.sections) {
+  for (const s of proseOf(paper)) {
     const front = s.heading === "Front matter";
     // Only a pasted text can hold headings its parser did not split at, so only there does a part run on into the next section.
     if (front) part = s.text.length > LONG_FRONT ? "on" : "front";
@@ -494,7 +497,7 @@ export function buildPack(paper: PaperDocument, marks = true): Pack {
     rows.push(`${s.id} ${s.text}`);
   }
   const prose = rows.join("\n");
-  const files = [...paper.sections.map((s) => s.text), ...lines.map((l) => l.text)].join("\n");
+  const files = [...proseOf(paper).map((s) => s.text), ...lines.map((l) => l.text)].join("\n");
   const numbers = new Set([...files.matchAll(/\d[\d,]*(?:\.\d+)?(?:e-?\d+)?|\.\d+/gi)].flatMap((m) => readings(m[0]).flat()));
   for (const w of files.toLowerCase().match(/[a-z]+/g) ?? []) if (COUNTS.includes(w)) numbers.add(COUNTS.indexOf(w));
   return { text: `<paper>\n${prose}\n</paper>\n\n<code>\n${code}\n</code>`, sentences: kept, left, lines, copyOf, numbers, tokens: Math.round(prose.length / 4.3 + code.length / 2.9) };

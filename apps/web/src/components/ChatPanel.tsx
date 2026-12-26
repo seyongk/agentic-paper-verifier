@@ -8,7 +8,7 @@ import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type Pa
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
-import { groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
+import { foldsToOneLine, groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { sampleQuestions } from "../lib/samples.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
@@ -382,9 +382,36 @@ export function ReportCard({ report, paper, origin, opener }: { report: Publishe
 }
 
 
-/** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it. */
+/** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it; closed to that sentence when they are many and all agree. */
 function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener; first: PublishedReport["verdicts"][number] | null }) {
   const id = useId();
+  const rows = (
+    <ul aria-labelledby={id}>
+      {group.map((v) => (
+        <li key={v.claim_id}>
+          <VerdictRow v={v} paper={paper} opener={opener} opened={v === first} grouped />
+        </li>
+      ))}
+    </ul>
+  );
+  if (foldsToOneLine(group))
+    return (
+      <li>
+        <details className="group/all">
+          <summary className="flex cursor-pointer list-none items-start gap-2 px-3 py-2 [&::-webkit-details-marker]:hidden">
+            <span className="mt-0.5 min-w-6 shrink-0 font-mono text-[0.6875rem] text-faint">{group[0]!.claim_id}</span>
+            <span id={id} className="min-w-0 flex-1 text-[0.78125rem] leading-[1.125rem] wrap-anywhere">
+              {group[0]!.claim}
+            </span>
+            <Badge tone="ok" className="shrink-0">
+              {countLabel(group.length, statusLabel(group[0]!))}
+            </Badge>
+            <ChevronDown className="mt-0.5 size-3.5 shrink-0 text-faint transition-transform group-open/all:rotate-180" aria-hidden />
+          </summary>
+          {rows}
+        </details>
+      </li>
+    );
   return (
     <li className="py-1">
       <p id={id} className="flex items-start gap-2 px-3 pt-1 text-[0.78125rem] leading-[1.125rem]">
@@ -392,13 +419,7 @@ function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport[
         <span className="flex-1">{group[0]!.claim}</span>
         <span className="mt-px shrink-0 pr-[1.375rem] font-mono text-[0.6875rem] text-faint">{group.length} results</span>
       </p>
-      <ul aria-labelledby={id}>
-        {group.map((v) => (
-          <li key={v.claim_id}>
-            <VerdictRow v={v} paper={paper} opener={opener} opened={v === first} grouped />
-          </li>
-        ))}
-      </ul>
+      {rows}
     </li>
   );
 }
