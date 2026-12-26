@@ -251,6 +251,9 @@ openalex = { title: "A completely different study of fish", publication_year: 20
   expect(!/retracted/.test(report.summary) && /neither this paper's first line nor its first two lines, so it was not applied/.test(report.summary), "title mismatch: summary does not claim retraction");
   const declined = await run(p, "Verify the key claims of this paper.", false);
   expect(!/looked up the DOI/.test(declined.report.summary) && /did not complete/.test(declined.report.summary), `declined lookup: summary does not claim it (${declined.report.summary})`);
+  const said = declined.report.verdicts.find((x: any) => x.claim_id === "R1")?.rationale;
+  // Until 2026-12-27 the row repeated the whole question of the dialog, with the action's description for models.
+  expect(said === "The public record was not looked up: the request to OpenAlex was declined.", `declined lookup: the row says so in a few words (${said})`);
 }
 
 // 11. The summary claims only what holds: a GRIM question is not "every number matches".

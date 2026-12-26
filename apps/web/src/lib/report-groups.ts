@@ -50,13 +50,18 @@ export function statusCounts(verdicts: readonly Verdict[]): { label: string; ton
   return [...counts.values()];
 }
 
+/** How the rule-based check starts the reason for a number whose tool call failed. */
+export const CHECK_FAILED = "The check could not run:";
+
 /** The report's result in a line, counted here: a model's title need not say it. Null for a report without verdicts. */
 export function headline(verdicts: readonly Verdict[]): string | null {
   const n = verdicts.length;
   if (!n) return null;
   const wrong = verdicts.filter((v) => v.status === "contradicted");
   const open = verdicts.filter((v) => v.status === "inconclusive" || v.status === "unverifiable").length;
-  const items = `${n} ${verdicts.some((v) => v.checks) ? "checked item" : "claim"}${n === 1 ? "" : "s"}`;
+  // Not "checked items" when some were not checked, such as after the visitor declined a call to another site.
+  const allRan = verdicts.every((v) => v.status !== "unverifiable" && !v.rationale.startsWith(CHECK_FAILED));
+  const items = `${n} ${verdicts.some((v) => v.checks) ? (allRan ? "checked item" : "item") : "claim"}${n === 1 ? "" : "s"}`;
   if (!wrong.length) return `No contradiction in ${items}${open ? `, ${open} left open` : ""}`;
   return `${wrong.length} of ${items} ${wrong.every((v) => v.checks) ? `${wrong.length === 1 ? "has" : "have"} numbers that disagree` : "contradicted"}`;
 }
