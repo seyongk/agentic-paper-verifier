@@ -121,7 +121,7 @@ coded-tool bundles runs them from `verifier-tools.js`.
    `retry-after-ms` or `Retry-After` where the provider exposes it to the browser, else
    0.5 s doubling, and not retrying when asked to wait over a minute, nor a 429 that names
    OpenRouter's daily quota, `free-models-per-day`); each retry is a `model.retrying` event. Unlike the SDKs, a stream that drops before its finish reason, holds an event that is not JSON,
-   or on OpenRouter does not answer within 120 s or then sends no byte for 60 s (it sends comment lines while a model thinks; other providers may be silent), is sent once more as a whole, with no retries of its own (at most
+   or on OpenRouter does not answer within 120 s or then sends no byte for 60 s (it sends comment lines while a model thinks; other providers may be silent; an answer that is no stream has 120 s for its body, and an error whose body takes over 60 s ends the tries), is sent once more as a whole, with no retries of its own (at most
    4 requests a step, 7 when the model also thinks too long, see [Turn settings](#turn-settings));
    the engine then discards the text it streamed and, if any had streamed, re-emits
    `model.started` for the step, so the page clears its live preview.
@@ -290,8 +290,10 @@ from each sentence to the code. Everything else is program code in
 | A step in the code that the paper does not describe; an unclear or uncertain finding | inconclusive |
 | A step in the paper that no code line does | unverifiable |
 
-A reading that failed, or stopped at the model's output limit, is named in the answer and in the
-report's summary, with what can be missing because of it. So are rows that could not be read.
+A reading that gave no usable row, or stopped at the model's output limit, is named in the answer
+and in the report's summary, with what can be missing because of it. So are rows that could not be
+read. For a step called "not in the paper", both show one sentence that may cover it, when the
+other reading paired one with that line or one names the same method; it is a pointer, not evidence.
 
 The checks prove that a quotation and a line number are real, not that the model read them
 correctly. Tables, figures and supplements are not in the paper's text, so differences that only

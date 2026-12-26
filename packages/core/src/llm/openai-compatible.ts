@@ -373,14 +373,29 @@ export class OpenAICompatibleRouter implements LlmRouter {
     const giveUp = new AbortController();
     const requestSignal = AbortSignal.any([signal, giveUp.signal]);
     let res: Response;
+    /** The body of an error, or of an answer that is no stream. */
+    let whole: string | undefined;
     // Retries happen before any of the answer is read, so nothing is yielded twice.
     for (let retry = 0; ; retry++) {
       let wait: number | null;
       let reason: string;
-      const headClock = openRouter ? setTimeout(() => giveUp.abort(), HEAD_MS) : undefined;
+      const giveUpAfter = (ms: number) => (openRouter ? setTimeout(() => giveUp.abort(), ms) : undefined);
+      let headClock = giveUpAfter(HEAD_MS);
       try {
         res = await this.doFetch(url, { method: "POST", headers, body: JSON.stringify(body), signal: requestSignal, credentials: "omit", referrerPolicy: "no-referrer" });
+        clearTimeout(headClock);
+        const isStream = res.ok && res.body !== null && (res.headers.get("content-type") ?? "").includes("text/event-stream");
+        if (isStream) whole = undefined;
+        else {
+          // A body has a time of its own: one that ends in it is read as it stands, however late the headers came.
+          headClock = giveUpAfter(res.ok ? HEAD_MS : STALL_MS);
+          whole = await res.text().catch((err: unknown) => {
+            if (signal.aborted || res.ok) throw err;
+            return "";
+          });
+        }
       } catch (err) {
+        clearTimeout(headClock);
         if (signal.aborted) throw signal.reason ?? err;
         if (giveUp.signal.aborted) throw new StreamDropped(`The AI provider at ${host} did not answer within ${HEAD_MS / 1000} s.`);
         reason = `Could not reach the AI provider at ${host}. It may not allow browser calls (CORS) or the network is down.`;
@@ -393,10 +408,10 @@ export class OpenAICompatibleRouter implements LlmRouter {
         clearTimeout(headClock);
       }
       if (res.ok) break;
-      const text = await res.text().catch(() => "");
-      if (signal.aborted) throw signal.reason;
+      const text = whole ?? "";
       reason = providerMessage(res.status, host, text);
-      wait = retry < maxRetries && shouldRetry(res, text) ? retryWait(res, retry) : null;
+      // An error whose body never ended can hold the reason not to try again, such as the daily quota.
+      wait = retry < maxRetries && !giveUp.signal.aborted && shouldRetry(res, text) ? retryWait(res, retry) : null;
       if (wait === null) throw new RuntimeError(res.status === 401 || res.status === 403 ? "missing_key" : "model_error", reason, this.origin);
       yield { type: "retry", attempt: retry + 1, of: MAX_RETRIES, delayMs: Math.round(wait), reason };
       await sleep(wait, signal);
@@ -410,10 +425,14 @@ export class OpenAICompatibleRouter implements LlmRouter {
     const unfinished = (detail: string) =>
       new RuntimeError("model_error", `The answer from the AI provider at ${host} ended before the model finished (${detail}), so it was not used. Try again.`, this.origin);
     let usage: { inputTokens?: number; outputTokens?: number } | undefined;
-    const contentType = res.headers.get("content-type") ?? "";
 
-    if (!contentType.includes("text/event-stream") || !res.body) {
-      const json = (await res.json()) as { choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>; error?: unknown };
+    if (whole !== undefined || !res.body) {
+      let json: { choices?: Array<{ message?: { content?: string | null; tool_calls?: ToolCallDelta[] }; finish_reason?: unknown }>; error?: unknown };
+      try {
+        json = JSON.parse(whole ?? "");
+      } catch {
+        throw unfinished("it is not in the form of a model's answer");
+      }
       if (json.error) throw new RuntimeError("model_error", `The AI provider at ${host} reported: ${errorText(json.error)}`, this.origin);
       const choice = json.choices?.[0];
       const reason = finishReasonOf(choice?.finish_reason);

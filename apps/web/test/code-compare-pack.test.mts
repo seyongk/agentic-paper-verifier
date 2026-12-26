@@ -171,6 +171,7 @@ test("code that does not run is a comment and never marked", () => {
   assert.deepEqual(comments("% ttest(a)\n%{\nttest(b)\n%}\nx = 1;", "a.m"), [1, 2, 3, 4]);
   assert.deepEqual(comments("* regress y x\n/* old\nlogit y x\n*/\nregress y x // logit", "a.do"), [1, 2, 3, 4]);
   assert.deepEqual(comments("* old analysis\nx = log(x);\ny = a\n* b;\nz = 2;", "a.sas"), [1, 2], "a comment of SAS ends at its semicolon");
+  assert.deepEqual(comments("* Old analysis\nT-TEST GROUPS=town\n  /VARIABLES=mass.\nCOMPUTE x = a\n  * b.\n\n* no period\n\nFREQUENCIES x.\n* one line.\nMEANS x.", "a.sps"), [1, 2, 3, 7, 10], "a comment of SPSS ends at a line that ends with a period, or at an empty one");
   assert.deepEqual(comments("---\ntitle: x\n---\nWe drop rt > 3 (see below.\n```{r, eval=FALSE}\nt.test(a)\n```\n```{r}\nlm(y ~ x)\n```", "a.Rmd"), [1, 2, 3, 4, 5, 6, 7, 8, 10], "prose and chunks that are not run");
   assert.deepEqual(comments("```{r}\n#| label: old\n#| eval: false\nwilcox.test(a)\n```\n```{r}\n#| echo: false\nt.test(a)\n```", "a.qmd"), [1, 2, 3, 4, 5, 6, 7, 9], "a chunk switched off by an option line");
   assert.equal(codeLines(withCode({ "a.R": "x <- 1 # log(x)" }))[0]!.marked, false, "a comment after the code does not mark it");
