@@ -18,10 +18,11 @@ import { DEMO_PAPER } from "../demo/paper.ts";
 import { CALLER_MARKER } from "../demo/script.ts";
 import { NETWORK_NAME, type Session } from "../session.ts";
 import { InteropChecks, type CheckState } from "./InteropChecks.tsx";
+import { SiteOverview } from "./SiteOverview.tsx";
 import { Badge, Button, JsonView, cx } from "./ui.tsx";
 
-type Tab = "manifest" | "network" | "links" | "simulator" | "interop";
-type FileTab = Exclude<Tab, "simulator" | "interop">;
+type Tab = "overview" | "manifest" | "network" | "links" | "simulator" | "interop";
+type FileTab = Exclude<Tab, "overview" | "simulator" | "interop">;
 
 interface FileView {
   url: string;
@@ -74,7 +75,7 @@ function peerOf(link: string | undefined): { host: string; name: string } | null
 }
 
 export function Inspector({ session, onClose, probe = null, specChecks = false }: { session: Session; onClose: () => void; probe?: string | null; specChecks?: boolean }) {
-  const [tab, setTab] = useState<Tab>(probe ? "simulator" : specChecks ? "interop" : "manifest");
+  const [tab, setTab] = useState<Tab>(probe ? "simulator" : specChecks ? "interop" : "overview");
   const [files, setFiles] = useState<Partial<Record<FileTab, FileView>>>({});
   const [checks, setChecks] = useState<Record<string, CheckState>>({});
 
@@ -102,13 +103,14 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
   }, [onClose]);
 
   const tabs: Array<[Tab, string]> = [
+    ["overview", "Overview"],
     ["manifest", "agent-manifest.json"],
     ["network", "paper_verifier.network.json"],
     ["links", "links.json"],
     ["simulator", "Call simulator"],
     ["interop", "Spec checks"],
   ];
-  const file = tab === "simulator" || tab === "interop" ? null : files[tab];
+  const file = tab === "overview" || tab === "simulator" || tab === "interop" ? null : files[tab];
   const partner = peerOf(session.userLinks["methods_critic"] ?? session.network?.links["methods_critic"]);
   // Without a key the scripted model only verifies the sample paper, so the flow buttons would do nothing else.
   const canAsk = !session.running && session.network !== null && (session.mode === "live" || session.paper?.id === DEMO_PAPER.id);
@@ -136,14 +138,16 @@ export function Inspector({ session, onClose, probe = null, specChecks = false }
               key={t}
               type="button"
               onClick={() => setTab(t)}
-              className={cx("rounded-md px-2.5 py-1 text-[0.75rem] whitespace-nowrap", t === "simulator" || t === "interop" ? "" : "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
+              className={cx("rounded-md px-2.5 py-1 text-[0.75rem] whitespace-nowrap", label.endsWith(".json") && "font-mono", tab === t ? "bg-accent-soft text-accent" : "text-muted hover:bg-surface-2")}
             >
               {label}
             </button>
           ))}
         </nav>
         <div className="min-h-0 flex-1 overflow-y-auto p-4">
-          {tab === "simulator" ? (
+          {tab === "overview" && session.site && session.network ? (
+            <SiteOverview manifest={session.site.manifest} network={session.network} onTry={() => setTab("simulator")} />
+          ) : tab === "simulator" ? (
             <Simulator session={session} onClose={onClose} initialProbe={probe} />
           ) : tab === "interop" ? (
             <InteropChecks
@@ -233,7 +237,7 @@ function Simulator({ session, onClose, initialProbe }: { session: Session; onClo
           <PhoneIncoming className="size-4 text-peer" aria-hidden /> Be called by another site
         </h3>
         <p className="mt-1 text-[0.78125rem] leading-[1.1875rem] text-muted">
-          Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents on the visitor's own model. Our website tools stay on our site; the statistics checks come along as a sandboxed coded-tool bundle.
+          Any agentic site can use this network by listing its address as a tool. Its visitor's browser then loads our published files and runs our agents there, on that site's runtime and model. Our website tools stay on our site; the statistics checks come along as a sandboxed coded-tool bundle.
         </p>
         <JsonView value={{ tools: [ownUrl] }} className="mt-2 rounded-lg border border-line bg-surface-2 p-2.5" />
         <div className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-2">

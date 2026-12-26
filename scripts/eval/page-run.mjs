@@ -111,7 +111,7 @@ async function ask(dir) {
   let late = false;
   while (await stop.count()) {
     const dialog = page.locator("dialog[open]");
-    if (await dialog.count()) await dialog.getByRole("button", { name: "Allow once", exact: true }).click().catch(() => {});
+    if (await dialog.count()) await dialog.getByRole("button", { name: /^Allow( once)?$/ }).click().catch(() => {});
     if (!late && seconds() - sent > Number(opt["max-seconds"])) {
       late = true;
       await stop.first().click().catch(() => {});

@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -16,7 +16,7 @@ import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveChec
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
-import { Badge, Button, Panel, cx } from "./ui.tsx";
+import { Badge, Button, CopyText, Panel, cx } from "./ui.tsx";
 
 function Spans({ parts }: { parts: Inline[] }) {
   return parts.map((p, i) => (p.kind === "bold" ? <strong key={i} className="font-semibold">{p.text}</strong> : p.kind === "code" ? <code key={i} className="rounded bg-surface px-1 font-mono text-[0.75rem]">{p.text}</code> : p.text));
@@ -605,27 +605,5 @@ function EvidenceList({ evidence, paper, opener }: { evidence: string[]; paper: 
         );
       })}
     </ul>
-  );
-}
-
-/** Copies a text to take elsewhere: the whole report, or a neutral question for a reader who wants to write to the authors. */
-function CopyText({ label, text }: { label: string; text: () => string }) {
-  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
-  const copy = async () => {
-    try {
-      await navigator.clipboard.writeText(text()); // undefined outside a secure context
-      setState("copied");
-    } catch {
-      setState("failed");
-    }
-  };
-  return (
-    <div>
-      <Button size="sm" onClick={() => void copy()}>
-        {state === "copied" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
-        <span aria-live="polite">{state === "copied" ? "Copied" : label}</span>
-      </Button>
-      {state === "failed" && <p tabIndex={0} className="mt-1.5 max-h-48 overflow-y-auto rounded bg-surface-2 p-2 text-[0.71875rem] whitespace-pre-wrap select-all">{text()}</p>}
-    </div>
   );
 }

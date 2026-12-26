@@ -1,4 +1,5 @@
-import type { ButtonHTMLAttributes, ReactNode, Ref } from "react";
+import { useState, type ButtonHTMLAttributes, type ReactNode, type Ref } from "react";
+import { Check, Copy } from "lucide-react";
 import type { Tone } from "../lib/trace.ts";
 import { jsonParts } from "../lib/json-highlight.ts";
 
@@ -76,5 +77,27 @@ export function JsonView({ value, className }: { value: unknown; className?: str
         );
       })}
     </pre>
+  );
+}
+
+/** Copies a text to take elsewhere: the whole report, a neutral question for a reader who wants to write to the authors, or this site's address for another site's network. */
+export function CopyText({ label, text }: { label: string; text: () => string }) {
+  const [state, setState] = useState<"idle" | "copied" | "failed">("idle");
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(text()); // undefined outside a secure context
+      setState("copied");
+    } catch {
+      setState("failed");
+    }
+  };
+  return (
+    <div>
+      <Button size="sm" onClick={() => void copy()}>
+        {state === "copied" ? <Check className="size-3.5" aria-hidden /> : <Copy className="size-3.5" aria-hidden />}
+        <span aria-live="polite">{state === "copied" ? "Copied" : label}</span>
+      </Button>
+      {state === "failed" && <p tabIndex={0} className="mt-1.5 max-h-48 overflow-y-auto rounded bg-surface-2 p-2 text-[0.71875rem] whitespace-pre-wrap select-all">{text()}</p>}
+    </div>
   );
 }
