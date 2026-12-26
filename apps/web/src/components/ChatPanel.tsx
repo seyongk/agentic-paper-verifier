@@ -7,7 +7,7 @@ import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type Pa
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
-import { groupVerdicts } from "../lib/report-groups.ts";
+import { groupVerdicts, problemsFirst } from "../lib/report-groups.ts";
 import { sampleQuestions } from "../lib/samples.ts";
 import { countLabel, humanize, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -40,7 +40,8 @@ function Prose({ text, className }: { text: string; className?: string }) {
   );
 }
 
-const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { supported: "ok", contradicted: "bad", inconclusive: "warn", unverifiable: "muted" };
+/** In the order the report's counts are shown, which is that of its rows. */
+const STATUS_TONE: Record<ReportStatus, "ok" | "bad" | "warn" | "muted"> = { contradicted: "bad", inconclusive: "warn", unverifiable: "muted", supported: "ok" };
 
 /** A verdict that names the numbers it checks (`checks`) is about whether they agree with each other,
  *  not about the sentence's conclusion: "Gender did not differ, χ2(1) = 2.47, p = .125" can hold
@@ -134,15 +135,24 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
             </div>
             {session.paper?.id === DEMO_PAPER.id && (
               // The sample paper is made up; one click away, the same agents check published numbers without a key.
-              <button type="button" onClick={() => session.setPaper(REAL_PAPER)} disabled={running} className="mt-2.5 inline-flex items-center gap-1.5 text-[12px] text-accent hover:underline disabled:opacity-50">
-                <ScrollText className="size-3.5" aria-hidden /> Or check a real published paper, no key needed
+              <button
+                type="button"
+                onClick={() => session.setPaper(REAL_PAPER)}
+                disabled={running}
+                className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
+              >
+                <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
+                <span className="flex-1">
+                  <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
+                  <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
+                </span>
               </button>
             )}
           </div>
         )}
         {chat.map((m) =>
           m.role === "user" ? (
-            <div key={m.id} className="ml-8">
+            <div key={m.id} className="ml-auto w-fit max-w-[85%]">
               {m.note && <p className="mb-1 text-right text-[11px] text-peer">{m.note}</p>}
               <div className="rounded-xl rounded-br-sm bg-accent px-3 py-2 text-[13px] leading-5 wrap-break-word text-accent-fg">{m.text}</div>
             </div>
@@ -242,6 +252,7 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
       const label = statusLabel(v);
       counts.set(label, { tone: STATUS_TONE[s], n: (counts.get(label)?.n ?? 0) + 1 });
     }
+  const { groups, first } = problemsFirst(groupVerdicts(report.verdicts));
   const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
     <article className="overflow-hidden rounded-xl border border-line bg-surface">
@@ -264,13 +275,13 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
         )}
       </header>
       <ul className="divide-y divide-line">
-        {groupVerdicts(report.verdicts).map((g) =>
+        {groups.map((g) =>
           g.length === 1 ? (
             <li key={g[0]!.claim_id}>
-              <VerdictRow v={g[0]!} paper={paper} opener={opener} />
+              <VerdictRow v={g[0]!} paper={paper} opener={opener} opened={g[0] === first} />
             </li>
           ) : (
-            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} opener={opener} />
+            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} opener={opener} first={first} />
           ),
         )}
       </ul>
@@ -280,7 +291,7 @@ export function ReportCard({ report, paper, opener }: { report: PublishedReport;
 
 
 /** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it. */
-function VerdictGroup({ group, paper, opener }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener }) {
+function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener; first: PublishedReport["verdicts"][number] | null }) {
   const id = useId();
   return (
     <li className="py-1">
@@ -292,7 +303,7 @@ function VerdictGroup({ group, paper, opener }: { group: PublishedReport["verdic
       <ul aria-labelledby={id}>
         {group.map((v) => (
           <li key={v.claim_id}>
-            <VerdictRow v={v} paper={paper} opener={opener} grouped />
+            <VerdictRow v={v} paper={paper} opener={opener} opened={v === first} grouped />
           </li>
         ))}
       </ul>
@@ -300,17 +311,19 @@ function VerdictGroup({ group, paper, opener }: { group: PublishedReport["verdic
   );
 }
 
-/** One verdict, closed to its claim and status; open, its rationale and evidence. Under a shared
- *  claim sentence (`grouped`) the row names the check instead of repeating the sentence. */
-function VerdictRow({ v, paper, opener, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; grouped?: boolean }) {
+/** One verdict, closed to its claim, its status and, unless it is supported, the start of what was
+ *  found; open, its whole rationale and evidence. `opened` is how the row starts; the visitor's own
+ *  click decides after that. Under a shared claim sentence (`grouped`) the row names the check
+ *  instead of repeating the sentence. */
+function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; opened: boolean; grouped?: boolean }) {
   const plain = plainMeaning(v);
   const question = authorQuestion(v, paper);
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
   return (
-    <details className={cx("group px-3", grouped ? "py-1" : "py-2")}>
+    <details open={opened} className={cx("group px-3", grouped ? "py-1" : "py-2")}>
       <summary className="flex cursor-pointer list-none items-start gap-2 [&::-webkit-details-marker]:hidden">
         <span className="mt-0.5 min-w-6 shrink-0 font-mono text-[11px] text-faint">{v.claim_id}</span>
-        <span className="flex-1 text-[12.5px] leading-[18px]">
+        <span className="min-w-0 flex-1 text-[12.5px] leading-[18px] wrap-anywhere">
           {grouped ? (
             <span className="block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">{v.checks ? `checks ${v.checks}` : v.claim_id}</span>
           ) : (
@@ -319,7 +332,11 @@ function VerdictRow({ v, paper, opener, grouped = false }: { v: PublishedReport[
               {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[11px] text-muted">checks {v.checks}</span>}
             </>
           )}
-          {plain && <span className="mt-1 block text-[12px] leading-[17px] text-muted">{plain}</span>}
+          {plain ? (
+            <span className="mt-1 block text-[12px] leading-[17px] text-muted">{plain}</span>
+          ) : (
+            v.status !== "supported" && <span className="mt-0.5 line-clamp-2 text-[12px] leading-[17px] text-muted group-open:hidden">{v.rationale}</span>
+          )}
         </span>
         {unquoted && (
           <span className="mt-0.5 inline-flex shrink-0 items-center gap-1 text-[10.5px] text-warn">

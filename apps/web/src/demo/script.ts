@@ -123,11 +123,13 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
   }
   const by = (s: string) => parsed.filter((f) => f.status === s).map((f) => f.claim_id);
   const contradicted = by("contradicted");
+  const noNumber = by("inconclusive").filter((c) => c !== "C7");
   return {
     text:
       `I checked ${parsed.length} claims in “${DEMO_PAPER.title.split(":")[0]}”. ` +
-      `${contradicted.length} are contradicted by the paper's own numbers or code (${contradicted.join(", ")}): the primary p value is the one-tailed value although the paper says two-tailed, the digit-span interaction is not significant once recomputed (p ≈ .058), the reported mean age is arithmetically impossible for n = 30, and 73.2% is not 41 of 60. ` +
-      `${by("supported").length} claim is internally consistent (${by("supported").join(", ")}), the causal claim is inconclusive given a waiting-list control (${by("inconclusive").join(", ")}), and the preregistration cannot be verified (${by("unverifiable").join(", ")}). ` +
+      `${contradicted.length} are contradicted by the paper's own numbers or code (${contradicted.join(", ")})${contradicted.includes("C1") ? "; C1 is the headline result, whose p value is one-tailed although the paper says two-tailed" : ""}. ` +
+      `${by("supported").length} claim is internally consistent (${by("supported").join(", ")}), the causal claim is inconclusive given a waiting-list control (C7), and the preregistration cannot be verified (${by("unverifiable").join(", ")}). ` +
+      (noNumber.length ? `The statistics tool gave no result for ${noNumber.join(", ")}. ` : "") +
       `The full report with evidence is on the page.`,
   };
 }
@@ -143,6 +145,9 @@ function extractor(req: ModelRequest): ScriptedTurn {
   }
   return { text: JSON.stringify(CLAIMS, null, 2) };
 }
+
+/** Starts the rationale of a claim whose check failed. */
+const NO_NUMBER = "The statistics tool gave no result";
 
 function verifier(req: ModelRequest): ScriptedTurn {
   const { input, after } = turnMessages(req);
@@ -193,13 +198,14 @@ function verifier(req: ModelRequest): ScriptedTurn {
   const oneTailedLine = lineOf('alternative="greater"');
   const cutoffLine = lineOf("cutoff=2.0");
   const recordFound = field(record?.data ?? null, "found");
+  const misreported = !!c1?.ok && field(c1.data, "consistent") === false && !!c2?.ok && field(c2.data, "decisionError") === true;
 
   const findings = [
     {
       claim_id: "C1",
       status: c1?.ok && field(c1.data, "consistent") === false ? "contradicted" : "inconclusive",
       rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
-      evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`],
+      evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: “Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05).”"],
     },
     {
       claim_id: "C2",
@@ -236,8 +242,8 @@ function verifier(req: ModelRequest): ScriptedTurn {
     {
       claim_id: "C7",
       status: "inconclusive",
-      rationale: "A waiting-list control with no activity cannot separate the training from expectancy or engagement effects, and the primary tests behind the claim are misreported (C1, C2).",
-      evidence: ["Methods: “the control group was placed on a waiting list and received no activity”", "C1 and C2 findings"],
+      rationale: `A waiting-list control with no activity cannot separate the training from expectancy or engagement effects${misreported ? ", and the primary tests behind the claim are misreported (C1, C2)" : ""}.`,
+      evidence: ["Methods: “the control group was placed on a waiting list and received no activity”", ...(misreported ? ["C1 and C2 findings"] : [])],
     },
     {
       claim_id: "C8",
@@ -251,7 +257,12 @@ function verifier(req: ModelRequest): ScriptedTurn {
       evidence: ["Data and code availability: “The preregistration and data are available from the authors on request.”", record?.ok ? `lookup_scholarly_record: found = ${String(recordFound)}` : "lookup_scholarly_record: not run"],
     },
   ];
-  return { text: JSON.stringify(findings, null, 2) };
+  // Without its number a claim keeps none of the words above, which are written for the number.
+  const checks: Record<string, typeof c1> = { C1: c1, C2: c2, C3: c3, C4: c4, C5: c5 };
+  const said = findings.map((f) =>
+    f.claim_id in checks && !checks[f.claim_id]?.ok ? { ...f, status: "inconclusive", rationale: `${NO_NUMBER} for this claim, so its numbers were not recomputed.`, evidence: ["The statistics tool: no result"] } : f,
+  );
+  return { text: JSON.stringify(said, null, 2) };
 }
 
 function synthesis(req: ModelRequest): ScriptedTurn {
@@ -278,8 +289,9 @@ function synthesis(req: ModelRequest): ScriptedTurn {
         name: "website_publish_report",
         arguments: {
           title: `Verification report: ${DEMO_PAPER.title.split(":")[0]}`,
-          summary:
-            "The headline result does not hold as reported: the primary p value comes from an undisclosed one-tailed test, and the digit-span interaction is not significant when recomputed. Sample descriptions contain arithmetic errors (an impossible mean age and a wrong percentage), and the analysis code contradicts the stated exclusion rule. The causal claim is not supported by a waiting-list design, and the preregistration cannot be verified.",
+          summary: findings.some((f) => f.rationale.startsWith(NO_NUMBER))
+            ? "Some numbers could not be recomputed in this run; the verdicts say which."
+            : "The headline result does not hold as reported: the primary p value comes from an undisclosed one-tailed test, and the digit-span interaction is not significant when recomputed. Sample descriptions contain arithmetic errors (an impossible mean age and a wrong percentage), and the analysis code contradicts the stated exclusion rule. The causal claim is not supported by a waiting-list design, and the preregistration cannot be verified.",
           verdicts: findings.map((f) => ({ claim_id: f.claim_id, claim: text.get(f.claim_id) ?? f.claim_id, status: f.status, rationale: f.rationale, evidence: f.evidence })),
         },
       },

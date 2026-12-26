@@ -1,4 +1,5 @@
-import type { PublishedReport } from "@apv/core/verifier";
+import type { PublishedReport, ReportStatus } from "@apv/core/verifier";
+import { keepsSignificance, plainMeaning } from "./plain.ts";
 
 type Verdict = PublishedReport["verdicts"][number];
 
@@ -16,4 +17,16 @@ export function groupVerdicts(verdicts: readonly Verdict[]): Verdict[][] {
     else groups.set(key, [v]);
   }
   return [...groups.values()];
+}
+
+const RANK: Record<ReportStatus, number> = { contradicted: 0, inconclusive: 2, unverifiable: 3, supported: 4 };
+/** How early a reader should see a verdict; a mismatch that leaves significance as printed comes after the others. */
+const rank = (v: Verdict) => (v.status === "contradicted" && keepsSignificance(plainMeaning(v)) ? 1 : RANK[v.status]);
+
+/** The groups, and the verdicts in each, with problems before what holds and otherwise in the order
+ *  given; `first` is the verdict to show opened, null when every verdict is supported. */
+export function problemsFirst(groups: readonly Verdict[][]): { groups: Verdict[][]; first: Verdict | null } {
+  const sorted = groups.map((g) => [...g].sort((a, b) => rank(a) - rank(b))).sort((a, b) => rank(a[0]!) - rank(b[0]!));
+  const first = sorted[0]?.[0];
+  return { groups: sorted, first: first && first.status !== "supported" ? first : null };
 }
