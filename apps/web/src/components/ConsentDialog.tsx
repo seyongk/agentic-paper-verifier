@@ -6,15 +6,20 @@ import { humanize } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { Button, JsonView } from "./ui.tsx";
 
-const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: string }> = {
-  peer_network: { title: "Load an agent network from another site?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}. That site gets no key and no private context. If it shares tools of its own, they run on its page in a hidden frame, and its agents can send that page the request below." },
+const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: string; how?: string }> = {
+  peer_network: {
+    title: "Load an agent network from another site?",
+    icon: Network,
+    body: "That site can receive this request. It gets no key and no private context.",
+    how: "Its published files are fetched, checked, and run here in your browser {runs}. If it shares tools of its own, they run on its page in a hidden frame, on input its agents write from the request above.",
+  },
   mcp_discovery: { title: "Connect to an MCP server?", icon: Plug, body: "The server is asked which tools it offers." },
   mcp_call: { title: "Call a tool on an MCP server?", icon: Plug, body: "The arguments below are sent to that server." },
   third_party_fetch: { title: "Contact a third-party service?", icon: Globe2, body: "This page's tool sends the request below to that service." },
   action_confirm: { title: "Confirm this action?", icon: ShieldAlert, body: "This action cannot be undone." },
 };
 
-const SELF_AS_PEER = { title: "Load this site's agent network as a caller would?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}, the way another site's page would run them." };
+const SELF_AS_PEER: (typeof COPY)[ConsentKind] = { title: "Load this site's agent network as a caller would?", icon: Network, body: "Its published files are fetched, checked, and run here in your browser {runs}, the way another site's page would run them." };
 
 /**
  * The runtime asks before contacting another origin and before irreversible actions. A
@@ -40,6 +45,7 @@ export function ConsentDialog({ session }: { session: Session }) {
   // What the other site's agents, and through them its shared tools, will read.
   const { request: sent, ...rest } = (request.kind === "peer_network" ? (request.detail ?? {}) : {}) as { request?: unknown };
   const detail = typeof sent === "string" ? rest : request.detail;
+  const told = (text: string) => text.replace("{runs}", runsOn(session.runMode));
   const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
 
   return (
@@ -69,17 +75,18 @@ export function ConsentDialog({ session }: { session: Session }) {
         <div className="mt-4 rounded-xl border border-line bg-surface-2 p-3">
           <div className="text-[0.6875rem] font-medium tracking-wide text-muted uppercase">{sameOrigin ? "This site" : "Destination"}</div>
           <div className="mt-0.5 font-mono text-[0.8125rem] break-all text-peer">{request.origin}</div>
-          <p className="mt-2 text-[0.75rem] leading-[1.125rem] text-muted">{copy.body.replace("{runs}", runsOn(session.runMode))}</p>
           {typeof sent === "string" && (
             <>
               <div className="mt-2.5 text-[0.6875rem] font-medium tracking-wide text-muted uppercase">Request</div>
               <p className="mt-0.5 max-h-28 overflow-y-auto text-[0.78125rem] leading-[1.125rem] whitespace-pre-wrap">{sent}</p>
             </>
           )}
-          {detail !== undefined && (
+          <p className="mt-2.5 text-[0.75rem] leading-[1.125rem] text-muted">{told(copy.body)}</p>
+          {(copy.how || detail !== undefined) && (
             <details className="mt-2">
-              <summary className="cursor-pointer text-[0.75rem] text-muted">Details</summary>
-              <JsonView value={detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />
+              <summary className="cursor-pointer text-[0.75rem] text-muted">{copy.how ? "How it runs" : "Details"}</summary>
+              {copy.how && <p className="mt-1 text-[0.75rem] leading-[1.125rem] text-muted">{told(copy.how)}</p>}
+              {detail !== undefined && <JsonView value={detail} className="mt-1 max-h-40 rounded-md bg-surface p-2" />}
             </details>
           )}
         </div>

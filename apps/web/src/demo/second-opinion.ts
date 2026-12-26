@@ -68,7 +68,9 @@ function lead(req: ModelRequest, input: string, paper: PaperDocument): ScriptedT
         ? "You declined, so I did not ask Replication Desk, and nothing was sent to its site."
         : `I could not ask Replication Desk: ${reason(desk) || "the call failed."}`;
   const both = asked ? agreedP(asked, own, desk) : null;
-  return { text: `${asked && both ? `**Both sites get p = ${both} from this test result; the paper prints p ${asked.comparator} ${asked.reportedP}.**\n\n` : ""}**This page:** ${own}\n\n${theirs}` };
+  // The arithmetic is shared; what else the sentence prints is this page's own reading.
+  const beside = own.includes(LAMBDA_FITS_P) ? " This page also checked the Wilks’ Λ in the same sentence: it fits the printed p, so the F, not the p, may be the misprint." : "";
+  return { text: `${asked && both ? `**Both sites get p = ${both} from this test result; the paper prints p ${asked.comparator} ${asked.reportedP}.**${beside}\n\n` : ""}**This page:** ${own}\n\n${theirs}` };
 }
 
 /**
