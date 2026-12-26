@@ -151,6 +151,8 @@ The papers, in the order of the draw: PMC13806487, PMC13714391, PMC13775641, PMC
 
 ## Changes after the first run
 
+The public site has moved on since this test: after commit `4133445dac28` the program part was corrected for thousands in a description and SPSS comments. Scoring the stored answers of the 12 runs again with that program gives the same totals. The agents, their instructions and the model settings are unchanged. What follows is about the test itself.
+
 The system, the material, the key and the scoring program did not change. Two audits by fresh AI sessions, one that recomputed every number from the raw files and one that compared what we did with the protocol, confirmed the numbers above and found the following. The sections above "Result" stand as they were committed before the first run.
 
 Where we departed from the protocol, all of it before the first run:

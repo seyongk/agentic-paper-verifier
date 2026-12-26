@@ -400,6 +400,23 @@ test("a line number past the end of the files makes a row uncertain, also when t
   assert.deepEqual(doubts("a t test is run on 312 moths"), []);
 });
 
+test("the zeros of a thousand are no numbers of their own", () => {
+  const pack = buildPack({ ...PAPER, ...parsePlainTextPaper("Methods\nWe drew 3,000 samples of the moths and compared the towns with a Wilcoxon test."), code: [{ path: "a.R", content: "t.test(mass ~ town)" }] });
+  const doubts = (note: string) => checkRow(row(`A1 | t.test(mass | S1 | a Wilcoxon test | ${note} | DIFFERENT`), pack)!.doubts;
+  assert.match(doubts("the threshold is 0 in the code")[0]!, /names a number/);
+  assert.match(doubts("the code draws 2,000 samples")[0]!, /names a number/);
+  assert.deepEqual([doubts("the paper draws 3,000 samples"), doubts("the paper draws 3000 samples")], [[], []]);
+});
+
+test("the report names the sentence that may cover a step, as the answer does", () => {
+  const { answer, report } = compareTexts(BOTH, PACK);
+  const near = "A sentence that may cover it, Introduction: “Earlier work compared towns with a Pearson correlation of mass and wing length.”";
+  assert.ok(answer.includes(near));
+  const card = report.verdicts.find((v) => v.claim.startsWith("Step in the code: cor.test"))!;
+  assert.equal(card.rationale, `a correlation that no sentence states. ${near}`);
+  assert.ok(card.evidence.every((e) => !e.includes("Pearson")), "it is a pointer, not evidence");
+});
+
 test("a file extension that every object has as a key is no language", () => {
   for (const path of ["analysis.constructor", "analysis.valueOf"]) assert.match(buildPack({ ...PAPER, code: [{ path, content: "x = 1" }] }).text, /A1 x = 1/);
 });
@@ -484,9 +501,12 @@ test("what a reader marks as small is listed apart, and only when no reader disa
 test("a reading that is missing or empty is said, not taken for agreement", () => {
   const one = compareTexts({ code_to_paper: BOTH.code_to_paper, paper_to_code: "I found no differences." }, PACK);
   assert.deepEqual(one.missing, ["paper_to_code"]);
-  assert.match(one.answer, /The reading from the paper to the code did not finish/);
-  assert.match(one.report.summary, /did not finish/);
-  assert.match(compareTexts({ paper_to_code: BOTH.paper_to_code }, PACK).answer, /The reading from the code to the paper did not finish/);
+  assert.match(one.answer, /The reading from the paper to the code gave no result that could be used/);
+  assert.match(one.report.summary, /gave no result that could be used/);
+  assert.match(compareTexts({ paper_to_code: BOTH.paper_to_code }, PACK).answer, /The reading from the code to the paper gave no result that could be used/);
+  const unread = compareTexts({ ...BOTH, paper_to_code: "S99 | A99 | DIFFERENT\nS98 | A98 | DIFFERENT" }, PACK).answer;
+  assert.match(unread, /paper to the code gave no result that could be used/);
+  assert.match(unread, /2 rows of the readings were left out/);
 });
 
 /** A paper whose lines and sentences are hard to quote: long, with backticks, dots, superscripts, no spaces, or few letters. */
@@ -596,7 +616,7 @@ test("one reading is reported as one, none as no result", async () => {
   const none = await one.run("report_code_comparison");
   assert.deepEqual([none.outcome, none.final, one.reports.length], ["failed", undefined, 0]);
   await one.run("check_code_rows", { direction: "code_to_paper", rows: BOTH.code_to_paper });
-  assert.match(String((await one.run("report_code_comparison")).data), /The reading from the paper to the code did not finish/);
+  assert.match(String((await one.run("report_code_comparison")).data), /The reading from the paper to the code gave no result that could be used/);
 });
 
 test("without a paper or without code there is nothing to compare", async () => {

@@ -164,7 +164,7 @@ test("one reader that fails leaves the other's findings and is named", async () 
   assert.equal(r.res.status, "completed", r.res.error?.message);
   assert.equal(r.sent.length, 3);
   assert.equal(r.res.answer, compareTexts({ code_to_paper: ROWS.code_reader }, PACK).answer);
-  assert.match(r.res.answer, /The reading from the paper to the code did not finish/);
+  assert.match(r.res.answer, /The reading from the paper to the code gave no result that could be used/);
   assert.equal(r.reports.length, 1);
 });
 

@@ -333,6 +333,87 @@ test("a request without an answer is given up after 120 s, on OpenRouter only", 
   assert.ok(!other.signals[0]!.aborted);
 });
 
+/** A response whose headers come after `head` ms and whose body, `after` ms later or never. */
+const slow = (signal: AbortSignal, head: number, init: ResponseInit, body?: string, after = 0) =>
+  new Promise<Response>((resolve) =>
+    setTimeout(() => resolve(new Response(new ReadableStream({
+      start(c) {
+        signal.addEventListener("abort", () => c.error(signal.reason));
+        if (body !== undefined) setTimeout(() => (c.enqueue(new TextEncoder().encode(body)), c.close()), after);
+      },
+    }), init)), head));
+
+test("an error whose body never ends is given up after 60 s and not tried again", async (t) => {
+  const { pass } = clock(t);
+  for (const status of [429, 503]) {
+    const signals: AbortSignal[] = [];
+    const fetchFn = (async (_url: unknown, { signal }: RequestInit) => (signals.push(signal!), slow(signal!, 0, { status, headers: { "retry-after": "5" } }))) as unknown as typeof fetch;
+    const run = drain(new OpenAICompatibleRouter({ mode: "byok", ...OPENROUTER, model: FREE, apiKey: "k" }, { fetch: fetchFn }).complete({ model: FREE, messages: [user("Compare.")] }, new AbortController().signal));
+    run.catch(() => {});
+    await pass(0);
+    await pass(59_000);
+    assert.ok(!signals[0]!.aborted);
+    await pass(1_000);
+    await assert.rejects(run, (err: unknown) => err instanceof RuntimeError && err.message.includes(`HTTP ${status}`));
+    assert.equal(signals.length, 1);
+  }
+});
+
+test("an error whose headers come late is read whole: its wait is kept and the daily quota ends the tries", async (t) => {
+  const { pass } = clock(t);
+  const run = (init: ResponseInit, body: string) => {
+    let sent = 0;
+    const fetchFn = (async (_url: unknown, { signal }: RequestInit) => (sent++ ? answered() : slow(signal!, 119_000, init, body, 2_000))) as unknown as typeof fetch;
+    const done = drain(new OpenAICompatibleRouter({ mode: "byok", ...OPENROUTER, model: FREE, apiKey: "k" }, { fetch: fetchFn }).complete({ model: FREE, messages: [user("Compare.")] }, new AbortController().signal));
+    done.catch(() => {});
+    return { done, sent: () => sent };
+  };
+  const wait = run({ status: 429, headers: { "retry-after": "30" } }, '{"error":{"message":"Rate limit exceeded"}}');
+  await pass(119_000);
+  await pass(2_000);
+  await pass(29_000);
+  assert.equal(wait.sent(), 1);
+  await pass(1_000);
+  assert.equal(kinds(await wait.done), "retry text:done done:stop");
+  const quota = run({ status: 429 }, '{"error":{"message":"Rate limit exceeded: free-models-per-day"}}');
+  await pass(119_000);
+  await pass(2_000);
+  await assert.rejects(quota.done, /free-models-per-day|HTTP 429/);
+  assert.equal(quota.sent(), 1);
+});
+
+test("an answer in one piece whose body never ends is given up after 120 s and asked for once more", async (t) => {
+  const { pass } = clock(t);
+  const signals: AbortSignal[] = [];
+  const fetchFn = (async (_url: unknown, { signal }: RequestInit) => (signals.push(signal!) > 1 ? answered() : slow(signal!, 0, { headers: { "content-type": "application/json" } }))) as unknown as typeof fetch;
+  const run = drain(new OpenAICompatibleRouter({ mode: "byok", ...OPENROUTER, model: FREE, apiKey: "k" }, { fetch: fetchFn }).complete({ model: FREE, messages: [user("Compare.")] }, new AbortController().signal));
+  await pass(0);
+  await pass(119_000);
+  assert.ok(!signals[0]!.aborted);
+  await pass(1_000);
+  await pass(1_000);
+  assert.equal(kinds(await run), "retry text:done done:stop");
+});
+
+test("an answer in one piece is read after an error was, and one that is no JSON is named", async (t) => {
+  const { pass } = clock(t);
+  const json = (body: string) => new Response(body, { headers: { "content-type": "application/json" } });
+  const whole = json(JSON.stringify({ choices: [{ message: { content: "hi" }, finish_reason: "stop" }] }));
+  const r = router(OPENROUTER, FREE, [new Response("busy", { status: 503 }), whole]);
+  const run = drain(r.complete({}));
+  await pass(1_000);
+  assert.equal(kinds(await run), "retry text:hi done:stop");
+  const stream = router(OPENROUTER, FREE, [new Response("busy", { status: 503 }), answered()]);
+  const second = drain(stream.complete({}));
+  await pass(1_000);
+  assert.equal(kinds(await second), "retry text:done done:stop");
+  const broken = new Response(new ReadableStream({ pull: (c) => c.error(new TypeError("network error")) }), { headers: { "content-type": "application/json" } });
+  const third = drain(router(OPENROUTER, FREE, [broken, answered()]).complete({}));
+  await pass(1_000);
+  assert.equal(kinds(await third), "retry text:done done:stop", "a connection that breaks is tried again");
+  await assert.rejects(drain(router(OPENROUTER, FREE, [json("<html>Sign in</html>")]).complete({})), (err: unknown) => err instanceof RuntimeError && err.code === "model_error" && /not in the form of a model's answer/.test(err.message));
+});
+
 test("any other provider may be silent while its model thinks", async (t) => {
   const { pass } = clock(t);
   for (const { model, ...profile } of OTHERS.filter((o) => o.provider !== "openrouter")) {

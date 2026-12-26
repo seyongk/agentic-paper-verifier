@@ -224,8 +224,8 @@ interface Syntax {
   comment: string[];
   /** Signs around a comment that can run over lines. */
   block?: [string, string];
-  /** `*` opens a comment where a statement could start: up to the line's end, or to this sign in a later line. */
-  star?: true | ";";
+  /** `*` opens a comment where a statement could start: up to the line's end, to this sign in a later line, or, with ".", to a line that ends with it or an empty one. */
+  star?: true | ";" | ".";
   quotes: string;
   /** Triple quotes: a value, or a comment where nothing waits for one. */
   triple?: string[];
@@ -240,7 +240,7 @@ const JULIA: Syntax = { comment: ["#"], block: ["#=", "=#"], quotes: '"', triple
 const MATLAB: Syntax = { comment: ["%"], block: ["%{", "%}"], quotes: "\"'", goesOn: /\.\.\.$/ };
 const STATA: Syntax = { comment: ["//"], block: ["/*", "*/"], star: true, quotes: '"', goesOn: /\/\/\/$/, blocks: true };
 const SAS: Syntax = { comment: [], block: ["/*", "*/"], star: ";", quotes: "\"'", goesOn: /[^;]$/ };
-const SPSS: Syntax = { comment: [], block: ["/*", "*/"], star: true, quotes: "\"'", goesOn: /[^.]$/ };
+const SPSS: Syntax = { comment: [], block: ["/*", "*/"], star: ".", quotes: "\"'", goesOn: /[^.]$/ };
 const STAN: Syntax = { comment: ["//", "#"], block: ["/*", "*/"], quotes: '"', goesOn: /[^;{}]$/, blocks: true };
 /** By file extension, else by the name a paper gives the language. */
 const SYNTAX: Record<string, Syntax> = { __proto__: null as never, r: R, rmd: R, qmd: R, quarto: R, py: PYTHON, python: PYTHON, jl: JULIA, julia: JULIA, m: MATLAB, matlab: MATLAB, do: STATA, stata: STATA, sas: SAS, sps: SPSS, spss: SPSS, stan: STAN };
@@ -265,8 +265,10 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
   /** What ends a comment or a string that runs over lines. */
   let until = "";
   let isText = false;
-  /** Whether the last line that runs waits for a value, so a triple quote after it is one. */
+  /** Whether the last line that runs waits for a value, so a triple quote after it is one, or for the end of its statement, so a star after it multiplies. */
   let waits = false;
+  /** Inside a comment that a star opened and no line has ended yet. */
+  let starred = false;
   const lastWith = new Map<string, number>();
   const closes = (end: string, i: number, from: number) => {
     if (!lastWith.has(end)) lastWith.set(end, lines.findLastIndex((l) => l.includes(end)));
@@ -281,6 +283,15 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
       return { code: "", bare: "", open: false };
     }
     if (!inChunk) return { code: "", bare: "", open: false };
+    if (syntax.star === ".") {
+      const ends = /^\s*$|\.\s*$/.test(s);
+      if (!until && !starred && !waits && /^\s*\*/.test(s)) starred = true;
+      if (starred) {
+        starred = !ends;
+        return { code: "", bare: "", open: false };
+      }
+      if (!s.trim()) waits = false;
+    }
     let code = "";
     let bare = "";
     let p = 0;
@@ -307,7 +318,7 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
         code += goesOn;
         bare += goesOn;
         break;
-      } else if (syntax.comment.some((x) => s.startsWith(x, p)) || (c === "*" && p === lead && syntax.star && !(syntax.star === ";" && waits))) break;
+      } else if (syntax.comment.some((x) => s.startsWith(x, p)) || (c === "*" && p === lead && syntax.star && !(syntax.star !== true && waits))) break;
       // In MATLAB a quote mark right after a value transposes it.
       else if (syntax.quotes.includes(c) && !(syntax === MATLAB && c === "'" && /[\w)\]}'.]/.test(s[p - 1] ?? ""))) {
         let q = p + 1;
@@ -321,7 +332,7 @@ function scan(f: PaperCodeFile, syntax: Syntax): Scanned[] {
         p++;
       }
     }
-    if (code.trim()) waits = (syntax.star === ";" ? /[^;]$/ : /[([{,=+\\]$/).test(bare.trimEnd());
+    if (code.trim()) waits = (syntax.star === ";" ? /[^;]$/ : syntax.star === "." ? /[^.]$/ : /[([{,=+\\]$/).test(bare.trimEnd());
     return { code, bare, open: until !== "" && isText };
   });
 }
@@ -465,7 +476,11 @@ export const codeText = (lines: CodeLine[], marks = true): string => foldCode(li
 const COUNTS = "zero one two three four five six seven eight nine ten eleven twelve".split(" ");
 const tidy = (n: number) => Number(n.toPrecision(10));
 /** The two ways to read a figure with commas: "1,234" is one number, "100,200" can be two. */
-const readings = (figure: string): [number, number[]] => [tidy(Number(figure.replace(/,/g, ""))), figure.split(",").filter(Boolean).map((x) => tidy(Number(x)))];
+const readings = (figure: string): [number, number[]] => {
+  const parts = figure.split(",").filter(Boolean);
+  // "000" is no number of its own, so "1,000" does not hold a 1 and a 0.
+  return [tidy(Number(parts.join(""))), parts.some((x, i) => i > 0 && /^0\d/.test(x)) ? [] : parts.map((x) => tidy(Number(x)))];
+};
 
 export function buildPack(paper: PaperDocument, marks = true): Pack {
   const { kept, left } = selectSentences(paper);
@@ -903,7 +918,7 @@ function checkNote(row: Row, r: Row, pack: Pack): string {
   // A share can be printed as a percentage on the other side.
   const known = (n: number, share: boolean) => [n, ...(share ? [n / 100] : []), ...(n <= 1 ? [n * 100] : [])].some((x) => pack.numbers.has(tidy(x)));
   const numbers = [...rest.matchAll(/(?<![\w.])(?:\d[\d,]*(?:\.\d+)?|\.\d+)(?:e-?\d+)?(\s?%|\s?per ?cent)?/gi)].map((m) => ({ read: readings(m[0].slice(0, m[0].length - (m[1]?.length ?? 0))), share: m[1] !== undefined }));
-  if (!numbers.every(({ read: [one, several], share }) => known(one, share) || several.every((n) => known(n, share)))) r.doubts.push("the description names a number that is in neither the code nor the paper's text");
+  if (!numbers.every(({ read: [one, several], share }) => known(one, share) || (several.length > 0 && several.every((n) => known(n, share))))) r.doubts.push("the description names a number that is in neither the code nor the paper's text");
 
   const text = note.replace(/(?:\b(?:lines?|(?:the )?sentences?) )?\b([A-S]\d+)\b(?!\.\w)/g, (whole, id: string) => {
     const cited = row.lines.includes(id) || row.sentences.includes(id);
@@ -1149,8 +1164,8 @@ const headline = (g: ReturnType<typeof groupsOf>) =>
 const NO_PROOF = "A step not listed here is not a confirmed match.";
 /** What the answer cannot show when one reading is missing. */
 const MISSING: Record<Direction, string> = {
-  code_to_paper: "The reading from the code to the paper did not finish, so steps that only the code has can be missing here.",
-  paper_to_code: "The reading from the paper to the code did not finish, so steps that only the paper has can be missing here.",
+  code_to_paper: "The reading from the code to the paper gave no result that could be used, so steps that only the code has can be missing here.",
+  paper_to_code: "The reading from the paper to the code gave no result that could be used, so steps that only the paper has can be missing here.",
 };
 const MAX_LISTED = 12;
 const more = (all: unknown[]) => (all.length > MAX_LISTED ? ` and ${all.length - MAX_LISTED} more` : "");
@@ -1221,7 +1236,11 @@ export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
       claim_id: `C${i + 1}`,
       claim: f.verdict !== "NOT_IN_PAPER" && sentence ? start(sentence.text, 300) : `Step in the code: ${start(line!.text.trim(), 160)}`,
       status: statusOf(f),
-      rationale: f.doubts.length ? `${sentenceEnd(why)} Not certain: ${f.doubts.join("; ")}.` : f.small ? `${sentenceEnd(why)} Small: no reported result should change by it.` : why,
+      rationale: [
+        why,
+        ...(f.doubts.length ? [`Not certain: ${f.doubts.join("; ")}.`] : f.small ? ["Small: no reported result should change by it."] : []),
+        ...otherMentions(f, pack).slice(0, 1).map((s) => `A sentence that may cover it, ${quoteOf(s, 200)}`),
+      ].reduce((a, b) => `${sentenceEnd(a)} ${b}`),
       evidence: [...f.lines.slice(0, 3).map((x) => cite(byLine.get(x)!)), ...f.sentences.slice(0, 2).map((x) => `${byId.get(x)!.heading}: “${cut(byId.get(x)!.text, 300)}”`)],
     };
   });
