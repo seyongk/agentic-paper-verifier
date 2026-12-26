@@ -164,23 +164,55 @@ export function wholeAt(text: string, piece: string, from: number): number {
 export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null, near = 2): boolean | null {
   const target = evidenceTarget(evidence, paper);
   if (!target || !paper) return null;
-  const head = evidence.slice(0, 200);
-  let rest: string;
+  const rest = quotePart(evidence, paper, target);
+  if (rest === null) return null;
   let haystack: string;
   if (target.key.startsWith("c:")) {
     const file = paper.code?.find((f) => `c:${f.path}` === target.key);
     if (!file || !target.line) return null;
     const lines = file.content.split("\n");
     haystack = lines.slice(Math.max(0, target.line - 1 - near), target.line + near).join("\n");
-    const at = new RegExp(`(?:\\s+lines?\\s+|:)${target.line}(?!\\d)\\s*:?`, "i").exec(head);
-    rest = at ? evidence.slice(at.index + at[0].length) : "";
-  } else {
-    const cited = citedSection(evidence, paper);
-    if (!cited) return null;
-    haystack = cited.section.text;
-    rest = evidence.slice(cited.end);
-  }
+  } else haystack = citedSection(evidence, paper)!.section.text;
   return quoteIn(rest, haystack);
+}
+
+/** What an evidence string quotes, marks and all: what follows the place it cites. */
+function quotePart(evidence: string, paper: PaperDocument, { key, line }: PaperTarget): string | null {
+  if (!key.startsWith("c:")) {
+    const cited = citedSection(evidence, paper);
+    return cited && evidence.slice(cited.end);
+  }
+  const at = new RegExp(`(?:\\s+lines?\\s+|:)${line}(?!\\d)\\s*:?`, "i").exec(evidence.slice(0, 200));
+  return at ? evidence.slice(at.index + at[0].length) : "";
+}
+
+/**
+ * Whether `text` has the quote of an evidence string letter for letter, so that showing `text` in the
+ * string's place loses nothing. The check above looks past more: a quote with "5 MHz" is found where the
+ * paper has "5 mHz", and `arm == "active"` where the line has `arm == "active placebo"`. Paper text may
+ * differ in white space, in elided parts, in the marks around it and in the full stop inside them; code only
+ * in the marks around it and in a "…". Words of the verdict's own around the place it cites ("only in the appendix, fit.R line 3: …"),
+ * or a section number the paper does not have, would be lost, so there it has not.
+ */
+export function quotesExactly(evidence: string, paper: PaperDocument, text: string): boolean {
+  const target = evidenceTarget(evidence, paper);
+  const quote = target && quotePart(evidence, paper, target);
+  if (!quote) return false;
+  const place = evidence.slice(0, evidence.length - quote.length);
+  const path = target.key.startsWith("c:") ? target.key.slice(2) : null;
+  if (path !== null) {
+    if (![path, path.slice(path.lastIndexOf("/") + 1)].some((name) => place.startsWith(name) && /^(?:\s+lines?\s+|:)\d+\s*:?$/i.test(place.slice(name.length)))) return false;
+  } else if (headingNumber(place) && headingNumber(place) !== headingNumber(citedSection(evidence, paper)!.section.heading)) return false;
+  const spaced = (s: string) => (path === null ? s.replace(/\s+/g, " ") : s).trim();
+  const source = spaced(text);
+  // Only marks that open and close the quote are around it, and straight ones beside code are the code's: `"placebo": 0`.
+  const written = spaced(quote);
+  const inside = written.replace(path === null ? /^"([^"]*)"[.,;:]*$|^“([^“”]*)”[.,;:]*$/ : /^`([^`]*)`$|^“([^“”]*)”$/, "$1$2");
+  return [written, inside, ...(path === null ? [inside.replace(/[.,;:]$/, "")] : [])].some((said) => {
+    const pieces = said.split(path === null ? /…|\.\.\./ : "…").map((p) => p.trim()).filter(Boolean);
+    let from = 0;
+    return pieces.length > 0 && pieces.every((p) => (from = wholeAt(source, p, from) + p.length) >= p.length);
+  });
 }
 
 /**

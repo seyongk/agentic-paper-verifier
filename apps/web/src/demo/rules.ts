@@ -514,11 +514,17 @@ function multivariateNote(sentence: string, x: Omit<TestNumber, "index">, at: nu
 /** How `besideF` starts when Λ fits the printed p and the F does not. */
 export const LAMBDA_FITS_P = "But the same sentence prints ";
 
+/** The Wilks' Λ printed right before an F that disagrees with its p, where it backs that p (wilksBlame): its words, the design it needs and the p it gives. */
+export function lambdaFor(sentence: string, x: Omit<TestNumber, "index">, at: number): { words: string; design: string; p: number; pRange: [number, number] } | null {
+  const blame = x.test === "F" ? wilksBlame(sentence, at) : null;
+  return blame?.fit ? { words: blame.w[0], design: effectWords(blame.fit), p: blame.fit.p, pRange: blame.fit.pRange } : null;
+}
+
 /** What the statistic printed right before an F that disagrees with its p says about it, in a few words for the chat, or null. */
 export function besideF(sentence: string, x: Omit<TestNumber, "index">, at: number): string | null {
-  const blame = x.test === "F" ? wilksBlame(sentence, at) : null;
-  if (!blame?.fit) return multivariateNote(sentence, x, at);
-  return `${LAMBDA_FITS_P}${blame.w[0]}, which F is converted from. If the design has ${effectWords(blame.fit)}, that Λ gives p = ${fmtP(blame.fit.p)} (range ${fmtP(blame.fit.pRange[0])}–${fmtP(blame.fit.pRange[1])} after rounding), which fits the printed p. So the F, not the p, may be the misprint.`;
+  const own = lambdaFor(sentence, x, at);
+  if (!own) return multivariateNote(sentence, x, at);
+  return `${LAMBDA_FITS_P}${own.words}, which F is converted from. If the design has ${own.design}, that Λ gives p = ${fmtP(own.p)} (range ${fmtP(own.pRange[0])}–${fmtP(own.pRange[1])} after rounding), which fits the printed p. So the F, not the p, may be the misprint.`;
 }
 
 /**
