@@ -5,39 +5,75 @@
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Methods Critic · open agent network</title>
     <link rel="agent-manifest" href="./agent-manifest.json" />
-    <style>
-      :root { color-scheme: light dark; font-family: ui-sans-serif, system-ui, sans-serif; }
-      body { max-width: 42rem; margin: 4rem auto; padding: 0 1.25rem; line-height: 1.6; }
-      code { font-family: ui-monospace, monospace; font-size: 0.9em; }
-      body { background: light-dark(#fff, #14161c); }
-      a { color: light-dark(#4f46e5, #a5b4fc); }
-    </style>
+    <link rel="stylesheet" href="/src/page.css" />
+    <script type="module" src="/src/page.ts"></script>
   </head>
   <body>
     <main>
-    <h1>Methods Critic</h1>
-    <p>
-      An open agent network that reviews a study design for threats to validity. It has no server and no tools:
-      other agent sites load its published definition and run it in their visitor's browser, on that visitor's model.
-    </p>
-    <ul>
-      <li><a href="./agent-manifest.json"><code>agent-manifest.json</code></a></li>
-      <li><a href="./methods_critic.network.json"><code>methods_critic.network.json</code></a></li>
-    </ul>
-    <p>Network address for callers: <code id="addr"></code></p>
-    <p>
-      See it called: <a href="https://agentic-paper-verifier.pages.dev/">Paper &amp; Pipeline Verifier</a> binds this
-      network to its <code>methods_critic</code> tool. On its sample paper, or with an API key, pick its suggested
-      question “Ask the methods critic whether the study design supports the causal claim.” and, once you agree, its
-      lead agent loads this network from here and runs it in your browser.
-    </p>
-    <p>
-      On the same origin: <a href="./caller/">Reviewer Desk</a>, a demo site that calls the Paper &amp; Pipeline
-      Verifier's network with the specification's reference runtime.
-    </p>
+      <h1>Methods Critic</h1>
+      <p>
+        An open agent network that reviews a study design for threats to validity. It has no server: this page, or any
+        other agent site, loads its published definition and runs it in the visitor's browser, on the visitor's model.
+      </p>
+
+      <h2 id="calculator">What can a t test with this sample detect?</h2>
+      <p>
+        The site's one tool. It gives the smallest effect a t test reaches 80% power for, two-tailed at α = .05. No key is
+        needed. The agent below calls the same function, and so can the agent when another site runs it.
+      </p>
+      <form id="sensitivity">
+        <label><span>Design</span>
+          <select id="design">
+            <option value="independent">Two separate groups</option>
+            <option value="paired">Same people, measured twice</option>
+            <option value="one_sample">One group against a fixed value</option>
+          </select>
+        </label>
+        <label><span id="n1-label">People in group 1</span><input id="n1" type="number" min="2" max="100000" value="30" required /></label>
+        <label id="n2-field"><span>People in group 2</span><input id="n2" type="number" min="2" max="100000" value="30" required /></label>
+        <button type="submit">Compute</button>
+      </form>
+      <p id="detectable" role="status"></p>
+
+      <section id="assistant" aria-labelledby="assistant-heading">
+        <h2 id="assistant-heading">Ask the critic about a design</h2>
+        <p id="assistant-status" role="status">Loading the chat…</p>
+        <div id="agent-app">
+          <div data-ns-slot="header"></div>
+          <div class="assistant-panels">
+            <div data-ns-slot="chat"></div>
+            <div data-ns-slot="agents"></div>
+          </div>
+          <div data-ns-slot="settings"></div>
+        </div>
+      </section>
+
+      <h2>Use it from your site</h2>
+      <p>Network address for callers: <code id="addr"></code></p>
+      <ul>
+        <li><a href="./agent-manifest.json"><code>agent-manifest.json</code></a></li>
+        <li><a href="./methods_critic.network.json"><code>methods_critic.network.json</code></a></li>
+        <li>
+          The tool runs on a caller's page too, through this site's action bridge
+          (<a href="./bridge/action-bridge.html"><code>bridge/action-bridge.html</code></a>): the caller sends numbers, and
+          the calculation runs here in a hidden frame.
+        </li>
+        <li>
+          The chat on this page runs on the specification's
+          <a href="https://github.com/cognizant-ai-labs/agentic-web">reference runtime</a>, unmodified
+          (<a href="./runtime/SOURCE.md">source and commit</a>).
+        </li>
+      </ul>
+      <p>
+        See it called without a key: <a href="https://agentic-paper-verifier.pages.dev/">Paper &amp; Pipeline Verifier</a>
+        binds this network to its <code>methods_critic</code> tool. On its sample paper, or with an API key, pick its suggested
+        question “Ask the methods critic whether the study design supports the causal claim.” and, once you agree, its
+        lead agent loads this network from here and runs it in your browser, on a runtime of its own.
+      </p>
+      <p>
+        On the same origin: <a href="./caller/">Reviewer Desk</a>, a demo site that calls the Paper &amp; Pipeline
+        Verifier's network with the specification's reference runtime.
+      </p>
     </main>
-    <script>
-      document.getElementById("addr").textContent = new URL("./methods_critic", location.href).href;
-    </script>
   </body>
 </html>

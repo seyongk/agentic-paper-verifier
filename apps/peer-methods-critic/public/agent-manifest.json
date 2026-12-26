@@ -5,10 +5,11 @@
       "name": "methods_critic",
       "front_man": "methods_critic",
       "hocon": "./methods_critic.network.json",
-      "description": "Reviews a study design you describe: sampling, randomisation, blinding, preregistration, analysis choices and whether the design supports causal claims.",
+      "description": "Reviews a study design you describe: sampling, randomisation, blinding, preregistration, analysis choices and whether the design supports causal claims. Computes the smallest effect a t test with these sample sizes detects with 80% power.",
       "tags": ["research-methods", "peer-review"],
       "sample_queries": [
-        "A 60-person RCT compares a 10-minute training with a waiting list. Does it support a causal claim about working memory?"
+        "60 people were randomised 1:1 to a 10-minute training or a waiting list. Does the design support the claim that the training improves working memory?",
+        "What effect size can a paired design with 24 participants detect?"
       ]
     }
   ],
@@ -20,5 +21,11 @@
   },
   "allowed_peers": [],
   "peer_policy": { "mode": "closed", "deny_origins": [], "note": "Calls no other site." },
-  "deployment": { "mode": "static", "self_contained_runtime": false, "browser_mock": false, "direct_byok": true }
+  "actions": {
+    "version": 1,
+    "module": "./site-actions.js",
+    "bridge": "./bridge/action-bridge.html",
+    "agentTools": ["detectable_effect"]
+  },
+  "deployment": { "mode": "static", "self_contained_runtime": true, "browser_mock": false, "direct_byok": true }
 }

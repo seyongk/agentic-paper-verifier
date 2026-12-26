@@ -1,0 +1,16 @@
+<!doctype html>
+<!--
+  Action bridge (nsDeploy action protocol nsdeploy-actions-v1), the reference runtime's own.
+  Another agent site loads this page in a hidden frame before it runs methods_critic, and asks
+  which actions this site shares. bridge-actions.js in this folder registers the one it does.
+  It must stay frameable by any site (public/_headers: /bridge/action-bridge.html and /bridge/action-bridge).
+-->
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="robots" content="noindex">
+    <title>Action bridge</title>
+    <script type="module" src="../runtime/action-bridge.js"></script>
+  </head>
+  <body></body>
+</html>

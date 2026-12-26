@@ -67,7 +67,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 
 ## How we built it
 
-- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. We ran that check without a model key, so its one real-model request was skipped. The manifest, network definition and tool bundle are public files that any origin can read.
+- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. Our second site, Methods Critic, runs on the specification's reference runtime and passes too. We ran both checks without a model key, so their one real-model request was skipped. The manifest, network definition and tool bundle are public files that any origin can read.
 - **It works with sites we did not write.** On 26 December 2026 our runtime could load a network from 327 of the 335 entries of the specification's site list. In an earlier test our validator had rejected 10 of the 186 sites then listed, over fields the specification does not name.
 - **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, gives other sites' agents no credentials, and keeps private context from them unless a rule names the field.
 - **Sandboxed code from other sites.** A site's tool bundle is checked against its digest when it publishes one, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and string evaluation.
@@ -130,7 +130,7 @@ Four things other agentic sites can use, all public, free and readable from any 
 
 1. paper_verifier, our agent network. List https://agentic-paper-verifier.pages.dev/paper_verifier as a tool. After consent, its statistics checks run in your visitor's browser: check_p_value (t, F, r, z, chi-square), grim_check (is this mean of whole numbers possible for this n?), check_percentage and check_ratio_ci (does this odds or hazard ratio fit its confidence interval and p?). They are a coded-tool bundle with an integrity digest, so your runtime needs the specification's optional coded-tool support; its reference runtime has it. Without that support, use the statistics MCP endpoint in item 3. Working example: https://apv-methods-critic.pages.dev/caller/
 
-2. Methods Critic, a one-agent network that reviews a study design you describe for threats to validity: https://apv-methods-critic.pages.dev/methods_critic
+2. Methods Critic, a one-agent network that reviews a study design you describe for threats to validity: https://apv-methods-critic.pages.dev/methods_critic. When you give it the sample sizes, it computes the smallest effect a t test detects with 80% power. That tool runs on our page and is shared with every site through the specification's action bridge.
 
 3. Two MCP endpoints (Streamable HTTP, no sign-in, our code stores nothing), for agentic sites and any other MCP client. The statistics endpoint, https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp, serves the four checks of item 1. The effect size endpoint, https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp: check_effect_size, check_eta_squared and check_cramers_v say whether a reported effect size fits its test, allowing for rounding and common variants. power_t_test gives the smallest effect a sample detects with 80% power, matching R's pwr package.
 
