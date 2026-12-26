@@ -4,6 +4,7 @@ import { parsePlainTextPaper, type PaperCodeFile } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
+import { stillAsChecked } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize, readingLabel } from "../lib/trace.ts";
@@ -16,9 +17,9 @@ type Reading = { active: boolean; by: string };
 /** Marks the evidence a verdict cites: a stronger tint than the warn-soft token, and a bar at the left. */
 const MARK = "bg-[color-mix(in_srgb,var(--warn)_20%,transparent)]";
 
-/** Sections and code files the agents read in the current run, from the tool calls in the trace. */
+/** Sections and code files the agents read in the current run, from the tool calls in the trace, and still in the panel as they read them. */
 function useReadings(session: Session) {
-  const { events, eventsVersion } = session;
+  const { events, eventsVersion, paper, checkedPaper } = session;
   return useMemo(() => {
     const open = new Map<string, string>();
     const reads = new Map<string, Reading>();
@@ -36,8 +37,67 @@ function useReadings(session: Session) {
         if (r) r.active = false;
       }
     }
-    return reads;
-  }, [events, eventsVersion]);
+    return new Map([...reads].filter(([key]) => stillAsChecked(key, paper, checkedPaper)));
+  }, [events, eventsVersion, paper, checkedPaper]);
+}
+
+/** The attached analysis scripts and the button that adds more. Notes on files it did not take stay until the next try. */
+function CodeFiles({ code, onChange, disabled }: { code: PaperCodeFile[]; onChange: (code: PaperCodeFile[]) => void; disabled: boolean }) {
+  const picker = useRef<HTMLInputElement>(null);
+  const [notes, setNotes] = useState<string[]>([]);
+  // The list as of the last change, also before React shows it: reading a file takes a moment.
+  const latest = useRef(code);
+  latest.current = code;
+  // A file still being read when this list closes is not added: the visitor may have changed the list elsewhere since.
+  const open = useRef(true);
+  useEffect(() => {
+    open.current = true;
+    return () => void (open.current = false);
+  }, []);
+  const change = (next: PaperCodeFile[], said: string[]) => {
+    latest.current = next;
+    onChange(next);
+    setNotes(said);
+  };
+  const attach = async (files: FileList | null) => {
+    if (!files?.length) return;
+    const read = await readCodeFiles(Array.from(files), () => latest.current);
+    if (open.current) change(read.code, read.notes);
+  };
+  return (
+    <>
+      <div className="flex flex-wrap items-center gap-1.5">
+        <Button size="sm" onClick={() => picker.current?.click()} disabled={disabled}>
+          <Paperclip className="size-3.5" aria-hidden /> Attach code
+        </Button>
+        <input
+          ref={picker}
+          type="file"
+          multiple
+          accept={Object.keys(CODE_LANGUAGES).map((x) => `.${x}`).join(",")}
+          className="hidden"
+          onChange={(e) => {
+            void attach(e.target.files);
+            e.target.value = "";
+          }}
+        />
+        {code.map((f) => (
+          <span key={f.path} className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-surface-2 pr-1 pl-2 font-mono text-[11px]">
+            {f.path}
+            <button type="button" aria-label={`Remove ${f.path}`} disabled={disabled} onClick={() => change(latest.current.filter((c) => c.path !== f.path), [])} className="rounded p-0.5 text-muted hover:bg-surface hover:text-fg disabled:opacity-50">
+              <X className="size-3" aria-hidden />
+            </button>
+          </span>
+        ))}
+      </div>
+      <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
+      {notes.length > 0 && (
+        <p role="status" className="text-[11.5px] leading-[17px] text-warn">
+          {notes.join(" ")}
+        </p>
+      )}
+    </>
+  );
 }
 
 export function PaperPanel({ session, className }: { session: Session; className?: string }) {
@@ -47,8 +107,9 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [code, setCode] = useState<PaperCodeFile[]>([]);
-  const [codeNotes, setCodeNotes] = useState<string[]>([]);
-  const filePicker = useRef<HTMLInputElement>(null);
+  // The paper made from the text in the Paste view. A script removed under its title leaves the
+  // Paste view too, or "Use this paper" would bring it back.
+  const [draftId, setDraftId] = useState<string | null>(null);
   const pdfPicker = useRef<HTMLInputElement>(null);
   const [pdfNote, setPdfNote] = useState<{ text: string; warn: boolean } | null>(null);
   const [readingPdf, setReadingPdf] = useState(false);
@@ -89,7 +150,7 @@ export function PaperPanel({ session, className }: { session: Session; className
     if (!text.trim()) return;
     const doc = parsePlainTextPaper(text, title.trim() || undefined);
     session.setPaper(code.length ? { ...doc, code } : doc);
-    setCodeNotes([]);
+    setDraftId(doc.id);
     setPdfNote(null);
     setPasting(false);
   };
@@ -154,13 +215,6 @@ export function PaperPanel({ session, className }: { session: Session; className
     void openByRef(ref);
     // Once, on the first render: a later change of the field is the visitor's own.
   }, []);
-
-  const attach = async (files: FileList | null) => {
-    if (!files?.length) return;
-    const read = await readCodeFiles(Array.from(files), code);
-    setCode(read.code);
-    setCodeNotes(read.notes);
-  };
 
   return (
     <Panel
@@ -238,36 +292,7 @@ export function PaperPanel({ session, className }: { session: Session; className
             )}
             <input aria-label="Paper title" value={title} onChange={(e) => setTitle(e.target.value)} placeholder="Title" className="h-8 w-full rounded-lg border border-line bg-surface px-2.5 text-[13px]" />
             <textarea aria-label="Paper text" value={text} onChange={(e) => setText(e.target.value)} rows={14} placeholder="Abstract…" className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]" />
-            <div className="flex flex-wrap items-center gap-1.5">
-              <Button size="sm" onClick={() => filePicker.current?.click()} disabled={session.running}>
-                <Paperclip className="size-3.5" aria-hidden /> Attach code
-              </Button>
-              <input
-                ref={filePicker}
-                type="file"
-                multiple
-                accept={Object.keys(CODE_LANGUAGES).map((x) => `.${x}`).join(",")}
-                className="hidden"
-                onChange={(e) => {
-                  void attach(e.target.files);
-                  e.target.value = "";
-                }}
-              />
-              {code.map((f) => (
-                <span key={f.path} className="inline-flex h-7 items-center gap-1 rounded-lg border border-line bg-surface-2 pr-1 pl-2 font-mono text-[11px]">
-                  {f.path}
-                  <button type="button" aria-label={`Remove ${f.path}`} onClick={() => (setCode(code.filter((c) => c.path !== f.path)), setCodeNotes([]))} className="rounded p-0.5 text-muted hover:bg-surface hover:text-fg">
-                    <X className="size-3" aria-hidden />
-                  </button>
-                </span>
-              ))}
-            </div>
-            <p className="text-[11.5px] leading-[17px] text-faint">Python, R, Quarto, Stata, SPSS, SAS, MATLAB, Julia or Stan files, up to {MAX_CODE_FILES} files and 100 KB in all. This site does not upload them; with a live model, its provider receives what the agents read.</p>
-            {codeNotes.length > 0 && (
-              <p role="status" className="text-[11.5px] leading-[17px] text-warn">
-                {codeNotes.join(" ")}
-              </p>
-            )}
+            <CodeFiles code={code} onChange={setCode} disabled={session.running} />
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
               Use this paper
             </Button>
@@ -301,6 +326,20 @@ export function PaperPanel({ session, className }: { session: Session; className
               ) : (
                 <p className="mt-0.5 font-mono text-[11px] text-faint">doi:{paper.doi}</p>
               ))}
+            {(paper.source.kind === "fetched" || paper.source.kind === "pasted") && (
+              <div className="mt-2 space-y-1.5">
+                <CodeFiles
+                  key={paper.id}
+                  code={paper.code ?? []}
+                  onChange={(files) => {
+                    session.setPaper((now) => (now?.id === paper.id ? { ...now, code: files } : now));
+                    if (paper.id === draftId) setCode(files);
+                  }}
+                  disabled={session.running}
+                />
+                {!!paper.code?.length && session.mode === "rules" && <p className="text-[11.5px] leading-[17px] text-warn">Without a key, the rules look in this code only for a one-sided test or an outlier cutoff. To compare it with the paper step by step, add a key under “Use your own model”.</p>}
+              </div>
+            )}
             {paper.sections.map((s) => {
               const r = reads.get(`s:${s.id}`);
               return (

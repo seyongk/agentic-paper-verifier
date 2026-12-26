@@ -3,7 +3,7 @@ import { ArrowUp, Check, ChevronDown, Copy, Crosshair, FileCheck2, Maximize2, Me
 import type { PaperDocument, PublishedReport, ReportStatus } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
-import { evidenceQuoteFound, evidenceTarget, type PaperTarget } from "../lib/evidence.ts";
+import { evidenceQuoteFound, evidenceTarget, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, keepsSignificance, plainMeaning } from "../lib/plain.ts";
@@ -163,7 +163,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
                 </div>
               </div>
-              {m.report && <ReportCard report={m.report} paper={session.paper?.id === m.paperId ? session.paper : null} onShow={session.showInPaper} />}
+              {m.report && <ReportCard report={m.report} paper={m.checked ?? null} opener={(t) => (stillAsChecked(t.key, session.paper, m.checked) ? () => session.showInPaper(t) : null)} />}
             </div>
           ),
         )}
@@ -231,7 +231,11 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
   );
 }
 
-export function ReportCard({ report, paper, onShow }: { report: PublishedReport; paper: PaperDocument | null; onShow: (target: PaperTarget) => void }) {
+/** What shows a cited place in the paper panel, or null where the panel no longer holds it as the run checked it. */
+type Opener = (target: PaperTarget) => (() => void) | null;
+
+/** `paper` is the paper as the run checked it: citations and quotes are resolved against that, whatever is on the left now. */
+export function ReportCard({ report, paper, opener }: { report: PublishedReport; paper: PaperDocument | null; opener: Opener }) {
   const counts = new Map<string, { tone: (typeof STATUS_TONE)[ReportStatus]; n: number }>();
   for (const s of Object.keys(STATUS_TONE) as ReportStatus[])
     for (const v of report.verdicts.filter((x) => x.status === s)) {
@@ -263,10 +267,10 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
         {groupVerdicts(report.verdicts).map((g) =>
           g.length === 1 ? (
             <li key={g[0]!.claim_id}>
-              <VerdictRow v={g[0]!} paper={paper} onShow={onShow} />
+              <VerdictRow v={g[0]!} paper={paper} opener={opener} />
             </li>
           ) : (
-            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} onShow={onShow} />
+            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} opener={opener} />
           ),
         )}
       </ul>
@@ -276,7 +280,7 @@ export function ReportCard({ report, paper, onShow }: { report: PublishedReport;
 
 
 /** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it. */
-function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void }) {
+function VerdictGroup({ group, paper, opener }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener }) {
   const id = useId();
   return (
     <li className="py-1">
@@ -288,7 +292,7 @@ function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdic
       <ul aria-labelledby={id}>
         {group.map((v) => (
           <li key={v.claim_id}>
-            <VerdictRow v={v} paper={paper} onShow={onShow} grouped />
+            <VerdictRow v={v} paper={paper} opener={opener} grouped />
           </li>
         ))}
       </ul>
@@ -298,7 +302,7 @@ function VerdictGroup({ group, paper, onShow }: { group: PublishedReport["verdic
 
 /** One verdict, closed to its claim and status; open, its rationale and evidence. Under a shared
  *  claim sentence (`grouped`) the row names the check instead of repeating the sentence. */
-function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; onShow: (target: PaperTarget) => void; grouped?: boolean }) {
+function VerdictRow({ v, paper, opener, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; grouped?: boolean }) {
   const plain = plainMeaning(v);
   const question = authorQuestion(v, paper);
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
@@ -334,11 +338,12 @@ function VerdictRow({ v, paper, onShow, grouped = false }: { v: PublishedReport[
           <ul className="space-y-0.5">
             {v.evidence.map((ev, i) => {
               const target = evidenceTarget(ev, paper);
+              const show = target && opener(target);
               const found = evidenceQuoteFound(ev, paper);
               return (
                 <li key={i} className="border-l-2 border-line pl-2 font-mono text-[11px]">
-                  {target ? (
-                    <button type="button" onClick={() => onShow(target)} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
+                  {show ? (
+                    <button type="button" onClick={show} title="Show in the paper" className="group/ev inline-flex items-start gap-1 text-left text-accent hover:underline">
                       <Crosshair className="mt-[3px] size-3 shrink-0" aria-hidden />
                       <span>{ev}</span>
                     </button>

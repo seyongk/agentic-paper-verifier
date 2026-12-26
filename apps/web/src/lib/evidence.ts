@@ -6,6 +6,18 @@ export interface PaperTarget {
   line?: number;
 }
 
+/**
+ * Whether the paper on the left still holds a section or code file (a `PaperTarget` key) as a run
+ * checked it. A script can be replaced on an open paper, and an earlier report's line numbers and
+ * reading marks must not land in one the agents did not read.
+ */
+export function stillAsChecked(key: string, paper: PaperDocument | null, checked: PaperDocument | null | undefined): boolean {
+  if (!paper || !checked || paper.id !== checked.id) return false;
+  if (!key.startsWith("c:")) return true;
+  const content = (doc: PaperDocument) => doc.code?.find((f) => `c:${f.path}` === key)?.content;
+  return content(checked) !== undefined && content(checked) === content(paper);
+}
+
 const headingKey = (s: string) => s.replace(/^[\d.\s]+/, "").trim().toLowerCase();
 
 /**

@@ -2,7 +2,7 @@
 import assert from "node:assert/strict";
 import { createVerifierActions } from "../../../packages/core/src/verifier/index.ts";
 import { normalizeSchema, validateArgs } from "../../../packages/core/src/index.ts";
-import { evidenceTarget } from "../../../apps/web/src/lib/evidence.ts";
+import { evidenceTarget, stillAsChecked } from "../../../apps/web/src/lib/evidence.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 const publish = createVerifierActions({ origin: "https://site.example", getPaper: () => DEMO_PAPER, onReport: () => {} }).find((a) => a.name === "publish_report")!;
 const schema = normalizeSchema(publish.inputSchema);
@@ -33,6 +33,24 @@ const cases: [string, () => void][] = [
     assert.deepEqual(evidenceTarget("추가분석.R line 2", ko), { key: "c:추가분석.R", line: 2 });
     assert.equal(evidenceTarget("Study 2 models.R line 4", paper), null, "the full name decides even when its line is out of range");
     assert.equal(evidenceTarget(`models.R line 2${"x".repeat(185)}`.slice(0, 199) + "3", paper)?.line, 2);
+  }],
+  // Scripts can be attached to an open paper, so the same paper can hold another S3.R than the one a report was made on.
+  ["an earlier report does not link into a script attached or replaced since", () => {
+    const file = (path: string, content: string) => ({ path, content });
+    const checked = { ...DEMO_PAPER, code: [file("S3.R", "a\nb\nc"), file("Study 2 S3.R", "d\ne\nf"), file("Methods: own.R", "g\nh")] };
+    const [s3, study2, odd] = checked.code as [any, any, any];
+    const links = (code: typeof checked.code, evidence: string) => {
+      const target = evidenceTarget(evidence, checked);
+      return target !== null && stillAsChecked(target.key, { ...DEMO_PAPER, code }, checked);
+    };
+    assert.ok(links(checked.code, "S3.R line 2: b"));
+    assert.ok(links([s3, file("new.R", "x\ny")], "S3.R line 2: b"), "changes to other scripts leave its links");
+    assert.ok(!links([...checked.code, file("new.R", "x\ny")], "new.R line 2: y"), "the run never read new.R");
+    assert.ok(!links([file("S3.R", "other\ncode"), study2], "S3.R line 2: b"), "same name, other script");
+    assert.ok(!links([s3], "Study 2 S3.R line 2: e"), "a removed script's name does not fall back to the one inside it");
+    assert.ok(links([s3, odd], "Methods: own.R line 2: h") && !links([s3], "Methods: own.R line 2: h"), "nor to a section");
+    assert.ok(links([], "Methods: two-tailed t tests were used"), "the text is the same, so its links stay");
+    assert.ok(!stillAsChecked("s:x", { ...DEMO_PAPER, id: "another" }, checked) && !stillAsChecked("s:x", DEMO_PAPER, undefined));
   }],
 ];
 let failed = 0;

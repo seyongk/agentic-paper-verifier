@@ -18,39 +18,45 @@ function languageOf(name: string): string | undefined {
   return Object.hasOwn(CODE_LANGUAGES, ext) ? CODE_LANGUAGES[ext] : undefined;
 }
 
-/** The files attached after adding `files` to `have`, and a note for each file not added or replaced. A file with the name of one already attached replaces it. */
-export async function readCodeFiles(files: File[], have: PaperCodeFile[]): Promise<{ code: PaperCodeFile[]; notes: string[] }> {
-  const code = [...have];
+/** One file as attached code, or the note that says why it is not. */
+async function readCodeFile(f: File): Promise<PaperCodeFile | string> {
+  const language = languageOf(f.name);
+  if (!language) return `${f.name} is not a code file this page reads.`;
+  if (f.size > MAX_CODE_BYTES) return `${f.name} is larger than 100 KB.`;
+  let text: string;
+  try {
+    // Fatal, so a CP949 or Latin-1 file is named rather than read with replacement characters.
+    text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
+  } catch {
+    return `${f.name} is not a UTF-8 text file.`;
+  }
+  if (text.includes("\u0000")) return `${f.name} is not a UTF-8 text file.`;
+  // Line numbers must match the editor's: Windows line ends and the final newline add no line.
+  return { path: f.name, language, content: text.replace(/\r\n?/g, "\n").replace(/\n$/, "") };
+}
+
+/**
+ * The files attached after adding `files`, and a note for each file not added or replaced. A file
+ * with the name of one already attached replaces it. `have` is asked once every file is read, so a
+ * file removed or added meanwhile stays removed or added.
+ */
+export async function readCodeFiles(files: File[], have: () => PaperCodeFile[]): Promise<{ code: PaperCodeFile[]; notes: string[] }> {
+  const read = await Promise.all(files.map(readCodeFile));
+  const code = [...have()];
   const notes: string[] = [];
-  for (const f of files) {
-    const language = languageOf(f.name);
-    if (!language) {
-      notes.push(`${f.name} is not a code file this page reads.`);
+  for (const f of read) {
+    if (typeof f === "string") {
+      notes.push(f);
       continue;
     }
-    if (f.size > MAX_CODE_BYTES) {
-      notes.push(`${f.name} is larger than 100 KB.`);
-      continue;
-    }
-    // Line numbers must match the editor's: Windows line ends and the final newline add no line.
-    let text: string;
-    try {
-      // Fatal, so a CP949 or Latin-1 file is named rather than read with replacement characters.
-      text = new TextDecoder("utf-8", { fatal: true }).decode(await f.arrayBuffer());
-    } catch {
-      notes.push(`${f.name} is not a UTF-8 text file.`);
-      continue;
-    }
-    const content = text.replace(/\r\n?/g, "\n").replace(/\n$/, "");
-    const at = code.findIndex((c) => c.path === f.name);
+    const at = code.findIndex((c) => c.path === f.path);
     const others = code.filter((_, i) => i !== at).reduce((n, c) => n + bytes(c.content), 0);
-    if (content.includes("\u0000")) notes.push(`${f.name} is not a UTF-8 text file.`);
-    else if (at < 0 && code.length >= MAX_CODE_FILES) notes.push(`${f.name} was not added: at most ${MAX_CODE_FILES} files.`);
-    else if (others + bytes(content) > MAX_CODE_BYTES) notes.push(`${f.name} was not added: attached code is limited to 100 KB in all.`);
+    if (at < 0 && code.length >= MAX_CODE_FILES) notes.push(`${f.path} was not added: at most ${MAX_CODE_FILES} files.`);
+    else if (others + bytes(f.content) > MAX_CODE_BYTES) notes.push(`${f.path} was not added: attached code is limited to 100 KB in all.`);
     else if (at >= 0) {
-      code[at] = { path: f.name, language, content };
-      notes.push(`${f.name} replaced the attached file of the same name.`);
-    } else code.push({ path: f.name, language, content });
+      code[at] = f;
+      notes.push(`${f.path} replaced the attached file of the same name.`);
+    } else code.push(f);
   }
   return { code, notes };
 }
