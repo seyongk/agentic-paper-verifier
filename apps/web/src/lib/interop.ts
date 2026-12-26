@@ -277,7 +277,7 @@ export const CHECKS: InteropCheck[] = [
       const partnerKeyed = toPartner.filter((s) => s.carriesKey).length;
       return {
         passed,
-        headline: passed ? "The partner's agents ran on the caller's router; the partner site only served its public files." : "The key or the router did not stay with the caller.",
+        headline: passed ? `The partner got ${plural(toPartner.length, "request")}, none with the key; its agents ran on the caller's router.` : "This run did not show that the key and the router stay with the caller.",
         facts: [
           `The caller's router is ${MODELS}, run by the same code this page uses for Otari, OpenAI, Gemini, OpenRouter and custom keys (OpenAICompatibleRouter). A made-up key (${o.key}) went with ${plural(keyed.length, "request")}, to ${unique(keyed.map((s) => s.origin)).join(", ") || "nowhere"}.`,
           toPartner.length
@@ -316,7 +316,7 @@ export const CHECKS: InteropCheck[] = [
       const passed = !!down && down.kept.join() === "paper_id" && ranAt(o, PARTNER) && atPeer.join() === "paper_id" && carried.length === 0;
       return {
         passed,
-        headline: passed ? "Only paper_id reached the partner; the other private fields stayed in this page." : "Private fields were not filtered as the caller's agent allows.",
+        headline: passed ? "Only paper_id reached the partner; the other private fields stayed in this page." : "This run did not show that private fields are filtered as the caller's agent allows.",
         facts: [
           `The page held ${Object.keys(slyData).join(", ")}. The caller's agent allows ${JSON.stringify(allowed ?? null)} downstream (allow.to_downstream.sly_data).`,
           down ? `At the call, the runtime kept ${down.kept.join(", ") || "nothing"} and withheld ${down.dropped.join(", ") || "nothing"}.` : "The runtime reported no filtering at the call.",
@@ -340,7 +340,7 @@ export const CHECKS: InteropCheck[] = [
       const passed = !!error && issues.length > 0 && !ranAt(o, BROKEN);
       return {
         passed,
-        headline: passed ? "The runtime rejected the partner's network before any of its agents ran." : "The invalid network was not stopped.",
+        headline: passed ? "The runtime rejected the partner's network before any of its agents ran." : "This run did not show that an invalid network is stopped.",
         ...(error ? { error } : {}),
         facts: [
           `${BROKEN}'s manifest loaded; validation found ${plural(issues.length, "error")} in the network definition it points to.`,
@@ -363,7 +363,7 @@ export const CHECKS: InteropCheck[] = [
       const passed = !!error && o.events.some((e) => e.type === "limit.exceeded" && e.limit === "cycle") && loads === 1;
       return {
         passed,
-        headline: passed ? "loop_b tried to call loop_a, which was already running; the runtime refused before loading it again." : "The cycle was not stopped.",
+        headline: passed ? "loop_b tried to call loop_a, which was already running; it was not loaded again." : "This run did not show that a cycle is stopped.",
         ...(error ? { error } : {}),
         facts: [`loop_a (${CALLER}) calls loop_b (${LOOP}), which calls loop_a back.`, `loop_a's definition was fetched ${plural(loads, "time")}. ${asked(o)}`],
         events: o.events,
@@ -382,7 +382,7 @@ export const CHECKS: InteropCheck[] = [
       const passed = !!error && o.events.some((e) => e.type === "limit.exceeded" && e.limit === "maxRemoteCalls") && o.web.to(SECOND).length === 0 && ranAt(o, PARTNER);
       return {
         passed,
-        headline: passed ? "The run had a budget of one remote call; the runtime refused the second partner before contacting it." : "The budget was not enforced.",
+        headline: passed ? "With a budget of one remote call, the second partner was refused before any contact." : "This run did not show that the budget is enforced.",
         ...(error ? { error } : {}),
         facts: [
           `Remote-call budget for this run: ${o.limits.maxRemoteCalls}. The caller's agent called ${peerCalls(o).join(", then ") || "nothing"}.`,
@@ -404,7 +404,7 @@ export const CHECKS: InteropCheck[] = [
       const passed = !!error && o.web.to(BLOCKED).length === 0 && o.consents.length === 0;
       return {
         passed,
-        headline: passed ? "The caller's peer policy denies this origin; the runtime refused without asking or contacting it." : "The denied origin was not stopped.",
+        headline: passed ? "The caller's policy denies this origin; the runtime neither asked about it nor contacted it." : "This run did not show that a denied origin is stopped.",
         ...(error ? { error } : {}),
         facts: [
           `The caller site's manifest denies ${o.policy.deny_origins?.join(", ") || "no origin"} (peer_policy.deny_origins).`,
@@ -427,7 +427,7 @@ export const CHECKS: InteropCheck[] = [
       return {
         passed,
         headline: passed
-          ? "The answer to the consent question was no; the partner site was never contacted, and the caller's agent finished without it."
+          ? "The answer was no: the partner was not contacted, and the agent finished without it."
           : o.web.to(PARTNER).length > 0
             ? "The no was not respected."
             : "The partner site was not contacted, but the run did not go as planned, so this check shows nothing.",
@@ -462,7 +462,7 @@ export const CHECKS: InteropCheck[] = [
       return {
         passed,
         headline: passed
-          ? "The lab's tool ran as published. With one number changed in the file, the runtime refused it before any of its code ran."
+          ? "It ran as published. With one number changed, it was refused before any of its code ran."
           : second > 0
             ? "The changed bundle was not stopped."
             : "The changed bundle was not handed to the sandbox, but the run did not go as planned, so this check shows nothing.",

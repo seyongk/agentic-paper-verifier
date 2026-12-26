@@ -131,7 +131,8 @@ export function InteropChecks({
         </ol>
       </section>
 
-      <section ref={ranHere}>
+      {/* As tall as the panel, so that a link to the checks can scroll them to the top before they have results. */}
+      <section ref={ranHere} className="min-h-[calc(100dvh-7rem)]">
         <div className="flex items-center gap-2">
           <h3 className="text-[13px] font-semibold">Run here</h3>
           <span role="status" className="text-[12px] text-fg">
@@ -142,7 +143,7 @@ export function InteropChecks({
           </Button>
         </div>
         <p className="mt-1 text-[12.5px] leading-[19px] text-muted">
-          Each check runs this page's agent runtime, the code that runs every network here, and its model-router code against small stand-in sites that this page serves itself (<span className="font-mono">*.example</span>) with a made-up key. No other site is contacted, and each verdict is computed from what the runtime emitted and what each stand-in site received.
+          Each check runs this page's own agent runtime and model-router code against small stand-in sites that the page serves itself (<span className="font-mono">*.example</span>), with a made-up key; no other site is contacted. The verdict comes from what the runtime did and what each stand-in site received.
         </p>
         <div className="mt-3 space-y-2.5">
           {CHECKS.map((c, i) => (
@@ -161,7 +162,7 @@ function CheckCard({ check, state, busy, onRun }: { check: InteropCheck; state: 
   const run = state?.status === "done" ? state.run : null;
   const ok = run?.passed === true;
   return (
-    <article className="rounded-lg border border-line p-3" aria-label={check.title}>
+    <article className="rounded-lg border border-line px-3 py-2" aria-label={check.title}>
       <div className="flex items-start gap-2">
         {state?.status === "running" ? (
           <Loader2 className="mt-0.5 size-4 shrink-0 animate-spin text-muted motion-reduce:animate-none" role="img" aria-label="Running" />
@@ -172,50 +173,43 @@ function CheckCard({ check, state, busy, onRun }: { check: InteropCheck; state: 
         ) : (
           <XCircle className="mt-0.5 size-4 shrink-0 text-bad" role="img" aria-label={state.status === "crashed" ? "Could not run" : "Failed"} />
         )}
-        <h4 className="min-w-0 flex-1 text-[13px] font-semibold">{check.title}</h4>
+        <div className="min-w-0 flex-1">
+          <h4 className="text-[13px] font-semibold">{check.title}</h4>
+          {/* Only the one-line outcome is announced; the details below are there to read. */}
+          <div role="status">
+            {state?.status === "crashed" && <p className="mt-0.5 text-[12.5px] text-bad">The check could not run: {state.message}</p>}
+            {run && <p className="mt-0.5 text-[12.5px] leading-[19px] text-fg">{run.headline}</p>}
+          </div>
+        </div>
         <Button size="sm" className={inert} aria-disabled={busy} aria-label={`${state ? "Run again" : "Run"}: ${check.title}`} onClick={onRun}>
           {state ? "Run again" : "Run"}
         </Button>
       </div>
       <div className="ml-6">
-        {/* Only the one-line outcome is announced; the details below are there to read. */}
-        <div role="status">
-          {state?.status === "crashed" && <p className="mt-2 text-[12.5px] text-bad">The check could not run: {state.message}</p>}
-          {run && <p className="mt-2 text-[12.5px] leading-[19px] font-medium text-fg">{run.headline}</p>}
-        </div>
-        {run && (
-          <div className="mt-1.5 space-y-1.5 text-[12.5px] leading-[19px]">
-            {run.error && (
-              <div>
-                <p className="text-[12px] text-muted">The error the runtime showed:</p>
-                <p className="rounded-md border border-bad/50 bg-surface px-2 py-1 font-mono text-[11.5px] leading-[17px] text-bad">
-                  {run.error.code}: {run.error.message}
-                </p>
-              </div>
-            )}
-            <ul className="list-disc space-y-0.5 pl-4 text-[12px] leading-[18px] text-muted">
-              {run.facts.map((f) => (
-                <li key={f}>{f}</li>
-              ))}
-            </ul>
-          </div>
+        {run?.error && (
+          <p className="mt-1.5 rounded-md border border-bad/50 bg-surface px-2 py-1 font-mono text-[11.5px] leading-[17px] text-bad">
+            <span className="font-sans text-muted">The runtime's error: </span>
+            {run.error.code}: {run.error.message}
+          </p>
         )}
+        {run && <Measured run={run} />}
       </div>
-      {run && (
-        <div className="ml-6">
-          <Trace run={run} />
-        </div>
-      )}
     </article>
   );
 }
 
-function Trace({ run }: { run: CheckRun }) {
+/** What the verdict was computed from. It opens by itself only when the check did not pass. */
+function Measured({ run }: { run: CheckRun }) {
   const rows = logRows(run.events, run.network);
   return (
-    <details className="mt-1.5">
-      <summary className="cursor-pointer text-[12px] text-accent hover:underline">Runtime trace ({rows.length} events)</summary>
-      <div className="mt-1 max-h-64 overflow-y-auto rounded-md border border-line py-1">
+    <details className="mt-1" open={!run.passed}>
+      <summary className="cursor-pointer text-[12px] text-accent hover:underline">What was measured, with the runtime trace ({rows.length} events)</summary>
+      <ul className="mt-1 list-disc space-y-0.5 pl-4 text-[12px] leading-[18px] text-muted">
+        {run.facts.map((f) => (
+          <li key={f}>{f}</li>
+        ))}
+      </ul>
+      <div className="mt-1.5 max-h-64 overflow-y-auto rounded-md border border-line py-1">
         {rows.map((r) => (
           <LogLine key={r.id} r={r} />
         ))}
