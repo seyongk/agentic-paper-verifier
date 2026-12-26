@@ -25,6 +25,7 @@ test("a printed result becomes check_p_value arguments our published schema acce
   const schema = normalizeSchema(tool("check_p_value").function.parameters);
   for (const [text, want] of [
     ["t(58) = 2.10, p = .02", { test: "t", value: "2.10", df1: 58, reported_p: ".02", comparator: "=" }],
+    ["t (149) = 1.301, p= 0.044", { test: "t", value: "1.301", df1: 149, reported_p: "0.044", comparator: "=" }],
     ["F(2, 116) = 2.91, p < .05", { test: "F", value: "2.91", df1: 2, df2: 116, reported_p: ".05", comparator: "<" }],
     ["r(58) = −.31, p = .016", { test: "r", value: "-.31", df1: 58, reported_p: ".016", comparator: "=" }],
     ["χ²(2, N = 90) = 6.10, p = .047", { test: "chi2", value: "6.10", df1: 2, reported_p: ".047", comparator: "=" }],
@@ -33,6 +34,15 @@ test("a printed result becomes check_p_value arguments our published schema acce
     assert.deepEqual(validateArgs(schema, want as any), []);
   }
   for (const bad of ["hello", "t(58, 2) = 2.10, p = .02", "F(2) = 2.91, p < .05", "F(2, 116) = 2.91, p < 0.5e-1", "t(58) = 2.10, p = .5%", "t(58) = 2.10, p = 0.4 × 10^-1"]) assert.equal(reportedTest(bad), null, bad);
+});
+
+test("the result in the field is one our real-paper check found in the paper the page names", async () => {
+  const page = await readFile(`${DESK}index.html`, "utf8");
+  const printed = /<input id="result" value="([^"]+)"/.exec(page)![1]!;
+  const doi = /href="https:\/\/doi\.org\/([^"]+)"/.exec(page)![1]!;
+  const rows = (await readFile(fileURLToPath(new URL("../public/real-papers.html", import.meta.url)), "utf8")).split("<tr>");
+  assert.ok(rows.some((row) => row.includes(`https://doi.org/${doi}"`) && row.includes(`<code>${printed}</code>`)));
+  assert.ok(reportedTest(printed));
 });
 
 test("each hop calls the next tool, and the answer is the tool's own text", () => {

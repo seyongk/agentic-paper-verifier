@@ -57,7 +57,7 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 
 - **The agents run in the reader's browser,** on the model the reader chose. With your own key the paper goes straight to that model's provider, not through a server of ours, so with a confidential manuscript the provider must be one you may use.
 - **It asks before it contacts an outside agent, tool or database.** The agents can ask Replication Desk, a site of another team, for a second opinion on a printed result: its own check runs on its own page, and the answer comes back into the conversation. They can also consult Methods Critic, a second agent website we built, look the paper up on OpenAlex, or call our effect size MCP server. Nothing is sent to any of them until you agree.
-- **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
+- **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
 
 ## How we built it
 
@@ -142,7 +142,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 ## Image gallery
 
-[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG다. 화면을 찍은 것은 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어(2·3·7번은 2026-12-26, 5·6번은 2026-12-21) 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `2-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 2번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/2-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 1번은 2026-12-26 실제 실행(43초)의 답을 띄운 화면에서 공개가 승인된 차이 두 가지, 그 근거 줄, 스크립트 64번째 줄을 잘라 붙인 그림이다(원본 `src/1-code-against-methods.html`, 패널 9회차 제안). 4번은 심은 차이 시험의 결과 그림이다(원본 `src/4-planted-test.html`, 숫자는 `docs/eval/code-vs-methods-v2.md`의 Result 표, 패널 9회차 제안). 전의 4번(실제 논문 표)은 8번과 겹쳐 뺐다. 10번은 2026-12-26 공개 사이트에서 동의를 거절한 실행과 `Spec checks`의 바뀐 꾸러미 검사를 잘라 붙인 그림이다(원본 `src/10-refusals.html`, 패널 8회차 제안). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
+[`docs/devpost/`](devpost/)의 이미지를 번호 순서대로 올리고, 각 이미지의 캡션 칸에 아래 영어 문장을 넣는다. 모두 Devpost 권장 비율 3:2(1920x1280) PNG다. 화면을 찍은 것은 공개 사이트를 키 없이 브라우저 확대 125%(1536x1024 화면)로 찍어(2·3·5·7번은 2026-12-26, 6번은 2026-12-21) 글자가 축소판에서도 읽힌다. 장당 약 0.3-0.7 MB로 권장 한도 5 MB 이하다. 필수 칸 "Screenshot of your website"에는 `2-real-paper.png`를 올린다. 심사위원 패널(3회차)이 증거가 먼저 보이게 하라고 해서, 2번은 실제 논문 결과 화면에 테두리와 요약 한 줄을 얹은 그림이고(원본 `src/2-real-paper.html`), 9번은 사이트 사이 경계 그림이며(원본 `src/9-boundaries.html`, 문장은 코드와 대조했다), 6번은 동의 대화상자만 잘라 크게 찍었다. 8번은 규칙을 만들 때 쓰지 않은 40편의 결과를 깔때기 그림으로 그렸다(원본 `src/8-held-out.html`, 숫자는 GOAL.md 기록과 대조, 패널 5회차 제안으로 §6 자체 시험 화면을 대신했다). 시뮬레이션인 호출자 화면은 뺐다. 5번은 다른 출처의 Reviewer Desk가 규격의 참조 런타임으로 우리 네트워크를 실제로 부른 화면이다. 1번은 2026-12-26 실제 실행(43초)의 답을 띄운 화면에서 공개가 승인된 차이 두 가지, 그 근거 줄, 스크립트 64번째 줄을 잘라 붙인 그림이다(원본 `src/1-code-against-methods.html`, 패널 9회차 제안). 4번은 심은 차이 시험의 결과 그림이다(원본 `src/4-planted-test.html`, 숫자는 `docs/eval/code-vs-methods-v2.md`의 Result 표, 패널 9회차 제안). 전의 4번(실제 논문 표)은 8번과 겹쳐 뺐다. 10번은 2026-12-26 공개 사이트에서 동의를 거절한 실행과 `Spec checks`의 바뀐 꾸러미 검사를 잘라 붙인 그림이다(원본 `src/10-refusals.html`, 패널 8회차 제안). 효과 크기 MCP 화면은 7번과 같은 구도라 목록에서 뺐다(`src/effect-size-mcp.png`).
 
 | 파일 | 캡션 |
 | - | - |
@@ -150,7 +150,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `2-real-paper.png` | `A published paper's p = .049 disagrees with its F (.058) but fits its Wilks' Λ (.048), so the keyless rules flag the F.` |
 | `3-evidence-code-line.png` | `Fictional sample with planted errors: a code citation jumps to line 16, a one-tailed test, while the Methods say two-tailed.` |
 | `4-planted-test.png` | `Planted test: in 12 papers new to the agents, a free live model found 26 of 36 contradictions, with 6 false alarms on 36 agreeing steps.` |
-| `5-caller-site.png` | `Reviewer Desk, on another origin, runs the spec's reference runtime: with consent it loads our network and recomputes p (scripted model).` |
+| `5-caller-site.png` | `Reviewer Desk, another origin on the spec's own runtime (scripted model), loads our network after consent and rechecks a published p.` |
 | `6-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
 | `7-partner-site.png` | `Another team's site, Replication Desk, checks the same p value with its own tool on its own page, after consent (scripted model).` |
 | `8-held-out.png` | `Held out from the rules: 40 papers from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of 11.` |
