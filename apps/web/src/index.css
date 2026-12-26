@@ -4,6 +4,15 @@
 
 @custom-variant dark (&:where([data-theme="dark"], [data-theme="dark"] *));
 
+/* A scroll area holds its sr-only text (position: absolute); without this the text adds to the page's own height, and the page scrolls. */
+@layer components {
+  .overflow-auto,
+  .overflow-x-auto,
+  .overflow-y-auto {
+    position: relative;
+  }
+}
+
 :root {
   color-scheme: light;
   --bg: #f4f5f7;

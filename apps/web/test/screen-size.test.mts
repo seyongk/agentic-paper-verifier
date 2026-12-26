@@ -21,3 +21,10 @@ test("sizes are in rem, so the whole page grows with a large screen", () => {
     assert.deepEqual((text.slice(0, nodes[0]) + text.slice(nodes[1])).match(PX) ?? [], [], f);
   }
 });
+
+// Hidden text in a closed report row once made the page 400px taller than the window: "Show in the paper" then scrolled the header away.
+test("scroll areas hold their absolutely placed text, so the page itself does not scroll", () => {
+  assert.match(read("index.css"), /@layer components \{\s*\.overflow-auto,\s*\.overflow-x-auto,\s*\.overflow-y-auto \{\s*position: relative;/);
+  const files = ["App.tsx", ...readdirSync(new URL("components/", src)).map((f) => `components/${f}`)];
+  for (const f of files) assert.deepEqual(read(f).match(/overflow-(?:[xy]-)?scroll/g) ?? [], [], `${f}: add this class to the rule in index.css`);
+});
