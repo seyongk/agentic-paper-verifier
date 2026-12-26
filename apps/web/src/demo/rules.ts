@@ -38,9 +38,14 @@ interface Finding {
   status: "supported" | "contradicted" | "inconclusive" | "unverifiable";
   rationale: string;
   evidence: string[];
+  /** For the public record: the claim its row states, and its sentence in the answer and the summary. */
+  claim?: string;
+  headline?: string;
 }
 
 const RECORD_ID = "R1";
+/** Anchored: a title from OpenAlex can hold any words. */
+const NOT_LOOKED_UP = /^The public record was not looked up:/;
 const REFERENCES_ID = "R2";
 
 const VERIFY_INTENT = /verif|claim|check|p.?value|statistic|percentage|consisten|report/i;
@@ -168,7 +173,7 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
     count(consistent, "is consistent", "are consistent"),
     count(by("inconclusive").filter((x) => !failed.includes(x) && x !== REFERENCES_ID), "needs a reader's judgement", "need a reader's judgement"),
     count(failed, "check could not run", "checks could not run"),
-    referencesLine(findings),
+    findings.find((f) => f.claim_id === REFERENCES_ID)?.headline ?? "",
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith("Error") ? `The report could not be published: ${published}` : "The report with each recomputation is on the page.",
     paper.code?.length ? codeLine(paper, findings) : "",
@@ -722,7 +727,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
 
 /** The record's verdict, and one on the works the paper cites when OpenAlex marks any as retracted. */
 function recordFindings(r: ReturnType<typeof result>, paper: PaperDocument): Finding[] {
-  const record = recordFinding(r, paper);
+  const record = { claim: `The paper's public record (doi:${paper.doi ?? "?"}) does not mark it retracted`, ...recordFinding(r, paper) };
   const refs = field(r?.data ?? null, "references") ?? null;
   const listed = field(refs, "listed");
   // "unverifiable" is a record that was not found, or one whose title is not this paper's.
@@ -730,31 +735,57 @@ function recordFindings(r: ReturnType<typeof result>, paper: PaperDocument): Fin
   const note = field(refs, "note");
   if (typeof note === "string") return [{ ...record, rationale: `${record.rationale} ${note}` }];
   const count = Number(field(refs, "retracted_count"));
-  if (count === 0) return [{ ...record, rationale: `${record.rationale} OpenAlex marks none of the ${plural(listed, "reference")} it lists for this paper as retracted.` }];
-  const names = field(refs, "retracted");
-  const works = (Array.isArray(names) ? names : []).slice(0, 3).map((w) => {
+  const array = (v: unknown): JsonValue[] => (Array.isArray(v) ? v : []);
+  const named = (w: JsonValue) => {
     const [title, year, doi] = [field(w, "title"), field(w, "year"), field(w, "doi")];
     const about = [year, doi && `doi:${String(doi)}`].filter(Boolean).join(", ");
     return `${title ? `“${String(title)}”` : "a work without a title"}${about ? ` (${about})` : ""}`;
+  };
+  const some = (all: JsonValue[], total: number) => `${all.slice(0, 3).map(named).join("; ")}${total > 3 ? `; and ${total - 3} more` : ""}`;
+  const kept = array(field(refs, "not_pulled"));
+  const whyKept = "(it does so for a paper that a corrected version replaced and for a Cochrane review that went out of date)";
+  if (count === 0) {
+    const none = `OpenAlex marks none of the ${plural(listed, "reference")} it lists for this paper as retracted`;
+    return [
+      kept.length
+        ? { ...record, rationale: `${record.rationale} ${none}, apart from ${kept.length} it does not count as pulled from the record ${whyKept}: ${some(kept, kept.length)}.` }
+        : { ...record, rationale: `${record.rationale} ${none}.`, ...(record.status === "supported" && { claim: `${record.claim}, nor any of the ${plural(listed, "reference")} OpenAlex lists for it` }) },
+    ];
+  }
+  const published = field(r?.data ?? null, "published");
+  /** Whether the notice is older than the paper, as far as both dates are stated; null when they do not tell.
+   *  A notice without a day can carry the date of its volume, months from the retraction, so then the years must differ. */
+  const before = (on: unknown) => {
+    if (typeof on !== "string" || typeof published !== "string") return null;
+    const n = on.length === 10 ? Math.min(on.length, published.length) : 4;
+    return on.slice(0, n) === published.slice(0, n) ? null : on < published;
+  };
+  const works = array(field(refs, "retracted")).slice(0, 3).map((w) => {
+    const on = field(w, "retracted_on"), notice = field(w, "notice_doi"), order = before(on);
+    return {
+      order,
+      text: `${named(w)}${typeof on === "string" ? `, retracted by a notice dated ${on}${order === null ? "" : order ? ", before this paper came out" : ", after this paper came out"}` : ""}`,
+      evidence: `lookup_scholarly_record: cites ${named(w)}, retracted${typeof on === "string" ? `, notice ${typeof notice === "string" ? `doi:${notice} ` : ""}dated ${on}` : ""}`,
+    };
   });
+  const them = count === 1 ? "it" : "them";
+  const all = (order: boolean) => works.length === count && works.every((w) => w.order === order);
+  const advice = all(true)
+    ? `A paper can cite a retracted work to discuss it, so read what it takes from ${them}.`
+    : all(false)
+      ? `By these dates the paper came out first, so read whether its argument holds without ${them}.`
+      : `A paper can cite a retracted work to discuss it, or from before the retraction, so read what it takes from ${them}.`;
   return [
     record,
     {
       claim_id: REFERENCES_ID,
       status: "inconclusive",
-      rationale: `OpenAlex marks ${count} of the ${plural(listed, "reference")} it lists for this paper as retracted: ${works.join("; ")}${count > works.length ? `; and ${count - works.length} more` : ""}. A paper can cite a retracted work to discuss it, or from before the retraction, so read what it takes from ${count === 1 ? "it" : "them"}.`,
-      evidence: works.map((w) => `lookup_scholarly_record: cites ${w}, retracted`),
+      claim: "The paper does not rest on retracted work",
+      rationale: `OpenAlex marks ${count} of the ${plural(listed, "reference")} it lists for this paper as retracted: ${works.map((w) => w.text).join("; ")}${count > works.length ? `; and ${count - works.length} more` : ""}. ${advice}${kept.length ? ` It marks ${kept.length} more but does not count ${kept.length === 1 ? "it" : "them"} as pulled from the record ${whyKept}: ${some(kept, kept.length)}.` : ""}`,
+      evidence: works.map((w) => w.evidence),
+      headline: `The paper cites ${plural(count, "work")} that OpenAlex marks as retracted${kept.length ? " and pulled from the record" : ""}${all(true) || all(false) ? `, by ${count === 1 ? "a notice" : "notices"} dated ${all(true) ? "before" : "after"} the paper came out` : ""} (${REFERENCES_ID}).`,
     },
   ];
-}
-
-/** How a record whose references are all clear ends, which its claim then says too. Only the end counts: a title before it is OpenAlex's text. */
-const REFERENCES_CLEAR = / OpenAlex marks none of the (\d+ references?) it lists for this paper as retracted\.$/;
-
-/** For the answer and the summary: how many works the paper cites are marked as retracted; "" for none. */
-function referencesLine(findings: readonly Finding[]): string {
-  const n = Number(/^OpenAlex marks (\d+) of /.exec(findings.find((f) => f.claim_id === REFERENCES_ID)?.rationale ?? "")?.[1] ?? 0);
-  return n ? `The paper cites ${plural(n, "work")} that OpenAlex marks as retracted (${REFERENCES_ID}).` : "";
 }
 
 /**
@@ -770,8 +801,12 @@ function recordFinding(r: ReturnType<typeof result>, paper: PaperDocument): Find
   const recordTitle = typeof field(d, "title") === "string" ? String(field(d, "title")) : "";
   const title = recordTitle ? `“${recordTitle}”` : "a record without a title";
   const where = [field(d, "venue"), field(d, "year")].filter((v) => typeof v === "number" || (typeof v === "string" && v.trim())).join(", ");
-  const retracted = field(d, "is_retracted");
-  const status = retracted === true ? "retracted" : retracted === false ? "not retracted" : "its retraction status unknown";
+  const retracted = field(d, "is_retracted"), kept = field(d, "not_pulled") === true, withdrawn = field(d, "withdrawn") === true;
+  const status = kept
+    ? "retracted but not pulled from the record, as for a paper that a corrected version replaced or a Cochrane review that went out of date"
+    : withdrawn
+      ? "not retracted, but withdrawn or removed by its publisher, its host or its authors"
+      : retracted === true ? "retracted" : retracted === false ? "not retracted" : "its retraction status unknown";
   const listed = `OpenAlex lists doi:${doi} as ${title}${where ? ` (${where})` : ""}, ${status}`;
   const lines = titleLines(paper, recordTitle);
   if (!lines) {
@@ -783,9 +818,12 @@ function recordFinding(r: ReturnType<typeof result>, paper: PaperDocument): Find
     };
   }
   const matched = `${listed}; its title is this paper's ${lines}.`;
-  if (retracted === true) return { claim_id: RECORD_ID, status: "contradicted", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, retracted`] };
-  if (retracted === false) return { claim_id: RECORD_ID, status: "supported", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, not retracted`] };
-  return { claim_id: RECORD_ID, status: "inconclusive", rationale: matched, evidence: [`lookup_scholarly_record: ${title}, retraction status unknown`] };
+  const evidence = [`lookup_scholarly_record: ${title}, ${status}`];
+  if (kept)
+    return { claim_id: RECORD_ID, status: "inconclusive", claim: `This version of the paper (doi:${doi}) is the one that stands`, rationale: `${matched} Check whether there is a newer one.`, evidence, headline: `OpenAlex marks this paper's DOI as retracted but not as pulled from the record (${RECORD_ID}).` };
+  if (withdrawn) return { claim_id: RECORD_ID, status: "contradicted", claim: `The paper's public record (doi:${doi}) does not mark it retracted or withdrawn`, rationale: matched, evidence, headline: "OpenAlex marks this paper's DOI as withdrawn or removed." };
+  if (retracted === true) return { claim_id: RECORD_ID, status: "contradicted", rationale: matched, evidence, headline: "OpenAlex marks this paper's DOI as retracted." };
+  return { claim_id: RECORD_ID, status: retracted === false ? "supported" : "inconclusive", rationale: matched, evidence };
 }
 
 export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): ScriptedTurn {
@@ -865,11 +903,11 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
   const open = ids((f) => isNumber.has(f.claim_id) && (f.status === "inconclusive" || f.status === "unverifiable") && !(f.status === "inconclusive" && f.rationale.includes(ONE_TAILED_FIT)));
   const list = (xs: string[]) => xs.join(", ");
   const lead = [
-    record?.status === "contradicted" ? "OpenAlex marks this paper's DOI as retracted." : "",
+    record?.headline ?? "",
     decision.length ? `${decision.length} reported ${decision.length === 1 ? "result changes" : "results change"} significance when recomputed (${list(decision)}).` : "",
     other.length ? `${other.length} ${decision.length ? "other " : ""}${other.length === 1 ? "item has" : "items have"} printed numbers that disagree with each other (${list(other)}).` : "",
     zeroP.size ? `${plural(zeroP.size, "p value")} ${zeroP.size === 1 ? "is" : "are"} printed as exactly 0, a reporting error, though the printed statistic allows a p that rounds to ${zeroP.size === 1 ? "it" : "them"} (${list([...zeroP])}).` : "",
-    referencesLine(findings),
+    findings.find((f) => f.claim_id === REFERENCES_ID)?.headline ?? "",
     codeContradicted.length ? `The attached analysis code contradicts what the paper states (${list(codeContradicted)}).` : "",
     oneTailed.length
       ? `${plural(oneTailed.length, "reported p value")} ${oneTailed.length === 1 ? "fits" : "fit"} only a one-tailed test (${list(oneTailed.map((f) => f.claim_id))})${oneTailedFlips.length ? `; two-tailed, significance changes for ${list(oneTailedFlips)}` : ""}. Check whether ${oneTailed.length === 1 ? "it was" : "they were"} planned one-tailed.`
@@ -897,7 +935,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     ? printed
       ? `The DOI ${doiPlace(paper)} (doi:${printed}) looks like another work's, such as a data repository or a commented paper, so no public record was looked up.`
       : `No DOI was printed ${doiPlace(paper)}, so no public record was looked up.`
-    : record?.status === "unverifiable" && /not looked up/.test(record.rationale)
+    : record?.status === "unverifiable" && NOT_LOOKED_UP.test(record.rationale)
       ? "The DOI lookup on OpenAlex did not complete."
       : record?.status === "unverifiable" && /nor those of its first two lines/.test(record.rationale)
         ? "The DOI's record on OpenAlex has a title that is neither this paper's first line nor its first two lines, so it was not applied to this paper."
@@ -906,7 +944,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     ...lead,
     numbersLine,
     openLine,
-    `This check ran without a model: ${found}${paper.doi && !/not looked up/.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
+    `This check ran without a model: ${found}${paper.doi && !NOT_LOOKED_UP.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
     coverageSentence(coverage(paper, claims), "It"),
     recordLine,
     paper.code?.length
@@ -926,8 +964,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
           summary: summary.join(" "),
           verdicts: findings.map((f) => ({
             claim_id: f.claim_id,
-            // What the lookup can support: the record exists and does not mark the paper retracted, not the paper's findings.
-            claim: f.claim_id === RECORD_ID ? `The paper's public record (doi:${paper.doi ?? "?"}) does not mark it retracted${REFERENCES_CLEAR.test(f.rationale) ? `, nor any of the ${REFERENCES_CLEAR.exec(f.rationale)![1]} OpenAlex lists for it` : ""}` : f.claim_id === REFERENCES_ID ? "The paper does not rest on retracted work" : (CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id),
+            claim: f.claim ?? CODE_CLAIMS[f.claim_id] ?? claimText.get(f.claim_id) ?? f.claim_id,
             ...(checksOf.has(f.claim_id) ? { checks: checksOf.get(f.claim_id)! } : {}),
             status: f.status,
             rationale: f.rationale,

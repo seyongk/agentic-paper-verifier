@@ -63,41 +63,87 @@ const OPENALEX = "https://api.openalex.org";
 
 /** A title's words in order, case, punctuation and OpenAlex's inline tags (<i>, <sub>) aside. */
 const titleWords = (t: string) => (t.normalize("NFKC").replace(/<\/?[a-z]{1,10}>/gi, " ").replace(/&amp;/gi, "&").replace(/&/g, " and ").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ");
+/** A hyphen or an en dash counts only before a space: "Withdrawn-depressed symptoms" is a title. */
+const MARK_PREFIX = /^\s*(retracted|retraction|withdrawn)\s*(?:[:\u2014]|[\u2013-]\s)\s*/i;
+const RETRACTED_SUFFIX = /\s*[([]\s*retracted\b[^)\]]*[)\]]\s*\.?\s*$/i;
 /** A record's title without the retraction marks publishers add to it ("RETRACTED: …", "… (Retracted article)"). */
-const unmarked = (t: string) => t.replace(/^\s*(?:retracted|retraction|withdrawn)\s*[:\u2014\u2013-]\s*/i, "").replace(/\s*[([]\s*retracted\b[^)\]]*[)\]]\s*\.?\s*$/i, "");
+const unmarked = (t: string) => t.replace(MARK_PREFIX, "").replace(RETRACTED_SUFFIX, "");
+/** Whether a title carries the mark of a withdrawal, which is not a retraction, or of a retraction. */
+const titleMark = (t: string) => (unmarked(t) === t ? null : MARK_PREFIX.exec(t)?.[1]?.toLowerCase() === "withdrawn" && !RETRACTED_SUFFIX.test(t) ? "withdrawn" : "retracted");
 const SEARCH_SIZE = 10;
 /** OpenAlex types that are about a paper rather than a paper: they neither dispute a retraction nor stand in for the paper. */
 const ABOUT_A_PAPER = new Set(["letter", "editorial", "erratum", "retraction", "paratext", "peer-review", "supplementary-materials"]);
 /** Below this many words a title is too common to tell, without a year, that the paper's own record is among the top results. */
 const DISTINCT_TITLE_WORDS = 6;
+/** Marked references read at once. With more, how many of them are not pulled would be a guess, so none are reported. */
+const REFERENCES_READ = 100;
 /** Retracted references named one by one; `retracted_count` counts them all. */
 const REFERENCES_SHOWN = 25;
+/** Retracted references whose retraction notice is read for its date: two short requests each would add up. */
+const NOTICES_READ = 3;
 
 /**
- * Which of the works a record cites OpenAlex marks as retracted. Null when the record lists no
+ * OpenAlex also sets `is_retracted` on a paper that a corrected version replaced and on a Cochrane
+ * review withdrawn as out of date, and only then leaves `is_pulled` off (help.openalex.org/data/works/pulled).
+ */
+const isKept = (r: Record<string, unknown>) => r["is_retracted"] !== false && r["is_pulled"] === false;
+const NOT_PULLED = "Marked as retracted but not as pulled from the record. OpenAlex does so for a paper that a corrected version replaced and for a Cochrane review that went out of date.";
+const workId = (id: unknown) => /^https:\/\/openalex\.org\/(W\d+)$/.exec(String(id))?.[1];
+const bareDoi = (doi: unknown) => (typeof doi === "string" ? doi.replace(/^https:\/\/doi\.org\//i, "") : null);
+
+/** A record's date as far as it is stated ("2010-02"): OpenAlex fills a missing day or month in with the first. */
+function statedDate(r: Record<string, unknown>): string | null {
+  const date = r["publication_date"], precision = r["publication_date_precision"];
+  if (typeof date !== "string" || !/^\d{4}-\d{2}-\d{2}$/.test(date)) return null;
+  return date.slice(0, precision === "day" ? 10 : precision === "month" ? 7 : 4);
+}
+
+/**
+ * Which of the works a record cites OpenAlex marks as retracted, the first ones with the date of the
+ * retraction notice, and which it marks so without counting them as pulled. Null when the record lists no
  * references; a `note` instead of the count when OpenAlex did not say, since that is not "none".
  */
 async function retractedReferences(work: Record<string, unknown>, doFetch: typeof fetch, signal: AbortSignal): Promise<JsonObject | null> {
-  const id = /^https:\/\/openalex\.org\/(W\d+)$/.exec(String(work["id"]))?.[1];
+  const id = workId(work["id"]);
   const listed = work["referenced_works_count"];
   if (!id || typeof listed !== "number" || listed < 1) return null;
   const unknown = (why: string) => ({ listed, note: `The references were not checked for retractions: ${why}` });
+  const init: RequestInit = { signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" };
+  /** The notice that retracted a work, as far as OpenAlex holds it: about 4 in 10 have one. */
+  const notice = async (r: Record<string, unknown>): Promise<JsonObject> => {
+    const notices = Array.isArray(r["pull_notice_works"]) ? r["pull_notice_works"].filter(isPlainObject) : [];
+    const noticeId = workId(notices.find((n) => n["link_type"] === "retraction")?.["id"]);
+    if (!noticeId) return {};
+    try {
+      const res = await doFetch(`${OPENALEX}/works/${noticeId}?select=doi,publication_date,publication_date_precision`, init);
+      const body: unknown = res.ok ? await res.json() : null;
+      const on = isPlainObject(body) ? statedDate(body) : null;
+      return on ? { retracted_on: on, notice_doi: bareDoi((body as JsonObject)["doi"]) } : {};
+    } catch (err) {
+      if (signal.aborted) throw err;
+      return {};
+    }
+  };
   try {
-    const res = await doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year&per-page=${REFERENCES_SHOWN}`, { signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+    const res = await doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year,is_pulled,pull_notice_works&corpus=all&per-page=${REFERENCES_READ}`, init);
     if (!res.ok) return unknown(`OpenAlex returned HTTP ${res.status}.`);
     const body: unknown = await res.json();
     const count = isPlainObject(body) && isPlainObject(body["meta"]) ? body["meta"]["count"] : undefined;
     const works: unknown = isPlainObject(body) ? body["results"] : undefined;
     // A count that does not fit the works named, or the references listed, must not read as "none" or as a number of retractions.
-    if (!Array.isArray(works) || !works.every(isPlainObject) || typeof count !== "number" || !Number.isInteger(count) || count > listed || works.length !== Math.min(count, REFERENCES_SHOWN)) return unknown("OpenAlex gave an answer this page cannot read.");
+    if (!Array.isArray(works) || !works.every(isPlainObject) || typeof count !== "number" || !Number.isInteger(count) || count > listed || works.length !== Math.min(count, REFERENCES_READ)) return unknown("OpenAlex gave an answer this page cannot read.");
+    if (count > REFERENCES_READ) return unknown(`OpenAlex marks ${count} of them, more than this page reads.`);
+    const named = (r: Record<string, unknown>) => ({
+      title: typeof r["title"] === "string" ? r["title"].slice(0, 500) : null,
+      year: typeof r["publication_year"] === "number" ? r["publication_year"] : null,
+      doi: bareDoi(r["doi"]),
+    });
+    const kept = works.filter(isKept), retracted = works.filter((r) => !isKept(r));
     return {
       listed,
-      retracted_count: count,
-      retracted: works.map((r) => ({
-        title: typeof r["title"] === "string" ? r["title"].slice(0, 500) : null,
-        year: typeof r["publication_year"] === "number" ? r["publication_year"] : null,
-        doi: typeof r["doi"] === "string" ? r["doi"].replace(/^https:\/\/doi\.org\//i, "") : null,
-      })),
+      retracted_count: count - kept.length,
+      retracted: await Promise.all(retracted.slice(0, REFERENCES_SHOWN).map(async (r, i) => ({ ...named(r), ...(i < NOTICES_READ ? await notice(r) : {}) }))),
+      ...(kept.length && { not_pulled: kept.map(named), not_pulled_note: NOT_PULLED }),
     };
   } catch (err) {
     if (signal.aborted) throw err;
@@ -265,7 +311,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         if (!doi && !titleWords(title)) return { outcome: "failed", data: "Give a DOI or a title." };
         const url = doi
           ? `${OPENALEX}/works/doi:${encodeURIComponent(doi)}`
-          : `${OPENALEX}/works?search=${encodeURIComponent(title)}&per-page=${SEARCH_SIZE}`;
+          : `${OPENALEX}/works?search=${encodeURIComponent(title)}&include_pulled=true&per-page=${SEARCH_SIZE}`; // a search leaves retracted works out unless asked
         const res = await doFetch(url, { signal: ctx.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
         if (res.status === 404) return ok({ found: false, note: "OpenAlex has no record for this DOI." });
         if (!res.ok) return { outcome: "failed", data: `OpenAlex returned HTTP ${res.status}.` };
@@ -277,7 +323,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           // a trial registration, a dataset or a letter can share it. Take only works whose title
           // has the same words (retraction marks aside).
           const results = isPlainObject(body) && Array.isArray(body["results"]) ? body["results"].filter(isPlainObject) : [];
-          const want = titleWords(title);
+          const want = titleWords(unmarked(title));
           // A retraction counts as this paper's only when no other research work with the title is
           // unretracted: a short, common title can belong to several papers, one of them retracted.
           // Evidence of a retraction is a record OpenAlex flags, a copy whose title carries the mark
@@ -286,7 +332,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           const yearOf = (r: Record<string, unknown>) => (typeof r["publication_year"] === "number" ? r["publication_year"] : undefined);
           const within = (r: Record<string, unknown>, unknownCounts: boolean) => year === undefined || (yearOf(r) === undefined ? unknownCounts : Math.abs(yearOf(r)! - year) <= 1);
           const same = results.filter((r) => typeof r["title"] === "string" && titleWords(unmarked(r["title"])) === want);
-          const evidence = (r: Record<string, unknown>) => r["is_retracted"] === true || unmarked(r["title"] as string) !== r["title"] || r["type"] === "retraction";
+          const evidence = (r: Record<string, unknown>) => r["is_retracted"] === true || r["is_pulled"] === true || unmarked(r["title"] as string) !== r["title"] || r["type"] === "retraction";
           const research = (r: Record<string, unknown>) => !ABOUT_A_PAPER.has(String(r["type"]));
           const retracted = same.filter((r) => evidence(r) && within(r, false));
           const rival = same.some((r) => !evidence(r) && research(r) && within(r, true));
@@ -303,6 +349,14 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           }
         }
         if (!isPlainObject(work)) return ok({ found: false });
+        // By title these say something only when the record is taken for this paper's.
+        const own = !byTitle || byTitle.retraction === "own";
+        const kept = own && work["is_retracted"] === true && isKept(work);
+        const mark = typeof work["title"] === "string" ? titleMark(work["title"]) : null;
+        const withdrawn = byTitle
+          ? own && work["is_retracted"] !== true && (mark === "withdrawn" || (work["is_pulled"] === true && mark === null))
+          : work["is_retracted"] === false && work["is_pulled"] === true;
+        const inYear = year === undefined ? "" : ` from within a year of ${year}`;
         const ignoredYear = args["year"] !== undefined && year === undefined ? ` The year given (${JSON.stringify(args["year"])}) is not a year and was ignored.` : "";
         if (byTitle?.retraction === "other" || byTitle?.retraction === "short" || (byTitle?.retraction === "own" && work["type"] === "retraction"))
           // No record is reported: a retracted one's title and venue, or a notice's year, would read as this paper's.
@@ -312,10 +366,10 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
             matched_by: "title",
             note:
               (byTitle.retraction === "other"
-                ? `${byTitle.matches} works on OpenAlex share this title: at least one is retracted, and another research work with it is not. That says nothing about whether this paper was retracted; only its DOI can.`
+                ? `${byTitle.matches} works on OpenAlex share this title: at least one is retracted or withdrawn, and another research work with it is not. That says nothing about whether this paper was retracted; only its DOI can.`
                 : byTitle.retraction === "short"
-                  ? `A work with this title is retracted on OpenAlex, but the title is too short to tell it is this paper. That says nothing about whether this paper was retracted; give its year or its DOI.`
-                  : `Matched by title only: OpenAlex has a retraction notice for a work with this title, and no unretracted research work with it is among its top ${SEARCH_SIZE} results. Only the paper's DOI confirms that the retracted work is this paper.`) + ignoredYear,
+                  ? `A work with this title is retracted or withdrawn on OpenAlex, but the title is too short to tell it is this paper. That says nothing about whether this paper was retracted; give its year or its DOI.`
+                  : `Matched by title only: OpenAlex has a retraction notice for a work with this title, and no unretracted research work with it${inYear} is among its top ${SEARCH_SIZE} results. Only the paper's DOI confirms that the retracted work is this paper.`) + ignoredYear,
           });
         const loc = isPlainObject(work["primary_location"]) ? work["primary_location"] : {};
         const source = isPlainObject(loc["source"]) ? loc["source"] : {};
@@ -329,7 +383,10 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
           cited_by_count: (work["cited_by_count"] as JsonValue) ?? null,
           // By title, "not retracted" may be another work's status (the paper's own retracted copy
           // can rank lower), so only a retraction is reported, and only one no other research work disputes.
-          is_retracted: byTitle ? (byTitle.retraction === "own" ? true : null) : ((work["is_retracted"] as JsonValue) ?? null),
+          is_retracted: byTitle ? (byTitle.retraction === "own" && !withdrawn ? true : null) : ((work["is_retracted"] as JsonValue) ?? null),
+          ...(kept && { status_note: NOT_PULLED, not_pulled: true }),
+          ...(withdrawn && { status_note: "Not marked as retracted, but withdrawn or removed by its publisher, its host or its authors.", withdrawn: true }),
+          ...(!byTitle && { published: statedDate(work) }),
           openalex_id: (work["id"] as JsonValue) ?? null,
           ...(references && { references }),
           ...(byTitle
@@ -337,7 +394,7 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
                 matched_by: "title",
                 note:
                   (byTitle.retraction === "own"
-                    ? `Matched by title only${byTitle.matches > 1 ? ` (${byTitle.matches} works share it)` : ""}: a work with this title is retracted, and no unretracted research work with it is among OpenAlex's top ${SEARCH_SIZE} results. Only the paper's DOI confirms that the retracted work is this paper.`
+                    ? `Matched by title only${byTitle.matches > 1 ? ` (${byTitle.matches} works share it)` : ""}: a work with this title is ${withdrawn ? "withdrawn or removed" : kept ? "marked as retracted but not as pulled from the record" : "retracted"}, and every other research work with it${inYear} among OpenAlex's top ${SEARCH_SIZE} results is retracted or withdrawn too. Only the paper's DOI confirms that this work is this paper.`
                     : `Matched by title only${byTitle.matches > 1 ? ` (${byTitle.matches} works share it)` : ""}: this may be another work with the same title, and whether the paper was retracted is known only by its DOI.`) + ignoredYear,
               }
             : {}),
