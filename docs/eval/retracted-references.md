@@ -34,6 +34,33 @@ The check is the page's own action `lookup_scholarly_record`, asked once with a 
 
 A citation of a retracted work is not a mistake by itself: a paper can cite it because of the retraction. We do not judge the papers.
 
+## Results, first part (2026-12-26)
+
+Seed: drand round 6761684 of 2026-12-26 10:39 UTC, after commit `7c7c003`. The search listed 123,322 articles and 2,761 meta-analyses. Passed over: 111 of 2,111 articles (97 for fewer than 10 references with a DOI or PubMed number) and 31 of 1,031 meta-analyses (15 for the same, 15 without a reference list at PubMed Central).
+
+| | Articles | Meta-analyses |
+| - | - | - |
+| Papers | 2,000 | 1,000 |
+| References (with a DOI or PubMed number) | 122,638 (112,285) | 66,586 (61,436) |
+| Papers that cite a retracted work | 15 (0.8%, 0.5–1.2%) | 11 (1.1%, 0.6–2.0%) |
+| … retracted before the journal received the paper | 13 (0.7%, 0.4–1.1%) | 8 (0.8%, 0.4–1.6%) |
+| … and the reference does not say so | 12 (0.6%, 0.3–1.0%) | 8 (0.8%, 0.4–1.6%) |
+| … retracted a year or more before | 10 (0.5%, 0.3–0.9%) | 7 (0.7%, 0.3–1.4%) |
+
+No match failed the title rule. The two lists do not differ clearly.
+
+### Read afterwards
+
+Not planned. We looked at the 28 cited works of these 26 papers. In four papers, two of each list, the mark does not mean that the work's findings were withdrawn:
+
+- two cite a guideline of which the publisher had by mistake issued a second copy and removed it. One of them prints the DOI of the copy that stands; its PubMed number is the removed one's, and OpenAlex holds both as one retracted work;
+- one cites a Cochrane review with the reason "temporary removal";
+- one cites a paper that was retracted and replaced by a corrected version.
+
+Without these, 13 articles and 9 meta-analyses remain, of which 11 and 6 cite a work retracted before the journal received them. OpenAlex marks the last two kinds as retracted but not as "pulled", which the site's check has told apart since this reading. It cannot tell a removed copy apart, one more reason why it leaves a retracted reference to the reader.
+
+The reading also compared the date of the retraction notice at OpenAlex with Retraction Watch: 27 of the 28 works have a dated notice there. 22 of the dates agree to the month, four are up to four months later, and one, given without a day, is nine months too early, probably the date of the volume. So the check orders a notice without a day against the paper by the year alone.
+
 ## What we will publish
 
 The counts, whatever they show. Not which papers they are.
