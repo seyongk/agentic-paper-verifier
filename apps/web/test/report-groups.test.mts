@@ -34,6 +34,9 @@ test("the report's first line counts what was found", () => {
   assert.equal(headline([s("C1", "contradicted", "", "x"), s("K1", "contradicted")]), "2 of 2 checked items contradicted");
   assert.equal(headline([s("C1", "supported"), s("C2", "inconclusive"), s("C3", "unverifiable")]), "No contradiction in 3 claims, 2 left open");
   assert.equal(headline([s("C1", "supported", "", "x")]), "No contradiction in 1 checked item");
+  // Until 2026-12-27 items whose check did not run were counted as checked too.
+  assert.equal(headline([s("C1", "contradicted", "", "x"), s("C3", "inconclusive", "The check could not run: no answer", "z")]), "1 of 2 items has numbers that disagree");
+  assert.equal(headline([s("C1", "supported", "", "x"), s("R1", "unverifiable")]), "No contradiction in 2 items, 1 left open");
   assert.equal(headline([]), null);
 });
 

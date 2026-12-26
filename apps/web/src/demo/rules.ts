@@ -2,6 +2,7 @@ import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/co
 import { checkReportedP, correctionWords, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
+import { CHECK_FAILED } from "../lib/report-groups.ts";
 
 /**
  * The no-key check of a pasted paper. It drives the same four agents and tools as a live
@@ -385,7 +386,6 @@ function toolArguments(x: Exclude<ReportedNumber, EtaSquared>): { name: string; 
 
 /** How `check_ratio_ci` words an interval printed on the log scale beside a ratio. */
 const LOG_SCALE_INTERVAL = /looks like the interval of the log ratio/;
-const CHECK_FAILED = "The check could not run:";
 /** Sections that repeat results from the body rather than report them. */
 const ABSTRACT_HEADING = /^(?:\d+(?:\.\d+)*\.?\s+)?(?:(?:structured )?abstract|(?:lay |plain language )?summary|highlights|significance statement)\s*$/i;
 /** Marks a result whose reported p fits only the one-tailed p; the synthesis groups them by it. */
@@ -928,7 +928,12 @@ function recordFindings(r: ReturnType<typeof result>, paper: PaperDocument): Fin
  */
 function recordFinding(r: ReturnType<typeof result>, paper: PaperDocument): Finding {
   const doi = paper.doi ?? "";
-  if (!r?.ok) return { claim_id: RECORD_ID, status: "unverifiable", rationale: `The public record was not looked up: ${reason(r?.raw ?? "no result")}`, evidence: [`lookup_scholarly_record: ${reason(r?.raw ?? "not run")}`] };
+  if (!r?.ok) {
+    const why = reason(r?.raw ?? "no result");
+    // The runtime repeats the whole question the visitor was asked, which holds the action's description for models.
+    const short = why.startsWith("The user declined:") ? "the request to OpenAlex was declined." : why;
+    return { claim_id: RECORD_ID, status: "unverifiable", rationale: `The public record was not looked up: ${short}`, evidence: [`lookup_scholarly_record: ${short}`] };
+  }
   const d = r.data;
   if (field(d, "found") !== true) return { claim_id: RECORD_ID, status: "unverifiable", rationale: `OpenAlex has no record of doi:${doi}.`, evidence: ["lookup_scholarly_record: not found"] };
   const recordTitle = typeof field(d, "title") === "string" ? String(field(d, "title")) : "";
