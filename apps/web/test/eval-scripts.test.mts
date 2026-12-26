@@ -160,3 +160,24 @@ test("stored replies are scored: seeds, controls, other items and rows that do n
   const [removed] = (await score((await readdir(join(dir, "gone"))).map((f) => join(dir, "gone", f)))).results;
   assert.deepEqual(removed.places.map((p: any) => [p.id, p.found, p.sure]), [["d1", true, true], ["d2", false, false]]);
 });
+
+test("the claims sheet holds the unchecked claims with the authors' own files, and stays out of the repository", async () => {
+  await mkdir(join(dir, "own/P1/code"), { recursive: true });
+  await writeFile(join(dir, "own/P1/paper.txt"), "Snails on two walls\nMethods\nSpeed was compared with a Wilcoxon test. </script><script>alert(1)</script>");
+  await writeFile(join(dir, "own/P1/code/snails.R"), "d <- 1\nt.test(d)\n");
+  const claim = (note: string, sure: boolean, line: string, verdict = "DIFFERENT") => ({ note, sure, verdict, lines: [`snails.R line ${line}`], sentences: [] });
+  await writeFile(join(dir, "claims.json"), JSON.stringify([{ name: "P1 model run1", others: [claim("runs a t test", true, "2: t.test(d)"), claim("a guess", false, "1: d <- 1"), claim("sets d", true, "1: d <- 2", "NOT_IN_PAPER")] }]));
+  const args = ["--details", join(dir, "claims.json"), "--papers", join(dir, "own"), "--out"];
+  const r = await script("claims-sheet.mjs", [...args, join(dir, "sheet.html")]);
+  assert.equal(r.code, 0, r.stderr);
+  assert.equal(r.stdout, "2 claims in 1 papers: 1 differ, 1 not in the paper\n1 cited lines read otherwise in the authors' own script (a planted change is near or on them)\n");
+  const html = await readFile(join(dir, "sheet.html"), "utf8");
+  assert.equal(html.match(/<script/g)!.length, 2, "the paper's text opens no element");
+  const data = JSON.parse(/id="data">([^<]*)</.exec(html)![1]!);
+  assert.deepEqual(data.claims.map((c: any) => [c.claim, c.type, c.lines]), [["runs a t test", "differs", [{ path: "snails.R", line: 2 }]], ["sets d", "missing", [{ path: "snails.R", line: 1, changed: true }]]]);
+  assert.match(data.papers.P1.sections.at(-1).text, /<script>alert/);
+  const inside = await script("claims-sheet.mjs", [...args, join(EVAL, "sheet.html")]);
+  assert.equal(inside.code, 2);
+  await writeFile(join(dir, "answers.json"), JSON.stringify([{ type: "differs", answer: "confirmed" }, { type: "missing", answer: null }]));
+  assert.match((await script("claims-sheet.mjs", ["--answers", join(dir, "answers.json")])).stdout, /^differs: 1 confirmed, 0 false, 0 unclear, 0 not answered\nmissing: 0 confirmed, 0 false, 0 unclear, 1 not answered$/m);
+});
