@@ -8,12 +8,11 @@ import { validateManifest, validateNetworkDefinition } from "../../../packages/c
 import { powerTTest } from "../../../packages/core/src/verifier/effect.ts";
 import { registerActions as onPage } from "../../peer-methods-critic/src/site-actions.ts";
 import { registerActions as onBridge } from "../../peer-methods-critic/src/bridge-actions.ts";
-import { smallestDetectableEffect } from "../../peer-methods-critic/src/sensitivity.ts";
+import { headlineOf, smallestDetectableEffect } from "../../peer-methods-critic/src/sensitivity.ts";
 
 const SITE = fileURLToPath(new URL("../../peer-methods-critic/", import.meta.url));
 const json = async (path: string) => JSON.parse(await readFile(`${SITE}public/${path}`, "utf8"));
 const errors = (r: { issues: Array<{ severity: string }> }) => r.issues.filter((i) => i.severity === "error");
-const HEADLINE = new RegExp(/\/(effects of d = .+?)\/\.exec/.exec(await readFile(`${SITE}src/page.ts`, "utf8"))![1]!);
 const { ActionRegistry } = await import(`${SITE}public/runtime/actions.js`);
 
 test("the published files are valid, and the agent's tool is the one the manifest offers", async () => {
@@ -45,11 +44,11 @@ test("the smallest detectable effect is the d that has 80% power, and a refused 
     assert.ok(Math.abs(power.power - 0.8) < 0.001);
     assert.equal(power.detectable_d_80, answer.detectable_d_80);
     assert.equal(/Here d is d_z/.test(answer.explanation), request.design === "paired");
-    // The page's large number is read out of the sentence (page.ts), so that the two never differ.
-    assert.equal(Number(HEADLINE.exec(answer.explanation)?.[1]), Math.ceil(d * 1000) / 1000);
+    assert.equal(headlineOf(answer), `d ≥ ${Math.ceil(d * 1000) / 1000}`);
   }
   assert.deepEqual(smallestDetectableEffect({ design: "independent", n1: 30 }), { ok: false, reason: "Independent groups need n2, an integer of at least 2." });
   assert.equal(smallestDetectableEffect({ design: "paired", n1: Number.NaN }).ok, false);
+  assert.equal(headlineOf(smallestDetectableEffect({ design: "independent", n1: 30 })), "");
 });
 
 test("other sites may frame the bridge and nothing else, and both pages use the one copy of the runtime", async () => {

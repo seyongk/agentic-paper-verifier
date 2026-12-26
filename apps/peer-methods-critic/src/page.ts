@@ -1,4 +1,4 @@
-import { smallestDetectableEffect, type SensitivityRequest } from "./sensitivity.ts";
+import { headlineOf, smallestDetectableEffect, type SensitivityRequest } from "./sensitivity.ts";
 
 const $ = <T extends HTMLElement>(id: string) => document.getElementById(id) as T;
 
@@ -23,9 +23,7 @@ function compute(): void {
     n1: n1.valueAsNumber,
     ...(twoGroups() ? { n2: n2.valueAsNumber } : {}),
   });
-  // The number as the sentence rounds it (up, so that it does reach 80%), not a second rounding beside it.
-  const d = answer.ok ? /effects of d = (\S+) or larger/.exec(answer.explanation)?.[1] : undefined;
-  $("detectable-d").textContent = d ? `d ≥ ${d}` : "";
+  $("detectable-d").textContent = headlineOf(answer);
   $("detectable").textContent = answer.ok ? answer.explanation : answer.reason;
 }
 
