@@ -46,7 +46,7 @@ const CODED_TOOL_WORKER_CSP = "default-src 'none'; script-src blob:; connect-src
 const BRIDGE_CSP = "default-src 'none'; script-src 'self'; base-uri 'none'; form-action 'none'";
 /** Every other response; public/_headers says why connect-src and frame-src are open. */
 const PAGE_CSP =
-  "default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; " +
+  "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; " +
   "connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'";
 
 /**
