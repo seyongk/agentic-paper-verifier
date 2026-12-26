@@ -35,7 +35,7 @@ test("the cards on the real papers page say what its tables and sections say", (
   const section = (id: string) => plain(page.slice(page.indexOf(`<h2 id="${id}">`)).split(/<h2[^>]*>/)[1]!);
   assert.deepEqual(cards, [
     ["code", "Code against Methods Line 64 runs t tests where a published paper says Wilcoxon. The script is the one its authors share."],
-    ["code-test", "Differences we planted 26 of 36 found in the scripts of 12 papers, 3 of the 26 marked uncertain. False alarms: 6 on 36 steps that agree."],
+    ["code-test", "Differences we planted 23 of 36 found in the scripts of 12 papers, and 3 more marked uncertain. False alarms: 6 on 36 steps that agree."],
     ["p-values", "Printed p values 11 of 75 recomputed test results do not fit their printed p value. Of 40 papers drawn at random, 11 had results we could recompute and 4 of them a mismatch."],
     ["tables", "Text and tables of newer papers 15 of 1,922 test results and ratios do not fit their own numbers, one of them through our own mistake. We found some to recompute in 116 of 300 papers."],
   ]);
