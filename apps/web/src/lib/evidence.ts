@@ -1,4 +1,4 @@
-import type { PaperDocument } from "@apv/core/verifier";
+import { splitSentences, type PaperDocument } from "@apv/core/verifier";
 
 /** A place in the paper panel: a section (`s:<id>`) or a code file (`c:<path>`), with a line. */
 export interface PaperTarget {
@@ -18,7 +18,9 @@ export function stillAsChecked(key: string, paper: PaperDocument | null, checked
   return content(checked) !== undefined && content(checked) === content(paper);
 }
 
-const headingKey = (s: string) => s.replace(/^[\d.\s]+/, "").trim().toLowerCase();
+/** Without its own number ("3.1 Participants"); "3D reconstruction" has none. */
+const unnumbered = (s: string) => s.replace(/^\s*\d+(?:\.\d+)*(?:[.\s]+|$)/, "").trimStart();
+const headingKey = (s: string) => unnumbered(s).trim().toLowerCase();
 
 /**
  * Where a verdict's evidence string points in the paper, if anywhere: a code line such as
@@ -48,7 +50,7 @@ const headingNumber = (s: string) => (/^\s*(\d+(?:\.\d+)*)(?=[.\s]|$)/.exec(s)?.
  */
 function citedSection(evidence: string, paper: PaperDocument): { section: PaperDocument["sections"][number]; end: number } | null {
   const lower = evidence.slice(0, 200).toLowerCase();
-  const bare = lower.replace(/^[\d.\s]+/, "");
+  const bare = unnumbered(lower);
   const skipped = lower.length - bare.length;
   const number = headingNumber(lower);
   let end = 0;
@@ -71,22 +73,27 @@ function citedSection(evidence: string, paper: PaperDocument): { section: PaperD
  * ("models.R line 4", "analysis/main.py:16"). Names are matched as written, so a visitor's file
  * name with spaces, brackets or other scripts ("Study 2 (final).R", "분석.R") still links. The
  * earliest, then longest, citation decides: a shorter name inside it ("분석.R" in "추가분석.R")
- * never stands in when the cited line is out of range.
+ * never stands in when the cited line is out of range. A file name that two files have in different
+ * folders names neither, and one cited in a folder no attached file is in ("old/fit.R") names none.
  */
 function codeTarget(evidence: string, head: string, paper: PaperDocument): { target: PaperTarget; at: number } | null {
-  let best: { at: number; length: number; path: string; content: string; line: number } | null = null;
+  let best: { at: number; length: number; path: string; content: string; line: number; whole: boolean; twin: boolean } | null = null;
   for (const file of paper.code ?? []) {
     for (const name of new Set([file.path, file.path.slice(file.path.lastIndexOf("/") + 1)])) {
+      const whole = name === file.path;
       for (let at = head.indexOf(name); at >= 0; at = head.indexOf(name, at + 1)) {
-        if (at > 0 && /[\p{L}\p{N}\p{M}_./-]/u.test(head.charAt(at - 1))) continue;
+        const inFolder = head.charAt(at - 1) === "/" && !/(?:^|\s)\.\/$/.test(head.slice(0, at));
+        if (at > 0 && /[\p{L}\p{N}\p{M}_.-]/u.test(head.charAt(at - 1))) continue;
         const ref = /^(?:\s+lines?\s+|:)(\d+)/i.exec(head.slice(at + name.length));
         if (!ref || /\d/.test(evidence.charAt(at + name.length + ref[0].length))) continue;
-        if (!best || at < best.at || (at === best.at && name.length > best.length)) best = { at, length: name.length, path: file.path, content: file.content, line: Number(ref[1]) };
+        const tie = best && at === best.at && name.length === best.length;
+        if (!best || at < best.at || (at === best.at && name.length > best.length) || (tie && whole)) best = { at, length: name.length, path: file.path, content: file.content, line: Number(ref[1]), whole, twin: inFolder };
+        else if (tie && !best.whole) best.twin = true;
         break;
       }
     }
   }
-  if (!best || best.line < 1 || best.line > best.content.split("\n").length) return null;
+  if (!best || best.twin || best.line < 1 || best.line > best.content.split("\n").length) return null;
   return { target: { key: `c:${best.path}`, line: best.line }, at: best.at };
 }
 
@@ -124,13 +131,13 @@ function trimQuote(s: string): string {
 /** Letters of scripts that put spaces between words, digits and "_"; Chinese, Japanese or Korean text has no such edge. */
 const WORD = /[\p{Script=Latin}\p{Script=Greek}\p{Script=Cyrillic}\p{N}_]/u;
 /** A hyphenated negation or a minus sign just before a match: the quote left out what reverses it. */
-const NEGATED = /(?:^|[^\p{L}])(?:non|not|un|anti)-$/u;
+const NEGATED = /(?:^|[^\p{L}])(?:non|not|un|anti)-$/iu;
 const MINUS = /(?:^|[^\p{L}\p{N})])-$/u;
 /**
  * Where `piece` stands in `text` at or after `from` as whole words and whole numbers: "significant"
  * is not in "nonsignificant" or "non-significant", nor "p = 0.01" in "p = 0.019" or "2.4" in "-2.4".
  */
-function wholeAt(text: string, piece: string, from: number): number {
+export function wholeAt(text: string, piece: string, from: number): number {
   for (let at = text.indexOf(piece, from); at >= 0; at = text.indexOf(piece, at + 1)) {
     const before = text.charAt(at - 1);
     const after = text.charAt(at + piece.length);
@@ -147,12 +154,12 @@ function wholeAt(text: string, piece: string, from: number): number {
 
 /**
  * Whether the quote in a linked evidence string is really at the place it cites: in the cited
- * section's text, or within two lines of the cited code line. `null` when the string links nowhere
+ * section's text, or within `near` lines of the cited code line. `null` when the string links nowhere
  * or quotes too little to tell. Elided parts ("…", "...") may stand between pieces, which must
  * still come in order; every piece counts, so an inserted "not" is caught. A model's paraphrase
  * counts as not found: the reader is told to look.
  */
-export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null): boolean | null {
+export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null, near = 2): boolean | null {
   const target = evidenceTarget(evidence, paper);
   if (!target || !paper) return null;
   const head = evidence.slice(0, 200);
@@ -162,7 +169,7 @@ export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null
     const file = paper.code?.find((f) => `c:${f.path}` === target.key);
     if (!file || !target.line) return null;
     const lines = file.content.split("\n");
-    haystack = lines.slice(Math.max(0, target.line - 3), target.line + 2).join("\n");
+    haystack = lines.slice(Math.max(0, target.line - 1 - near), target.line + near).join("\n");
     const at = new RegExp(`(?:\\s+lines?\\s+|:)${target.line}(?!\\d)\\s*:?`, "i").exec(head);
     rest = at ? evidence.slice(at.index + at[0].length) : "";
   } else {
@@ -172,6 +179,38 @@ export function evidenceQuoteFound(evidence: string, paper: PaperDocument | null
     rest = evidence.slice(cited.end);
   }
   return quoteIn(rest, haystack);
+}
+
+/**
+ * The paper's own words for the quote in an evidence string that cites a section: the fewest whole
+ * sentences that hold it, as written if they do. The check above looks past letter case and signs
+ * next to a number, so the string itself may read "5 MHz" where the paper has "5 mHz". Null when they
+ * are not there, or are most of a page.
+ */
+export function quotedSentences(evidence: string, paper: PaperDocument): string | null {
+  const cited = citedSection(evidence, paper);
+  if (!cited) return null;
+  // Over line breaks: a text read from a PDF has them inside sentences.
+  const all = splitSentences(cited.section.text);
+  const words = (from: number, to: number) => all.slice(from, to).join(" ");
+  const quote = evidence.slice(cited.end);
+  const written = quote.replace(/\s+/g, " ").replace(/^ ?["“]? ?|["”]? ?$/g, "");
+  const asWritten = written.length > 0 && wholeAt(words(0, all.length), written, 0) >= 0;
+  const holds = (from: number, to: number) => quoteIn(quote, words(from, to)) === true && (!asWritten || wholeAt(words(from, to), written, 0) >= 0);
+  let [start, end] = [0, all.length];
+  if (!holds(start, end)) return null;
+  for (let low = 1; low < end; ) {
+    const mid = (low + end) >> 1;
+    if (holds(0, mid)) end = mid;
+    else low = mid + 1;
+  }
+  for (let high = end - 1; start < high; ) {
+    const mid = (start + high + 1) >> 1;
+    if (holds(mid, end)) start = mid;
+    else high = mid - 1;
+  }
+  const found = words(start, end);
+  return found.length <= 1000 ? found : null;
 }
 
 function quoteIn(quote: string, source: string): boolean | null {

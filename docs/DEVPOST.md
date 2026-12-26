@@ -39,7 +39,7 @@ It is for authors who want to check their own paper and scripts before they subm
 
 - **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI and ask about its scripts: fetch them from the GitHub or Zenodo repository the paper names, or attach them from your disk. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, checks each cited line and quotation (of eight characters or more) against the files and writes the list.
 - **Printed statistics, with no key.** Fixed rules recompute p values, check odds and hazard ratios against their confidence intervals, and test means and percentages.
-- **Evidence you can click, and a question instead of an accusation.** A citation scrolls the paper to its sentence or code line. A p value that does not fit its statistic comes with a neutral question you can copy to the authors.
+- **Evidence you can click, and a question instead of an accusation.** A citation scrolls the paper to its sentence or code line. A p value that does not fit its statistic, or a code line that contradicts a sentence, comes with a neutral question you can copy to the authors.
 
 **Try it without a key.** Press "Real paper", then the last suggested question. This page recomputes a published F test, and Replication Desk, a site another team built, checks the same sentence on its own page once you agree. Both find that the F gives p = .058, not the printed .049. This page also reads the Wilks' Λ printed beside it. That one fits the printed p, so the F may be the misprint.
 

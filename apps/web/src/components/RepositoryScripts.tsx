@@ -10,7 +10,7 @@ const SHORT_LIST = 8;
 const size = (bytes: number) => (bytes < 1000 ? `${bytes} B` : bytes < 1_000_000 ? `${Math.round(bytes / 1000)} KB` : `${(bytes / 1_000_000).toFixed(1)} MB`);
 
 /** The code and data repositories a paper links to; the visitor lists one's scripts and picks which to attach. */
-export function RepositoryScripts({ repositories, onAttach, disabled }: { repositories: PaperRepository[]; onAttach: (files: File[]) => Promise<void>; disabled: boolean }) {
+export function RepositoryScripts({ repositories, onAttach, disabled }: { repositories: PaperRepository[]; onAttach: (files: File[], from: string) => Promise<void>; disabled: boolean }) {
   const own = repositories.filter((r) => r.own);
   const rest = repositories.filter((r) => !r.own);
   return (
@@ -38,7 +38,7 @@ export function RepositoryScripts({ repositories, onAttach, disabled }: { reposi
   );
 }
 
-function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAttach: (files: File[]) => Promise<void>; disabled: boolean }) {
+function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAttach: (files: File[], from: string) => Promise<void>; disabled: boolean }) {
   const [listing, setListing] = useState<RepoListing | null>(null);
   const [picked, setPicked] = useState<ReadonlySet<string>>(new Set());
   const [all, setAll] = useState(false);
@@ -73,7 +73,7 @@ function Repository({ repo, onAttach, disabled }: { repo: PaperRepository; onAtt
     run(async (signal) => {
       const files = await fetchScripts(listing!.scripts.filter((s) => picked.has(s.path)), signal);
       signal.throwIfAborted();
-      await onAttach(files);
+      await onAttach(files, listing!.from);
       setListing(null);
     });
   const toggle = (path: string) =>
