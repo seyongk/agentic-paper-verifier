@@ -50,6 +50,17 @@ export function statusCounts(verdicts: readonly Verdict[]): { label: string; ton
   return [...counts.values()];
 }
 
+/** The report's result in a line, counted here: a model's title need not say it. Null for a report without verdicts. */
+export function headline(verdicts: readonly Verdict[]): string | null {
+  const n = verdicts.length;
+  if (!n) return null;
+  const wrong = verdicts.filter((v) => v.status === "contradicted");
+  const open = verdicts.filter((v) => v.status === "inconclusive" || v.status === "unverifiable").length;
+  const items = `${n} ${verdicts.some((v) => v.checks) ? "checked item" : "claim"}${n === 1 ? "" : "s"}`;
+  if (!wrong.length) return `No contradiction in ${items}${open ? `, ${open} left open` : ""}`;
+  return `${wrong.length} of ${items} ${wrong.every((v) => v.checks) ? `${wrong.length === 1 ? "has" : "have"} numbers that disagree` : "contradicted"}`;
+}
+
 /** Whether a group is one line to open: many numbers that all agree, such as those of a table. */
 export const foldsToOneLine = (group: readonly Verdict[]) => group.length > 4 && group.every((v) => v.checks && v.status === "supported");
 

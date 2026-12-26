@@ -51,7 +51,7 @@ export function RealFinding({ className }: { className?: string | undefined }) {
         <a href={`https://doi.org/${doi}`} target="_blank" rel="noopener noreferrer" className="underline underline-offset-2 hover:text-accent">
           doi:{doi}
         </a>
-        . Once a run starts, the activity log takes this place.
+        , PLOS ONE, CC BY 4.0
       </p>
     </Panel>
   );

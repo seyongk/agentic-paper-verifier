@@ -1,8 +1,9 @@
 // The two sides of a disagreement are this page's own: recomputed here, or copied from the paper and its files.
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 import { checkPercentage } from "@apv/core/verifier";
-import { sidesOf } from "../src/lib/sides.ts";
+import { besideLine, sidesLine, sidesOf } from "../src/lib/sides.ts";
 
 const paper: any = {
   id: "x",
@@ -40,6 +41,31 @@ test("ratios, means and percentages have two sides too", () => {
   // The sample paper's claims name the numbers in words of their own.
   assert.deepEqual(numbers({ ...v("", "A mean of 20.45 is impossible for n = 30; the nearest possible means are 20.43 and 20.47."), checks: undefined, claim: "The mean age was 20.45 years. (M = 20.45, SD = 1.71, n = 30)" }), ["The paper prints a mean of | 20.45", "Nearest possible for n = 30 | 20.43 or 20.47 | if each value is a whole number"]);
   assert.deepEqual(numbers(v("41 (73.2%)", "41/60 = 68.33%, not 73.2%.", { checks: undefined, claim: "Of 60 participants, 41 (73.2%) were women. (41 of 60, 73.2%)" })), ["The paper prints | 73.2%", "41 of 60 is | 68.3%"]);
+});
+
+test("a closed row says the two numbers in one line", () => {
+  const line = (x: any) => {
+    const { printed, label, value, note } = sidesLine(sidesOf(x, paper)!.numbers!);
+    return [`${printed} → ${label} ${value}`, note ?? null];
+  };
+  assert.deepEqual(line(v("t(149) = 1.301, p = .044", T)), ["p = .044 → t(149) = 1.301 gives, two-tailed, p = .195", "not significant at .05"]);
+  assert.deepEqual(line(v("χ2 (1, N = 75) = 2.47, p = 0.125", "chi2(1) = 2.47 gives p = 0.1160 (range …), inconsistent with reported p = 0.125.")), ["p = 0.125 → χ²(1) = 2.47 gives p = 0.116", "not significant at .05 either way"]);
+  assert.deepEqual(line(v("HR = 1.60 (95% CI 0.90–2.84), p = .001", "The ratio 1.60 with 95% CI 0.90 to 2.84 gives p = 0.1089 (range …), inconsistent with reported p = .001.")), ["p = .001 → its ratio and 95% interval give p = .109", "not significant at .05"]);
+  assert.deepEqual(line(v("OR = 0.50 (95% CI 0.90–2.84), p = .001", "The ratio 0.50 lies outside its own 95% CI 0.90 to 2.84. At least one of the three numbers is wrong.")), ["0.50 → outside its 95% interval: 0.90 to 2.84", null]);
+  assert.deepEqual(line({ ...v("", "A mean of 20.45 is impossible for n = 30; the nearest possible means are 20.43 and 20.47."), checks: undefined, claim: "The mean age was 20.45 years. (M = 20.45, SD = 1.71, n = 30)" }), ["20.45 → nearest possible for n = 30: 20.43 or 20.47", "if each value is a whole number"]);
+  assert.deepEqual(line(v("41 (73.2%)", "41/60 = 68.33%, not 73.2%.", { checks: undefined, claim: "Of 60 participants, 41 (73.2%) were women. (41 of 60, 73.2%)" })), ["73.2% → 41 of 60 is 68.3%", null]);
+});
+
+test("beside the line a closed row keeps what the rationale says more", () => {
+  const percent = { value: "68.3%" };
+  assert.equal(besideLine("41/60 = 68.33%, not 73.2%. 73.2% equals 41 of 56, which suggests another sample.", percent), "73.2% equals 41 of 56, which suggests another sample.");
+  assert.equal(besideLine("41/60 = 68.33%, not 73.2%.", percent), "");
+  assert.equal(besideLine("The code runs a one-tailed test. Recomputed p = 0.058 for F(2, 116) = 2.91.", { value: "p = .058" }), "The code runs a one-tailed test.");
+  assert.equal(besideLine("A mean of 20.45 is impossible; the nearest are 20.43 and 20.47. Ages are whole years. 20.43 is close.", { value: "20.43 or 20.47" }), "Ages are whole years. 20.43 is close.");
+  // A live model's row shows its whole rationale: the row passes the run's mode on.
+  const panel = readFileSync(new URL("../src/components/ChatPanel.tsx", import.meta.url), "utf8");
+  assert.match(panel, /const said = line && !live \? besideLine\(v\.rationale, line\) : v\.rationale;/);
+  assert.equal(panel.match(/live=\{origin\.mode === "live"\}/g)?.length, 2);
 });
 
 test("the paper's own text decides what it prints, not the words a verdict names it with", () => {

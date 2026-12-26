@@ -76,7 +76,10 @@ export function App() {
           </div>
         </div>
         <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1 max-sm:hidden">
-          {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
+          <span>
+            {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
+            {session.mode === "demo" && <span className="max-xl:hidden">: no API key needed</span>}
+          </span>
         </Badge>
         <div className="ml-auto flex items-center gap-1">
           <a href="/real-papers" target="_blank" rel="noopener" aria-label="Found in real papers" className="inline-flex h-8 items-center gap-1.5 rounded-lg px-2.5 text-[0.8125rem] text-muted hover:bg-surface-2 hover:text-fg">

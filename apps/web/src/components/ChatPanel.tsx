@@ -1,5 +1,5 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -8,10 +8,10 @@ import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type Pa
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
 import { askedAboutAnotherPaper } from "../lib/chat-history.ts";
 import { authorQuestion, plainMeaning } from "../lib/plain.ts";
-import { foldsToOneLine, groupVerdicts, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
+import { foldsToOneLine, groupVerdicts, headline, problemsFirst, statusCounts, statusLabel, statusTone } from "../lib/report-groups.ts";
 import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { sampleQuestions } from "../lib/samples.ts";
-import { sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
+import { besideLine, sidesLine, sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
 import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
@@ -110,14 +110,14 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               )}
             </p>
             {!pasting && (
-              <Suggestions questions={samples} ask={session.send} disabled={running || !network}>
+              <Suggestions questions={samples} ask={session.send} disabled={running || !network} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : undefined}>
                 {session.paper?.id === DEMO_PAPER.id && (
                   // The sample paper is made up; one click away, the same agents check published numbers without a key.
                   <button
                     type="button"
                     onClick={() => session.setPaper(REAL_PAPER)}
                     disabled={running}
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
+                    className="flex w-full items-center gap-2.5 rounded-lg border border-accent/50 bg-surface px-3 py-2 text-left hover:border-accent disabled:opacity-50"
                   >
                     <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
                     <span className="flex-1">
@@ -219,13 +219,14 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
 }
 
 /** The suggested questions: the first, which checks the whole paper, as the one large button; the rest as a list. */
-function Suggestions({ questions, ask, disabled, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; children?: ReactNode }) {
+function Suggestions({ questions, ask, disabled, hint, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; hint?: string | undefined; children?: ReactNode }) {
   const [whole, ...single] = questions;
   return (
     <>
       {whole && (
-        <Button variant="primary" onClick={() => ask(whole)} disabled={disabled} className="h-auto! min-h-10 w-full py-2 text-[0.84375rem]! whitespace-normal!">
+        <Button variant="primary" onClick={() => ask(whole)} disabled={disabled} className="h-auto! min-h-10 w-full flex-col gap-0! py-2 text-[0.90625rem]! leading-5 font-semibold! whitespace-normal!">
           {whole}
+          {hint && <span className="text-[0.71875rem] leading-4 font-normal">{hint}</span>}
         </Button>
       )}
       {children}
@@ -345,15 +346,15 @@ export function ReportCard({ report, paper, origin, opener }: { report: Publishe
   const { groups, first } = problemsFirst(groupVerdicts(report.verdicts));
   const unfound = report.verdicts.reduce((n, v) => n + v.evidence.filter((ev) => evidenceQuoteFound(ev, paper) === false).length, 0);
   return (
-    <article className="@container overflow-hidden rounded-xl border border-line bg-surface">
+    <article aria-label="Verification report" className="@container overflow-hidden rounded-xl border border-line bg-surface">
       <header className="border-b border-line px-3 py-2">
         <div className="flex flex-wrap items-center justify-between gap-x-2">
-          <div className="flex items-center gap-1.5 text-[0.6875rem] font-semibold tracking-wide text-muted uppercase">
-            <FileCheck2 className="size-3.5" aria-hidden /> Verification report
-          </div>
+          <h3 className="flex items-center gap-1.5 text-[1.125rem] leading-7 font-semibold tracking-tight">
+            <FileCheck2 className="size-[1.125rem] shrink-0 text-muted" aria-hidden /> {headline(report.verdicts) ?? "Verification report"}
+          </h3>
           <CopyText label="Copy report" text={() => reportText(report, paper, origin)} />
         </div>
-        <h3 className="mt-0.5 text-[0.84375rem] leading-5 font-semibold">{report.title}</h3>
+        <p className="mt-0.5 text-[0.75rem] leading-[1.0625rem] text-muted">{report.title}</p>
         <div className="mt-1.5 flex flex-wrap gap-1">
           {statusCounts(report.verdicts).map(({ label, tone, n }) => (
             <Badge key={label} tone={tone}>
@@ -371,10 +372,10 @@ export function ReportCard({ report, paper, origin, opener }: { report: Publishe
         {groups.map((g) =>
           g.length === 1 ? (
             <li key={g[0]!.claim_id}>
-              <VerdictRow v={g[0]!} paper={paper} opener={opener} opened={g[0] === first} />
+              <VerdictRow v={g[0]!} paper={paper} opener={opener} opened={g[0] === first} live={origin.mode === "live"} />
             </li>
           ) : (
-            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} opener={opener} first={first} />
+            <VerdictGroup key={`g-${g[0]!.claim_id}`} group={g} paper={paper} opener={opener} first={first} live={origin.mode === "live"} />
           ),
         )}
       </ul>
@@ -384,13 +385,13 @@ export function ReportCard({ report, paper, origin, opener }: { report: Publishe
 
 
 /** Verdicts on one claim sentence: the sentence once, then a row per check, labelled by it; closed to that sentence when they are many and all agree. */
-function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener; first: PublishedReport["verdicts"][number] | null }) {
+function VerdictGroup({ group, paper, opener, first, live }: { group: PublishedReport["verdicts"]; paper: PaperDocument | null; opener: Opener; first: PublishedReport["verdicts"][number] | null; live: boolean }) {
   const id = useId();
   const rows = (
     <ul aria-labelledby={id}>
       {group.map((v) => (
         <li key={v.claim_id}>
-          <VerdictRow v={v} paper={paper} opener={opener} opened={v === first} grouped />
+          <VerdictRow v={v} paper={paper} opener={opener} opened={v === first} live={live} grouped />
         </li>
       ))}
     </ul>
@@ -425,11 +426,11 @@ function VerdictGroup({ group, paper, opener, first }: { group: PublishedReport[
   );
 }
 
-/** One verdict, closed to its claim, its status and, unless it is supported, the start of what was
- *  found; open, its whole rationale and evidence. `opened` is how the row starts; the visitor's own
+/** One verdict, closed to its claim, its status and, unless it is supported, the two numbers that
+ *  disagree and the start of what was found; open, its whole rationale and evidence. `opened` is how the row starts; the visitor's own
  *  click decides after that. Under a shared claim sentence (`grouped`) the row names the check
  *  instead of repeating the sentence. */
-function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; opened: boolean; grouped?: boolean }) {
+function VerdictRow({ v, paper, opener, opened, live, grouped = false }: { v: PublishedReport["verdicts"][number]; paper: PaperDocument | null; opener: Opener; opened: boolean; live: boolean; grouped?: boolean }) {
   const plain = plainMeaning(v);
   const question = authorQuestion(v, paper);
   const sides = useMemo(() => sidesOf(v, paper), [v, paper]);
@@ -437,6 +438,10 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
   // The two sides already say what "The paper prints …" says, and a claim that is the cited sentence is there in full.
   const restated = !!sides?.numbers && !!plain?.startsWith("The paper prints");
+  // With a Wilks' Λ, or an interval that cannot hold its ratio, two numbers on a line do not say what is wrong; the sentence does.
+  const line = sides?.numbers && !sides.numbers[2] && (!plain || restated) ? sidesLine(sides.numbers) : null;
+  // A model's rationale can hold a doubt or a finding in the same sentence as the number, so it stays whole.
+  const said = line && !live ? besideLine(v.rationale, line) : v.rationale;
   const repeated = !!sides?.cited?.paper.some((c) => c.text.startsWith(v.claim.replace(/…$/, "").trim()));
   // Words the rules wrote are the working behind the sentence above them; a model's are its finding.
   const working = !!plain && !!sides?.numbers;
@@ -459,10 +464,21 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
               {v.checks && <span className="mt-1 block w-fit rounded bg-surface-2 px-1.5 py-0.5 font-mono text-[0.6875rem] text-muted">checks {v.checks}</span>}
             </>
           )}
+          {line && (
+            <span className="mt-1 flex flex-wrap items-baseline gap-x-1.5 gap-y-1 text-[0.75rem] leading-[1.0625rem] text-muted group-open:hidden">
+              <span className="sr-only">The paper prints</span>
+              <span className="font-mono font-semibold text-fg">{line.printed}</span>
+              <ArrowRight className="size-3 shrink-0 self-center" aria-hidden />
+              <span>{line.label}</span>
+              <span className={cx("rounded px-1 font-mono font-semibold text-fg", statusTone(v) === "warn" ? "bg-warn-soft" : "bg-bad-soft")}>{line.value}</span>
+              {line.note && <span>{line.note}</span>}
+            </span>
+          )}
           {plain ? (
-            <span className={cx("mt-1 block text-[0.75rem] leading-[1.0625rem] text-muted", restated && "group-open:hidden")}>{plain}</span>
+            !(restated && line) && <span className={cx("mt-1 block text-[0.75rem] leading-[1.0625rem] text-muted", restated && "group-open:hidden")}>{plain}</span>
           ) : (
-            v.status !== "supported" && <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-[1.0625rem] text-muted group-open:hidden">{v.rationale}</span>
+            v.status !== "supported" &&
+            said && <span className="mt-0.5 line-clamp-2 text-[0.75rem] leading-[1.0625rem] text-muted group-open:hidden">{said}</span>
           )}
         </span>
         {unquoted && (

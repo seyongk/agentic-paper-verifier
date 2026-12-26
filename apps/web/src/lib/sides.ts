@@ -157,6 +157,23 @@ function citedSides(v: Verdict, paper: PaperDocument): Sides["cited"] {
   return said.length && code.length ? { paper: said, code } : null;
 }
 
+/** The two numbers as one line for a closed row: "p < .05 → F(2, 116) = 2.91 gives p = .058, not significant at .05". */
+export function sidesLine([printed, other]: NonNullable<Sides["numbers"]>): { printed: string; label: string; value: string; note?: string } {
+  const note = other.note && other.note === printed.note ? `${other.note} either way` : other.note;
+  const label = other.label
+    .replace(/^[A-Z](?=[a-z])/, (c) => c.toLowerCase())
+    .replace(/^and (?=its )/, "outside ") // a ratio and the interval that does not hold it
+    .replace(/ \(two-tailed\)$/, ", two-tailed,")
+    .replace(/(?<! gives?| is|,)$/, ":");
+  return { printed: printed.value, label, value: other.value, ...(note && { note }) };
+}
+
+/** What a rationale says besides the number on the line: its sentences without that number. Only for words of this site, where such a sentence holds nothing else. */
+export function besideLine(rationale: string, { value }: { value: string }): string {
+  const numbers = value.match(/\.?\d[\d.]*/g) ?? [];
+  return rationale.split(/(?<=[.!?])\s+(?=[A-Z\d])/).filter((s) => !numbers.every((n) => s.includes(n))).join(" ");
+}
+
 /** What a contradiction is between; null for any other verdict, and where this page cannot show both sides itself. */
 export function sidesOf(v: Verdict, paper: PaperDocument | null): Sides | null {
   if (!paper || v.status !== "contradicted") return null;
