@@ -25,6 +25,29 @@ test("its figures are the ones on the real papers page", () => {
   assert.match(page, /recomputed 75 test results in 11 of them and found these 11 in 4 papers/);
 });
 
+test("the cards on the real papers page say what its tables and sections say", () => {
+  const page = read("../public/real-papers.html");
+  const plain = (html: string) => html.replace(/<[^>]+>/g, " ").replace(/\s+/g, " ").trim();
+  const cards = [.../<ul class="cards">([\s\S]*?)<\/ul>/.exec(page)![1]!.matchAll(/<a href="#([\w-]+)">([\s\S]*?)<\/a>/g)].map(([, id, card]) => [id!, plain(card!)]);
+  const section = (id: string) => plain(page.slice(page.indexOf(`<h2 id="${id}">`)).split(/<h2[^>]*>/)[1]!);
+  assert.deepEqual(cards, [
+    ["code", "Code against Methods Line 64 runs t tests where a published paper says Wilcoxon. The script is the one its authors share."],
+    ["code-test", "Differences we planted 26 of 36 found in the scripts of 12 papers, 3 of the 26 marked uncertain. False alarms: 6 on 36 steps that agree."],
+    ["p-values", "Printed p values 11 of 75 recomputed test results do not fit their printed p value. Of 40 papers drawn at random, 11 had results we could recompute and 4 of them a mismatch."],
+    ["ratios", "Ratios and their intervals 3 of 468 odds, hazard and other ratios lie outside their own confidence interval. We found ratios to read in 44 of 60 medical papers."],
+  ]);
+  // The numbered list starts at 61, so its fourth line is 64.
+  const lines = /<ol class="lines" start="61">([\s\S]*?)<\/ol>/.exec(page)![1]!.match(/<li>.*<\/li>/g)!;
+  assert.match(plain(lines[3]!), /^pairwise\.t\.test/);
+  assert.match(section("code"), /A Pairwise Wilcox test within the/);
+  assert.match(section("code-test"), /each of 12 new papers, 36 in all\..* 26 of 36 \(72%\).* the other 3 as uncertain 23 of 36 .* 6 of 36 \(17%\)/);
+  const rows = page.slice(page.indexOf('<h2 id="p-values">')).split("<h2")[1]!.split("<tr>").slice(2);
+  assert.equal(rows.length, 11);
+  assert.equal(new Set(rows.map((row) => /doi\.org\/([^"]+)"/.exec(row)![1])).size, 4);
+  assert.match(section("p-values"), /drew 40 open-access papers .* recomputed 75 test results in 11 of them and found these 11 in 4 papers/);
+  assert.match(section("ratios"), /468 ratios in 44 of the 60 papers: 448 fit their interval, 3 lie outside it, and 17/);
+});
+
 test("its links on this site lead somewhere", () => {
   const page = read("../public/real-papers.html");
   for (const [, href] of root.matchAll(/href="(\/[^"]*)"/g)) {
