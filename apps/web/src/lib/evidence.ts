@@ -186,33 +186,48 @@ function quotePart(evidence: string, paper: PaperDocument, { key, line }: PaperT
   return at ? evidence.slice(at.index + at[0].length) : "";
 }
 
+/** What stands in one pair of curly marks, which may hold others: “a “b” c”, not “a”, “b”. */
+function unquoted(s: string): string | null {
+  let open = 0;
+  const closes = [...s].findIndex((c) => (open += c === "“" ? 1 : c === "”" ? -1 : 0) === 0);
+  return s.startsWith("“") && closes === [...s].length - 1 ? s.slice(1, -1) : null;
+}
+
 /**
- * Whether `text` has the quote of an evidence string letter for letter, so that showing `text` in the
- * string's place loses nothing. The check above looks past more: a quote with "5 MHz" is found where the
- * paper has "5 mHz", and `arm == "active"` where the line has `arm == "active placebo"`. Paper text may
- * differ in white space, in elided parts, in the marks around it and in the full stop inside them; code only
- * in the marks around it and in a "…". Words of the verdict's own around the place it cites ("only in the appendix, fit.R line 3: …"),
- * or a section number the paper does not have, would be lost, so there it has not.
+ * How `text` has the quote of an evidence string, letter for letter: all of it ("whole"), so that showing
+ * `text` in the string's place loses nothing, or a part. A part may be another thing than what stands there:
+ * `t.test(x, g)` in `pairwise.t.test(x, g)`. The check above looks past more: a quote with "5 MHz" is found
+ * where the paper has "5 mHz". Paper text may differ in white space, in elided parts, in the marks around it and
+ * in the full stop inside them; code only in the marks around it and in a "…". Null where it does not have
+ * it, where a part of a sentence is under four words or stands in the section twice, and where words of the verdict's own
+ * ("only in the appendix, fit.R line 3: …") or a section number the paper does not have would be lost.
  */
-export function quotesExactly(evidence: string, paper: PaperDocument, text: string): boolean {
+export function quotesExactly(evidence: string, paper: PaperDocument, text: string): "whole" | "part" | null {
   const target = evidenceTarget(evidence, paper);
   const quote = target && quotePart(evidence, paper, target);
-  if (!quote) return false;
+  if (!quote) return null;
   const place = evidence.slice(0, evidence.length - quote.length);
   const path = target.key.startsWith("c:") ? target.key.slice(2) : null;
   if (path !== null) {
-    if (![path, path.slice(path.lastIndexOf("/") + 1)].some((name) => place.startsWith(name) && /^(?:\s+lines?\s+|:)\d+\s*:?$/i.test(place.slice(name.length)))) return false;
-  } else if (headingNumber(place) && headingNumber(place) !== headingNumber(citedSection(evidence, paper)!.section.heading)) return false;
+    if (![path, path.slice(path.lastIndexOf("/") + 1)].some((name) => place.startsWith(name) && /^(?:\s+lines?\s+|:)\d+\s*:?$/i.test(place.slice(name.length)))) return null;
+  } else if (headingNumber(place) && headingNumber(place) !== headingNumber(citedSection(evidence, paper)!.section.heading)) return null;
   const spaced = (s: string) => (path === null ? s.replace(/\s+/g, " ") : s).trim();
   const source = spaced(text);
   // Only marks that open and close the quote are around it, and straight ones beside code are the code's: `"placebo": 0`.
   const written = spaced(quote);
-  const inside = written.replace(path === null ? /^"([^"]*)"[.,;:]*$|^“([^“”]*)”[.,;:]*$/ : /^`([^`]*)`$|^“([^“”]*)”$/, "$1$2");
-  return [written, inside, ...(path === null ? [inside.replace(/[.,;:]$/, "")] : [])].some((said) => {
+  const inside = unquoted(path === null ? written.replace(/[.,;:]+$/, "") : written) ?? (path === null ? /^"([^"]*)"[.,;:]*$/ : /^`([^`]*)`$/).exec(written)?.[1] ?? written;
+  for (const said of [written, inside, ...(path === null ? [inside.replace(/[.,;:]$/, "")] : [])]) {
     const pieces = said.split(path === null ? /…|\.\.\./ : "…").map((p) => p.trim()).filter(Boolean);
-    let from = 0;
-    return pieces.length > 0 && pieces.every((p) => (from = wholeAt(source, p, from) + p.length) >= p.length);
-  });
+    const start = pieces.length ? wholeAt(source, pieces[0]!, 0) : -1;
+    let from = Math.max(start, 0);
+    if (start < 0 || !pieces.every((p) => (from = wholeAt(source, p, from) + p.length) >= p.length)) continue;
+    const toEnd = from >= (path === null ? source.replace(/[.,;:]$/, "") : source).length || (path === null ? /(?:…|\.\.\.)$/ : /…$/).test(said);
+    if (start === 0 && toEnd) return "whole";
+    if (path !== null) return "part";
+    const all = spaced(citedSection(evidence, paper)!.section.text);
+    return pieces.join(" ").split(" ").length < 4 || wholeAt(all, pieces[0]!, wholeAt(all, pieces[0]!, 0) + 1) >= 0 ? null : "part";
+  }
+  return null;
 }
 
 /**

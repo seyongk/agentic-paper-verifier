@@ -197,6 +197,7 @@ function verifier(req: ModelRequest): ScriptedTurn {
   const lineOf = (needle: string) => codeText.split("\n").find((l) => l.includes(needle))?.trim().split(/\s+/)[0] ?? "?";
   const oneTailedLine = lineOf('alternative="greater"');
   const cutoffLine = lineOf("cutoff=2.0");
+  const codeAt = (n: string) => `analysis/main.py line ${n}: ${codeText.split("\n").find((l) => l.trim().split(/\s+/)[0] === n)?.replace(/^\s*\S+\s+/, "") ?? ""}`;
   const recordFound = field(record?.data ?? null, "found");
   const misreported = !!c1?.ok && field(c1.data, "consistent") === false && !!c2?.ok && field(c2.data, "decisionError") === true;
 
@@ -205,7 +206,7 @@ function verifier(req: ModelRequest): ScriptedTurn {
       claim_id: "C1",
       status: c1?.ok && field(c1.data, "consistent") === false ? "contradicted" : "inconclusive",
       rationale: `Recomputed two-tailed p = ${p3(field(c1?.data ?? null, "recomputedP"))} for t(58) = 2.10, not .02; it stays below .05. The code runs a one-tailed test (alternative="greater"), which halves p, although Methods states two-tailed tests.`,
-      evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: “Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05).”"],
+      evidence: [`check_p_value: p = ${p3(field(c1?.data ?? null, "recomputedP"))}`, codeAt(oneTailedLine), "Methods: “Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05).”"],
     },
     {
       claim_id: "C2",
@@ -237,7 +238,7 @@ function verifier(req: ModelRequest): ScriptedTurn {
       rationale: code?.ok
         ? `The code excludes responses beyond 2.0 SD (line ${cutoffLine}), not 2.5 SD, and runs a one-tailed test (line ${oneTailedLine}), not the two-tailed test Methods describes.`
         : "The analysis code could not be read.",
-      evidence: [`analysis/main.py line ${cutoffLine}: cutoff=2.0`, `analysis/main.py line ${oneTailedLine}: alternative="greater"`, "Methods: “… tested with two-tailed independent-samples t tests (α = .05). Responses more than 2.5 standard deviations from the group mean were excluded …”"],
+      evidence: [codeAt(cutoffLine), codeAt(oneTailedLine), "Methods: “Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05). Responses more than 2.5 standard deviations from the group mean were excluded before analysis.”"],
     },
     {
       claim_id: "C7",

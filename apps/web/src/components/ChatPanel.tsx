@@ -433,7 +433,7 @@ function VerdictRow({ v, paper, opener, opened, grouped = false }: { v: Publishe
   const plain = plainMeaning(v);
   const question = authorQuestion(v, paper);
   const sides = useMemo(() => sidesOf(v, paper), [v, paper]);
-  const shown = new Set([...(sides?.cited?.paper ?? []), ...(sides?.cited?.code ?? [])].map((c) => c.evidence));
+  const shown = new Set([...(sides?.cited?.paper ?? []), ...(sides?.cited?.code ?? [])].filter((c) => c.whole).map((c) => c.evidence));
   const unquoted = v.evidence.some((ev) => evidenceQuoteFound(ev, paper) === false);
   // The two sides already say what "The paper prints …" says, and a claim that is the cited sentence is there in full.
   const restated = !!sides?.numbers && !!plain?.startsWith("The paper prints");
