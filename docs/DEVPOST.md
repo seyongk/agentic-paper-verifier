@@ -56,7 +56,7 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 ## Why an agentic website
 
 - **The agents run in the reader's browser,** on the model the reader chose. With your own key the paper goes straight to that model's provider, not through a server of ours, so with a confidential manuscript the provider must be one you may use.
-- **It asks before it contacts an outside agent, tool or database.** The agents can consult Methods Critic, a second agent website we built, look the paper up on OpenAlex, or call our effect size MCP server. Nothing is sent to any of them until you agree.
+- **It asks before it contacts an outside agent, tool or database.** The agents can ask Replication Desk, a site of another team, for a second opinion on a printed result: its own check runs on its own page, and the answer comes back into the conversation. They can also consult Methods Critic, a second agent website we built, look the paper up on OpenAlex, or call our effect size MCP server. Nothing is sent to any of them until you agree.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
 
 ## How we built it
@@ -70,7 +70,7 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 
 - **Our first code comparison failed.** On 2 of 2 papers it gave no answer within 9 minutes. We rebuilt it as two parallel readers and a checking program, wrote new rules for the test and drew new papers.
 - **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own.
-- **Sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 2026-12-20 it accepted 193 of the 195 that served a readable manifest; the specification's own checker fails the other two.
+- **Sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 26 December 2026 our runtime could load a network from 327 of the 335 sites then listed, and 241 of them shared at least one read-only tool that it can run. This counts what loads, not how well each site's agents work.
 
 ## Limits
 
@@ -78,7 +78,7 @@ Try it without a key: "Real paper" checks three paragraphs of a published paper,
 - Planted differences are probably easier to find than real ones. The test had one free model, one run per paper, papers that describe their analysis clearly, no human labels and no other method for comparison.
 - A difference does not say which side is right, or that a result would change.
 - The keyless rules read standard reporting formats in sentences and do not parse tables: in 29 of the 40 papers they found nothing to recompute.
-- Without a key, the model's part on the sample paper is scripted, Methods Critic's answer included. Reviewer Desk's model is always scripted. The pages label both. We know of no other team's site that calls our network yet.
+- Without a key, the model's part on the sample paper is scripted, including what the other sites' agents say; Replication Desk's check itself runs for real. Reviewer Desk's model is always scripted. The pages label both. We know of no other team's site that calls our network yet.
 - Our live runs used OpenRouter. The other providers are supported, but we have not reported a full run on them.
 
 ## What we learned
@@ -152,7 +152,7 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 | `4-planted-test.png` | `Planted test: in 12 papers new to the agents, a free live model found 26 of 36 contradictions, with 6 false alarms on 36 agreeing steps.` |
 | `5-caller-site.png` | `Reviewer Desk, on another origin, runs the spec's reference runtime: with consent it loads our network and recomputes p (scripted model).` |
 | `6-consent.png` | `Before an agent contacts any third party, the page asks and names the destination: here the OpenAlex lookup of the paper's public record.` |
-| `7-partner-site.png` | `The lead asks Methods Critic on another origin; its network loads only after consent, and its answer is replayed in this demo.` |
+| `7-partner-site.png` | `Another team's site, Replication Desk, checks the same p value with its own tool on its own page, after consent (scripted model).` |
 | `8-held-out.png` | `Held out from the rules: 40 papers from the first 200 search hits, 75 results recomputed, 11 mismatches in 4; statcheck flags 7 of 11.` |
-| `9-boundaries.png` | `Partner, MCP server and OpenAlex wait for consent; peer code runs sandboxed; the key reaches only the chosen model provider.` |
+| `9-boundaries.png` | `Other agent sites, MCP server and OpenAlex wait for consent; their code runs sandboxed or on their own page; no agent site gets the key.` |
 | `10-refusals.png` | `Real refusals: a visitor's no keeps the partner site from being contacted, and a tool file that fails its digest never reaches the sandbox.` |
