@@ -283,9 +283,9 @@ export function PaperPanel({ session, className }: { session: Session; className
       <div ref={body} tabIndex={0} role="region" aria-label="Paper text" className="h-full overflow-y-auto focus-visible:-outline-offset-2!">
         {pasting ? (
           <div className="space-y-2 p-3">
-            <p className="text-[12px] leading-[18px] text-muted">Open a PDF or paste a paper's plain text. Lines that hold a usual heading (Abstract, Methods, Results, Discussion…, numbered or not) start sections. Without a key, a pasted paper gets a rule-based check of the numbers it reports; a live model reads the rest, including attached analysis code.</p>
+            <p className="text-[12px] leading-[18px] text-muted">Open a paper by its number, as a PDF, or as pasted text. Without a key, fixed rules check the numbers it reports. With your key, a live model also reads the rest, attached analysis code included.</p>
             <form
-              className="flex items-center gap-1.5"
+              className="flex flex-wrap items-center gap-1.5"
               onSubmit={(e) => {
                 e.preventDefault();
                 void openByRef();
@@ -296,7 +296,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                 onChange={(e) => setArticleRef(e.target.value)}
                 placeholder="PMCID or DOI of an open-access paper"
                 aria-label="PMCID or DOI of an open-access paper"
-                className="h-7 min-w-0 flex-1 rounded-lg border border-line bg-surface px-2 text-[12px] placeholder:text-faint focus:border-accent focus:outline-none"
+                className="h-7 min-w-52 flex-1 rounded-lg border border-line bg-surface px-2 text-[12px] placeholder:text-faint focus:border-accent focus:outline-none"
               />
               <Button size="sm" type="submit" disabled={session.running || fetching || !articleRef.trim()}>
                 <Download className="size-3.5" aria-hidden /> Open from PubMed Central
@@ -327,7 +327,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                   Cancel
                 </Button>
               ) : (
-                <span className="text-[11.5px] text-faint">or paste the text below</span>
+                <span className="text-[11.5px] text-faint">or paste the text below; a line that is only a heading, such as Methods, starts a section</span>
               )}
             </div>
             {pdfNote && (
@@ -343,7 +343,7 @@ export function PaperPanel({ session, className }: { session: Session; className
                 const removed = changeText(e.target.value);
                 if (removed) setPdfNote({ text: removed, warn: false });
               }}
-              rows={14}
+              rows={8}
               placeholder="Abstract…"
               className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[12px] leading-[18px]"
             />
