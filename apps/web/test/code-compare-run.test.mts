@@ -184,7 +184,10 @@ test("one reader that fails leaves the other's findings and is named", async () 
   const parts = answerParts(r.res.answer!, r.events)!;
   assert.match(parts.before, /gave no result that could be used/, "what is missing is not folded away");
   // It once showed as finished while the other reader still worked.
-  assert.deepEqual(Object.fromEntries(liveReadings(r.events, network).map((x) => [x.agent, x.state])), { code_reader: "done", methods_reader: "failed" });
+  const readings = liveReadings(r.events, network);
+  assert.deepEqual(Object.fromEntries(readings.map((x) => [x.agent, x.state])), { code_reader: "done", methods_reader: "failed" });
+  // The page says what stopped it; the answer only says that it is missing.
+  assert.deepEqual(Object.fromEntries(readings.map((x) => [x.agent, /refused/.test(x.why ?? "")])), { code_reader: false, methods_reader: true });
   assert.equal(r.reports.length, 1);
 });
 

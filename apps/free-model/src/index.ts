@@ -55,7 +55,7 @@ export class DailyCounter {
       counts.total = dailyCap;
       await this.#storage.put("counts", counts);
     }
-    return Response.json({ left: Math.max(0, dailyCap - counts.total), leftForVisitor: Math.max(0, Math.min(dailyCap - counts.total, visitorCap - mine)), full });
+    return Response.json({ left: Math.max(0, dailyCap - counts.total), leftForVisitor: Math.max(0, Math.min(dailyCap - counts.total, visitorCap - (counts.visitors[visitor] ?? 0))), full });
   }
 }
 

@@ -27,6 +27,7 @@ import { createDemoPolicy } from "./demo/script.ts";
 import { answerParts, type AnswerParts } from "./lib/answer-parts.ts";
 import { chatHistory } from "./lib/chat-history.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
+import { liveReadings } from "./lib/live-checks.ts";
 import { modelContextOf, pageTools, registerPageTools } from "./lib/page-tools.ts";
 import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
@@ -49,6 +50,8 @@ export interface ChatEntry {
   report?: PublishedReport;
   /** Set when the report shows the list of findings in `text` too, so that the page need not print it twice. */
   parts?: AnswerParts;
+  /** Why the answer of a code comparison lacks one of its two readings, in the words of what stopped it. */
+  missing?: string;
   /** On a question, the id of the paper it asked about. */
   paperId?: string;
   /** On a report, the paper as the run checked it; evidence links work only where the loaded one is still the same. */
@@ -214,7 +217,7 @@ export function useSession() {
     setApiKey("shared");
   }, []);
 
-  /** Save a key; a recognised prefix picks its provider, as visitors expect. */
+  /** Save a key; a recognised prefix picks its provider, so that the key goes to no other. Returns what was saved. */
   const saveKey = useCallback((provider: ModelSettings["provider"], key: string, model: string, baseUrl: string) => {
     const trimmed = key.trim();
     const detected = trimmed ? providerForKey(trimmed) : null;
@@ -224,6 +227,7 @@ export function useSession() {
     storage.saveSettings(next);
     storage.saveKey(p, trimmed);
     setApiKey(trimmed);
+    return next;
   }, []);
 
   const forgetKey = useCallback(() => {
@@ -305,11 +309,12 @@ export function useSession() {
           const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs, ...caller };
           if (reportRef.current) {
             const parts = answerParts(result.answer, events);
-            Object.assign(entry, { report: reportRef.current, endedAt: Date.now() }, runMode === "live" ? { model: liveModel } : {}, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
+            const missing = liveReadings(events, target).find((r) => r.why)?.why;
+            Object.assign(entry, { report: reportRef.current, endedAt: Date.now() }, missing ? { missing } : {}, runMode === "live" ? { model: liveModel } : {}, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
           }
           setChat((c) => [...c, entry]);
         } else {
-          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error, sharedModel), ...(result.status === "aborted" && { stopped: true as const }), ...caller }]);
+          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error, runMode === "live" && !sharedModel), ...(result.status === "aborted" && { stopped: true as const }), ...caller }]);
         }
       } finally {
         setRunning(false);
@@ -373,7 +378,7 @@ export function useSession() {
 
 export type Session = ReturnType<typeof useSession>;
 
-function explain(error: RuntimeErrorInfo | undefined, shared: boolean): string {
+function explain(error: RuntimeErrorInfo | undefined, ownKey: boolean): string {
   if (!error) return "The run stopped without an answer.";
   switch (error.code) {
     case "missing_key":
@@ -383,7 +388,7 @@ function explain(error: RuntimeErrorInfo | undefined, shared: boolean): string {
     case "limit_exceeded":
       return `The run hit a safety limit: ${error.message}`;
     default:
-      // A key whose account has no credit (HTTP 402): the visitor can still try the sample without it. The shared model uses no key of theirs.
-      return !shared && /\(HTTP 402\)/.test(error.message) ? `${error.message} Add credit, or remove the key to use the Zero-Key Demo on the sample paper.` : error.message;
+      // A key whose account has no credit (HTTP 402): the visitor can still try the sample without it.
+      return ownKey && /\(HTTP 402\)/.test(error.message) ? `${error.message} Add credit, or remove the key to use the Zero-Key Demo on the sample paper.` : error.message;
   }
 }

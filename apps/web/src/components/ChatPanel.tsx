@@ -154,6 +154,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               {m.caller && <ReturnedTo caller={m.caller} />}
               <div className={cx("rounded-xl rounded-bl-sm border bg-surface-2 px-3 py-2", m.caller ? "border-dashed border-peer/60" : "border-line")}>
                 {m.parts ? <Findings parts={m.parts} /> : <Prose text={m.text} />}
+                {m.missing && <p className="mt-2 text-[0.78125rem] leading-5 text-warn">Why a reading is missing: {m.missing}</p>}
                 <div className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
                   {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}

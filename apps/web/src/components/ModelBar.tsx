@@ -73,7 +73,9 @@ export function ModelBar({ session }: { session: Session }) {
   };
   const save = () => {
     if (!key.trim()) return;
-    session.saveKey(provider, key, model, baseUrl);
+    const saved = session.saveKey(provider, key, model, baseUrl);
+    setProvider(saved.provider);
+    setModel(saved.model);
     setKey("");
   };
   const preset = presetOf(provider);
@@ -116,7 +118,7 @@ export function ModelBar({ session }: { session: Session }) {
                   </Button>
                   <span className="block">
                     No key needed. All visitors share {free.remaining_today} more requests today, and you can use {left === free.remaining_today ? "all" : left} of them. Comparing code with the Methods usually
-                    takes 3 to 5, a check of a whole paper about 18. The paper text goes through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep it, so do not use this for a confidential manuscript.
+                    takes 3 to 5, a check of a whole paper about 18. The paper text and any code you attach go through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep them, so do not use this for a confidential manuscript.
                   </span>
                 </>
               )}
@@ -205,7 +207,7 @@ export function ModelBar({ session }: { session: Session }) {
         {mode === "live" ? <ShieldCheck className="mt-px size-3.5 shrink-0" aria-hidden /> : <Sparkles className="mt-px size-3.5 shrink-0" aria-hidden />}
         {mode === "live" ? (
           <span>
-            Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. {shared ? "The paper text goes through our server to the model's provider, which may keep it; use is limited per day. A reload ends this." : "Your key stays in this browser and goes only to the provider."}
+            Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. {shared ? "The paper text and attached code go through our server to the model's provider, which may keep them; use is limited per day. A reload ends this." : "Your key stays in this browser and goes only to the provider."}
           </span>
         ) : brief ? (
           <span className="flex flex-1 flex-wrap gap-x-3">

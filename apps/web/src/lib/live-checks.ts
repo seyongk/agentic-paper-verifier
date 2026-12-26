@@ -59,12 +59,14 @@ export interface LiveReading {
   checked: string | null;
   /** `failed`: it ended without a row that could be checked. */
   state: "reading" | "done" | "failed";
+  /** What stopped it, where it failed for a reason of its own: no requests left, a provider that refused. */
+  why?: string;
 }
 
 /** How far the two readings of a code comparison are. Which steps differ is not told before a
  *  program has checked the rows against the files: a model's row may quote what is not there. */
 export function liveReadings(events: readonly RuntimeEvent[], main: LoadedNetwork | null): LiveReading[] {
-  const found = new Map<string, { text: string } & Pick<LiveReading, "checked" | "state">>();
+  const found = new Map<string, { text: string } & Pick<LiveReading, "checked" | "state" | "why">>();
   for (const e of events) {
     if (!("ref" in e) || !main || e.ref.networkOrigin !== main.origin || !READERS[e.ref.agent]) continue;
     const { agent } = e.ref;
@@ -73,7 +75,10 @@ export function liveReadings(events: readonly RuntimeEvent[], main: LoadedNetwor
     if (!r) continue;
     if (e.type === "model.started") r.text = "";
     else if (e.type === "model.delta") r.text += e.delta;
-    else if (e.type === "agent.completed" || e.type === "agent.failed") r.state = r.checked === null ? "failed" : "done";
+    else if (e.type === "agent.completed" || e.type === "agent.failed") {
+      r.state = r.checked === null ? "failed" : "done";
+      if (e.type === "agent.failed" && r.checked === null) r.why = e.error.message;
+    }
     else if (e.type === "tool.completed" && e.outcome === "succeeded" && ownName(e.tool) === "check_code_rows") {
       const data = isObject(e.result) && "data" in e.result ? e.result["data"] : e.result;
       if (typeof data === "string") r.checked = data.replace(/\brow(s?) kept/, "comparison$1 kept").replace(/\.$/, "");

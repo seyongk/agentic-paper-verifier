@@ -68,7 +68,7 @@ To see the agents on a live model, reload the page, press "Use a live model with
 
 ## Why an agentic website
 
-- **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper text goes through our relay to OpenRouter.
+- **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper text and any code you attach go through our relay to OpenRouter.
 - **It asks before an agent contacts an outside site, tool or database.** Nothing is sent to Replication Desk, to our second agent site Methods Critic, to the OpenAlex catalogue or to our effect size MCP server until you agree.
 - **It works with sites we did not write.** On 26 December 2026 our runtime could fetch and validate a network from 327 of the 335 entries of the specification's site list. Replication Desk is one that our agents call.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
