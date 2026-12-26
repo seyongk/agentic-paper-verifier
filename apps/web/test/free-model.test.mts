@@ -1,16 +1,26 @@
 // The shared free model Worker: origin check, off switch, allowlisted upstream body, daily and
-// per-visitor caps, and that the caller's key and model never reach the upstream. KV and
+// per-visitor caps, and that the caller's key and model never reach the upstream. The storage and
 // OpenRouter are fakes; no request leaves the process.
 import assert from "node:assert/strict";
 import test from "node:test";
-import worker, { upstreamBody, type Env } from "../../../apps/free-model/src/index.ts";
+import worker, { DailyCounter, upstreamBody, type Env } from "../../../apps/free-model/src/index.ts";
 
 const ORIGIN = "https://agentic-paper-verifier.pages.dev";
-const kv = () => {
-  const m = new Map<string, string>();
-  return { m, get: async (k: string) => m.get(k) ?? null, put: async (k: string, v: string) => void m.set(k, v) };
+/** One counter object that takes a request at a time, as a Durable Object does while it waits for its storage. */
+const counter = () => {
+  const m = new Map<string, unknown>();
+  const later = () => new Promise((done) => setTimeout(done, 1));
+  const object = new DailyCounter({ storage: { get: async (k) => (await later(), structuredClone(m.get(k))), put: async (k, v) => (await later(), void m.set(k, structuredClone(v))) } });
+  let turn: Promise<unknown> = Promise.resolve();
+  const fetch = (url: string, init?: RequestInit) => {
+    const res = turn.then(() => object.fetch(new Request(url, init)));
+    turn = res.catch(() => {});
+    return res;
+  };
+  return { m, idFromName: (name: string) => name, get: () => ({ fetch }) };
 };
-const env = (over: Partial<Env> = {}): Env => ({ ENABLED: "true", OPENROUTER_API_KEY: "sk-or-test-secret", MODEL: "vendor/free-model:free", ALLOWED_ORIGIN: ORIGIN, DAILY_CAP: "3", IP_CAP: "2", LIMITS: kv(), ...over });
+const countsOf = (e: Env) => (e.COUNTER as ReturnType<typeof counter>).m.get("counts") as { total: number; visitors: Record<string, number> } | undefined;
+const env = (over: Partial<Env> = {}): Env => ({ ENABLED: "true", OPENROUTER_API_KEY: "sk-or-test-secret", MODEL: "vendor/free-model:free", ALLOWED_ORIGIN: ORIGIN, DAILY_CAP: "3", IP_CAP: "2", COUNTER: counter(), ...over });
 const post = (body: unknown, headers: Record<string, string> = {}) =>
   new Request("https://free.example/v1/chat/completions", { method: "POST", headers: { Origin: ORIGIN, "Content-Type": "application/json", "CF-Connecting-IP": "203.0.113.7", ...headers }, body: typeof body === "string" ? body : JSON.stringify(body) });
 
@@ -112,7 +122,7 @@ test("oversized and malformed bodies are refused without using the allowance", a
   const e = env();
   assert.equal((await worker.fetch(post("{not json"), e)).status, 400);
   assert.equal((await worker.fetch(post({ messages: [{ role: "user", content: "x".repeat(800_000) }] }), e)).status, 413);
-  assert.equal((e.LIMITS as ReturnType<typeof kv>).m.size, 0);
+  assert.equal(countsOf(e), undefined);
 });
 
 test("one visitor is capped before the day is", async () => {
@@ -135,10 +145,42 @@ test("the day's total is capped for everyone", async () => {
   assert.equal(status.remaining_today, 0);
 });
 
-test("counters hold a hash of the visitor, not the address", async () => {
+test("requests at the same moment are all counted, and none passes a cap", async () => {
+  const e = env({ DAILY_CAP: "5", IP_CAP: "99" });
+  const statuses = await Promise.all(Array.from({ length: 8 }, async () => (await worker.fetch(post(ok), e)).status));
+  assert.deepEqual(statuses.sort(), [200, 200, 200, 200, 200, 429, 429, 429]);
+  assert.equal(countsOf(e)!.total, 5);
+  assert.equal(upstreamCalls.length, 5);
+});
+
+test("a new day starts at zero, and without a counter nothing is sent", async () => {
   const e = env();
   await worker.fetch(post(ok), e);
-  const keys = [...(e.LIMITS as ReturnType<typeof kv>).m.keys()];
-  assert.ok(keys.some((k) => /^ip:[0-9a-f]{64}$/.test(k)));
-  assert.ok(!keys.join().includes("203.0.113.7"));
+  const c = e.COUNTER.get(null);
+  const read = async (day: string) => ((await (await c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, dailyCap: 3, visitorCap: 2 }) })).json()) as { total: number }).total;
+  assert.deepEqual([await read(new Date().toISOString().slice(0, 10)), await read("2999-01-01")], [1, 0]);
+  const take = (day: string) => c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, visitor: "v", dailyCap: 9, visitorCap: 9 }) });
+  await take("2999-01-01");
+  await take("2998-12-31");
+  assert.equal(await read("2999-01-01"), 2, "a late request of the day before does not start the count again");
+  upstreamCalls = [];
+  const down = env({ COUNTER: { idFromName: () => 1, get: () => ({ fetch: async () => new Response("over the limit", { status: 500 }) }) } });
+  assert.equal((await worker.fetch(post(ok), down)).status, 503);
+  assert.equal(upstreamCalls.length, 0);
+});
+
+test("a redirect is not followed with the key", async () => {
+  const seen: Array<RequestInit | undefined> = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => (seen.push(init), new Response(null, { status: 302, headers: { Location: "https://elsewhere.example" } }))) as typeof fetch;
+  assert.equal((await worker.fetch(post(ok), env())).status, 502);
+  assert.equal(seen[0]!.redirect, "manual");
+  const b = upstreamBody({ ...ok, max_tokens: 0.4 }, "m");
+  assert.equal("body" in b && b.body["max_tokens"], 1);
+});
+
+test("the counter holds a hash of the visitor, not the address", async () => {
+  const e = env();
+  await worker.fetch(post(ok), e);
+  assert.match(Object.keys(countsOf(e)!.visitors).join(), /^[0-9a-f]{64}$/);
+  assert.ok(!JSON.stringify(countsOf(e)).includes("203.0.113.7"));
 });
