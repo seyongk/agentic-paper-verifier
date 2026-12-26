@@ -4,7 +4,7 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
-    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value, and one paper whose shared code differs from its Methods section." />
+    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value, one paper whose shared code differs from its Methods section, and how often the agents find a planted one." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/real-papers.css" />
   </head>
@@ -20,7 +20,7 @@
         A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. The
         check leaves results that a named multiple-comparison correction or a one-tailed test could explain to the reader, and they are not listed here.
       </p>
-      <p>Further down: <a href="#code">a published paper whose shared code differs from its Methods section</a>, found by the agents with a live model.</p>
+      <p>Further down: <a href="#code">a published paper whose shared code differs from its Methods section</a>, found by the agents with a live model, and <a href="#code-test">how often the agents find a planted difference</a>, measured on 12 papers.</p>
 
       <h2>40 papers we did not use to build the mismatch rules</h2>
       <p>
@@ -176,11 +176,62 @@
       <p>
         The Kruskal-Wallis test matches the text (line 59). A difference does not say which side is right, or that a result would change: the published results may still come from
         another version of the script. This was one run, on a paper we chose because another model’s review of 13 papers suggested a difference there, so it says nothing about how often the
-        agents are right.
+        agents are right. <a href="#code-test">The test below</a> measures how often they find differences we planted.
       </p>
       <p>
         To repeat it, <a href="/?paper=10.1371/journal.pone.0326750">open the paper in the checker</a>, attach S3.R as its code, add your own model key and ask the same question. The
         keyless rules do not compare code with text.
+      </p>
+
+      <h2 id="code-test">How often do the agents find a planted difference? 12 papers, 36 changes</h2>
+      <p>
+        Real papers come without an answer key, so we planted one. We froze the agents and committed the rules of the test. Then a public random number put 287 open-access papers from October to December 2026 in
+        order, and we took the first 12 that passed our screening: scripts shared on OSF, and at least six steps where paper and script clearly say the same. In each paper’s scripts, an AI session that had not seen our agents’ prompts changed three steps so that they contradict the text, and three steps that agree with
+        it were left alone and watched. A model of another developer checked every place. This page then got every paper once, with one question that names no section, file or line, and the same free model (NVIDIA Nemotron 3.5 Super on OpenRouter).
+      </p>
+      <div class="table">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Measured on 26 December 2026</th>
+              <th scope="col">Result</th>
+              <th scope="col">95% interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Papers answered, each in 40 to 112 seconds</td>
+              <td>12 of 12</td>
+              <td>76–100%</td>
+            </tr>
+            <tr>
+              <td>Planted changes found</td>
+              <td>26 of 36 (72%)</td>
+              <td>53–86%</td>
+            </tr>
+            <tr>
+              <td>False alarms on steps where paper and code agree</td>
+              <td>6 of 36 (17%)</td>
+              <td>7–35%</td>
+            </tr>
+            <tr>
+              <td>Printed quotations or line numbers that are not in the files</td>
+              <td>0</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>Other claims that a step differs or that the paper leaves it out, stated without a doubt and confirmed by two judge models</td>
+              <td>17 of 30 (57%)</td>
+              <td>31–79%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        So an answer is a list of places to look at, not a verdict. The test used papers that describe their analysis clearly (6 of 18 were left out because too few steps could be matched).
+        Planted changes are probably easier to find than real ones, no person labelled the results, and we ran no other method for comparison. The 0 is the work of a program that checks each quotation
+        against the files; the model itself misquotes, and such points are marked as uncertain. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the
+        hash of the answer key and every deviation we know of are in <code>docs/eval</code> of this site’s repository. What the agents said about these 12 papers is not published.
       </p>
 
       <h2>60 medical papers: ratios against their confidence intervals</h2>
