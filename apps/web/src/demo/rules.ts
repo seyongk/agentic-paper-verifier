@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { checkReportedP, CORRECTION_EVIDENCE, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { checkReportedP, correctionWords, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 
@@ -562,6 +562,24 @@ function mention(paper: PaperDocument, re: RegExp): { words: string; cite: strin
   return null;
 }
 
+/** The words about a correction that a result is left to the reader for, quoted, and what to check: a "no" or "not" before them may mean that there was none. */
+function correctionWording(own: { words: string; denied: boolean } | null, paper: ReturnType<typeof mentionedCorrection>, whether: string): string {
+  const said = own ? `Its sentence has the words “${own.words}”` : `The paper has the words “${paper!.words}” (${paper!.cite})`;
+  return (own ?? paper)!.denied ? `${said}. If they mean that this result was not corrected, a correction does not explain the difference.` : `${said}; check ${whether}.`;
+}
+
+/** The paper's words about a correction for multiple comparisons, as `mention` gives them: a sentence that does not deny one goes first. */
+function mentionedCorrection(paper: PaperDocument): { words: string; cite: string; denied: boolean } | null {
+  let first: ReturnType<typeof mentionedCorrection> = null;
+  for (const s of paper.sections) {
+    const m = SKIP_SECTION.test(s.heading.trim()) ? null : correctionWords(s.text);
+    if (!m || (m.denied && first)) continue;
+    first = { words: m.words, denied: m.denied, cite: `${s.heading}: “${sentenceAround(s.text, m.index, m.words.length, 200)}”` };
+    if (!m.denied) break;
+  }
+  return first;
+}
+
 const TOKEN = /[\p{L}\p{N}]+/gu;
 /** The words in order, case, punctuation, ligatures and OpenAlex's inline tags (<i>, <sub>) aside. */
 const words = (t: string) => t.normalize("NFKC").replace(/<\/?[a-z]{1,10}>/gi, " ").replace(/&/g, " and ").toLowerCase().match(TOKEN) ?? [];
@@ -617,7 +635,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
   const paperRobustF = mention(paper, ROBUST_F_EVIDENCE);
   const sentToServer = new Set(etas.slice(0, MAX_ETAS).map(([claimId]) => claimId));
   const effects = new Map((parseArray<{ id: string; status?: string; explanation?: string; error?: string }>(effectText) ?? []).map((e) => [e.id, e]));
-  const paperCorrection = mention(paper, CORRECTION_EVIDENCE);
+  const paperCorrection = mentionedCorrection(paper);
   const paperOtherInterval = mention(paper, OTHER_INTERVAL_EVIDENCE);
   const paperSphericity = mention(paper, SPHERICITY_EVIDENCE);
   const paperRankTest = mention(paper, RANK_TEST_EVIDENCE);
@@ -727,14 +745,14 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       }
       // A corrected p is larger than the uncorrected one recomputed here. Where the paper talks about corrections, whether this
       // p is one needs reading, so the result is left to the reader with the wording quoted.
-      const own = CORRECTION_EVIDENCE.exec(c.text);
+      const own = correctionWords(c.text);
       if (hi !== null && x.comparator !== "<" && Number(x.reportedP) > hi && (own || paperCorrection)) {
-        // The words are quoted, never interpreted: whether they describe a correction applied to this p needs reading.
-        const wording = own ? `Its sentence has the words “${own[0]}”` : `The paper has the words “${paperCorrection!.words}” (${paperCorrection!.cite})`;
+        // The words are quoted, and no verdict rests on them: whether they describe a correction applied to this p needs reading.
+        const wording = correctionWording(own, paperCorrection, "whether they describe a correction applied to this p");
         findings.push({
           claim_id: c.id,
           status: "inconclusive",
-          rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here. ${wording}; check whether they describe a correction applied to this p.`,
+          rationale: `${explanation} A p corrected for multiple comparisons is larger than the uncorrected p recomputed here. ${wording}`,
           evidence: [cite(c), tool, ...(!own && paperCorrection ? [paperCorrection.cite] : [])],
         });
         continue;
@@ -791,14 +809,13 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         findings.push({ claim_id: c.id, status: "inconclusive", rationale: `${explanation} ${otherTail(num(field(r.data, "recomputedP")) ?? ratioRange[1])}`, evidence });
       } else {
         // A correction for multiple comparisons can be in p, in the interval or in both; which needs reading.
-        const own = CORRECTION_EVIDENCE.exec(c.text);
+        const own = correctionWords(c.text);
         const corrected = own || paperCorrection;
-        const wording = own ? `Its sentence has the words “${own[0]}”` : paperCorrection ? `The paper has the words “${paperCorrection.words}” (${paperCorrection.cite})` : "";
         findings.push({
           claim_id: c.id,
           status: status === "inconsistent" && !corrected ? "contradicted" : "inconclusive",
           rationale: corrected
-            ? `${explanation} A correction for multiple comparisons applied to only one of them would make p and the interval differ. ${wording}; check whether they describe one.`
+            ? `${explanation} A correction for multiple comparisons applied to only one of them would make p and the interval differ. ${correctionWording(own, paperCorrection, "whether they describe one")}`
             : status === "inconsistent"
               ? explanation
               : `${explanation} A p from another kind of test than the interval's can differ from it; check which test this p comes from.`,

@@ -303,7 +303,6 @@ openalex = { title: "A completely different study of fish", publication_year: 20
   const res = (t: string) => run(parsePlainTextPaper(t));
   const num = (r: any, re: RegExp) => r.report.verdicts.find((x: any) => re.test(x.evidence[0]));
   for (const [label, methods] of [
-    ["no Bonferroni", "Because the contrasts were planned, no Bonferroni correction was applied."],
     ["conditional correction", "Had we applied a Bonferroni correction, the effect would not survive."],
   ]) {
     const r = await res(`P\nMethods\n${methods}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
@@ -465,6 +464,41 @@ openalex = { title: "Breath training and memory", publication_year: 2020, is_ret
   for (const sentence of ["Alpha was adjusted for the number of tests.", "Holm-adjusted p values are reported.", "Pairwise contrasts used Dunnett's procedure.", "Significance levels were Bonferroni-corrected for multiple comparisons."]) {
     const r = await res(`P\nMethods\n${sentence}\nResults\nThe contrast was reliable, t(30) = 2.50, p = .054.`);
     expect(first(r)?.status === "inconclusive", `correction wording kept: ${sentence} (${first(r)?.status})`);
+  }
+}
+
+// A paper that says it made no correction: that sentence was quoted with "check whether they describe one", as if it were a sign of one.
+{
+  const res = (x: string) => run(parsePlainTextPaper(x));
+  const first = (r: any) => r.report.verdicts.find((x: any) => x.claim_id === "C1");
+  const paper = (methods: string, result = "The contrast was reliable, t(30) = 2.50, p = .054.") => `P\nMethods\n${methods}\nResults\n${result}`;
+  const ASKS = /\)\. If they mean that this result was not corrected, a correction does not explain the difference\.$/;
+  for (const sentence of [
+    "No adjustment for multiple comparisons was applied, so P values for secondary endpoints are descriptive.",
+    "Due to the exploratory nature of the study, no formal adjustment for multiple comparisons was applied.",
+    "P values were not adjusted for multiple comparisons.",
+    "P values have not been corrected for multiple comparisons.",
+    "We didn’t correct for multiple testing.",
+    "We did not apply any correction for multiple testing.",
+    "Because the contrasts were planned, no Bonferroni correction was applied.",
+    // Only some results, or none: the rule cannot tell, so the verdict stays with the reader.
+    "For secondary outcomes, no adjustment for multiple comparisons was made.",
+    "P values were not adjusted for multiple comparisons unless stated.",
+  ]) {
+    const v = first(await res(paper(sentence)));
+    expect(v?.status === "inconclusive" && ASKS.test(v.rationale) && v.rationale.includes(`(Methods: “${sentence}”)`), `a denial is quoted as one: ${sentence.slice(0, 60)} (${v?.status}: ${v?.rationale.slice(-120)})`);
+  }
+  const ratio = first(await res(paper("No formal adjustment for multiple comparisons was applied.", "Age predicted the outcome (OR 1.092, 95% CI 0.995–1.199, p = 0.0006).")));
+  expect(ratio?.status === "inconclusive" && ASKS.test(ratio.rationale), `and for a ratio (${ratio?.status}: ${ratio?.rationale})`);
+  const own = first(await res("P\nResults\nWe made no correction for multiple comparisons, and the contrast was reliable, t(30) = 2.50, p = .054."));
+  expect(own?.rationale.includes("Its sentence has the words “no correction for multiple comparisons”. If they mean"), `the "no" is quoted too (${own?.rationale})`);
+  for (const sentence of ["No group differed when corrected for multiple comparisons.", "P values were not only corrected for multiple comparisons."]) {
+    const v = first(await res(paper(sentence)));
+    expect(v?.status === "inconclusive" && /; check whether they describe a correction applied to this p\.$/.test(v.rationale), `a "no" elsewhere in the sentence is no denial: ${sentence} (${v?.rationale.slice(-120)})`);
+  }
+  for (const methods of ["No adjustment for multiple comparisons was made. Post hoc tests used the Holm method.", "No adjustment for multiple comparisons was made.\nDiscussion\nPost hoc tests used the Holm method."]) {
+    const both = first(await res(paper(methods)));
+    expect(both?.status === "inconclusive" && /“Holm method” \((?:Methods|Discussion): “Post hoc tests used the Holm method\.”\); check whether/.test(both.rationale), `the correction named elsewhere is the one quoted (${both?.rationale})`);
   }
 }
 
