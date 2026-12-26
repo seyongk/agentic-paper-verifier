@@ -10,7 +10,7 @@
 # in a hidden frame of that site, on its own origin, once the visitor has agreed to the site
 # (packages/core/src/bridge/shared-actions.ts). The only image is the data: favicon.
 /*
-  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; img-src data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
+  Content-Security-Policy: default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src data:; connect-src 'self' https: http://localhost:* http://127.0.0.1:*; frame-src https: http://localhost:* http://127.0.0.1:*; worker-src 'self'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'
 # The published agent files must be readable from other sites (MVP spec §3.3).
 /agent-manifest.json
   Access-Control-Allow-Origin: *
@@ -20,6 +20,9 @@
   Access-Control-Allow-Origin: *
 /verifier-tools.js
   Access-Control-Allow-Origin: *
+# A changed font gets a new name.
+/fonts/*
+  Cache-Control: public, max-age=31536000, immutable
 # The coded-tool worker runs untrusted tool code; this policy is its isolation boundary (spec §5).
 # Detach the page policy first: Cloudflare joins both into two policies, and the page's
 # script-src would block the blob: modules the worker runs.
