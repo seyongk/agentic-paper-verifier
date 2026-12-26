@@ -3,7 +3,8 @@
   "main": "src/index.ts",
   "compatibility_date": "2026-12-01",
   "workers_dev": true,
-  "kv_namespaces": [{ "binding": "LIMITS", "id": "6c072b7a8c1c434d9ad6d3fe99bd4dce" }],
+  "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "DailyCounter" }] },
+  "exports": { "DailyCounter": { "type": "durable-object", "storage": "sqlite" } },
   "vars": {
     "ENABLED": "false",
     "MODEL": "nvidia/nemotron-3.5-super-vl:free",

@@ -2,16 +2,55 @@
  * Shared free model: POST /v1/chat/completions, OpenAI-compatible, for the one site named in
  * ALLOWED_ORIGIN. The Worker adds the site's OpenRouter key, fixes the model, and caps use per
  * day (UTC, the free quota's own reset) and per visitor. It keeps no prompt, answer or paper text:
- * KV holds only two counters. Off until ENABLED is "true".
+ * one Durable Object holds today's counts. Off until ENABLED is "true".
  *
  * The free quota is small (50 requests a day for the whole account) and a full check makes about
  * 18 requests, so the caps are the product here: when they are reached the site says so and the
  * visitor keeps the scripted demo or brings a key.
  */
-/** The two KV methods used here; avoids a workers-types dependency. */
-export interface Counters {
-  get(key: string): Promise<string | null>;
-  put(key: string, value: string, options?: { expirationTtl?: number }): Promise<void>;
+/** The parts of the Durable Object API used here; avoids a workers-types dependency. */
+export interface CounterStorage {
+  get(key: string): Promise<unknown>;
+  put(key: string, value: unknown): Promise<void>;
+}
+export interface CounterNamespace {
+  idFromName(name: string): unknown;
+  get(id: unknown): { fetch(url: string, init?: RequestInit): Promise<Response> };
+}
+
+interface Counts {
+  day: string;
+  total: number;
+  /** By a hash of the day and the visitor's address. */
+  visitors: Record<string, number>;
+}
+
+/**
+ * Today's counts. All requests go to one object, and it takes no other request while it waits for
+ * its storage, so the two readers of one check, who ask at the same moment, are both counted. (KV
+ * would lose one: it allows one write a second to a key, and both would read the same count.)
+ */
+export class DailyCounter {
+  #storage: CounterStorage;
+  constructor(state: { storage: CounterStorage }) {
+    this.#storage = state.storage;
+  }
+
+  /** `{ day }` reads the day's total; with `visitor` and the caps it also takes one request, if both caps allow it. */
+  async fetch(request: Request): Promise<Response> {
+    const { day, visitor, dailyCap, visitorCap } = (await request.json()) as { day: string; visitor?: string; dailyCap: number; visitorCap: number };
+    const kept = (await this.#storage.get("counts")) as Counts | undefined;
+    // A request of the old day that arrives after midnight counts for the new one and does not bring the old day back.
+    const counts: Counts = kept && kept.day >= day ? kept : { day, total: 0, visitors: {} };
+    const mine = visitor === undefined ? 0 : (counts.visitors[visitor] ?? 0);
+    const full = counts.total >= dailyCap ? "day" : mine >= visitorCap ? "visitor" : null;
+    if (visitor !== undefined && !full) {
+      counts.total += 1;
+      counts.visitors[visitor] = mine + 1;
+      await this.#storage.put("counts", counts);
+    }
+    return Response.json({ total: counts.total, full });
+  }
 }
 
 export interface Env {
@@ -21,7 +60,7 @@ export interface Env {
   ALLOWED_ORIGIN: string;
   DAILY_CAP: string;
   IP_CAP: string;
-  LIMITS: Counters;
+  COUNTER: CounterNamespace;
 }
 
 const UPSTREAM = "https://openrouter.ai/api/v1/chat/completions";
@@ -29,7 +68,6 @@ const MAX_BODY_CHARS = 700_000;
 const MAX_MESSAGES = 80;
 const MAX_TOOLS = 24;
 const MAX_OUTPUT_TOKENS = 8000;
-const TTL_SECONDS = 2 * 24 * 3600;
 
 const cors = (env: Env): Record<string, string> => ({
   "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,
@@ -49,10 +87,15 @@ const secondsToUtcMidnight = (now: Date) => Math.max(1, Math.ceil((Date.UTC(now.
 async function visitorKey(request: Request, day: string): Promise<string> {
   const ip = request.headers.get("CF-Connecting-IP") ?? "unknown";
   const digest = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(`${day}|${ip}`));
-  return `ip:${[...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("")}`;
+  return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-const count = async (env: Env, key: string) => Number.parseInt((await env.LIMITS.get(key)) ?? "0", 10) || 0;
+async function counted(env: Env, day: string, visitor?: string): Promise<{ total: number; full: "day" | "visitor" | null }> {
+  const body = JSON.stringify({ day, visitor, dailyCap: Number(env.DAILY_CAP), visitorCap: Number(env.IP_CAP) });
+  const res = await env.COUNTER.get(env.COUNTER.idFromName("all")).fetch("https://counter/", { method: "POST", body });
+  if (!res.ok) throw new Error(`The counter answered ${res.status}.`);
+  return (await res.json()) as { total: number; full: "day" | "visitor" | null };
+}
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -105,7 +148,7 @@ export function upstreamBody(raw: unknown, model: string): { body: Record<string
     if (r["tool_choice"] === "auto" || r["tool_choice"] === "none") body["tool_choice"] = r["tool_choice"];
   }
   if (typeof r["temperature"] === "number" && r["temperature"] >= 0 && r["temperature"] <= 2) body["temperature"] = r["temperature"];
-  body["max_tokens"] = typeof r["max_tokens"] === "number" && r["max_tokens"] > 0 ? Math.min(Math.floor(r["max_tokens"]), MAX_OUTPUT_TOKENS) : MAX_OUTPUT_TOKENS;
+  body["max_tokens"] = typeof r["max_tokens"] === "number" && r["max_tokens"] > 0 ? Math.min(Math.max(1, Math.floor(r["max_tokens"])), MAX_OUTPUT_TOKENS) : MAX_OUTPUT_TOKENS;
   // Of the router's reasoning settings, the caller may only turn reasoning off.
   if (obj(r["reasoning"])?.["enabled"] === false) body["reasoning"] = { enabled: false };
   return { body };
@@ -119,8 +162,7 @@ export default {
     const enabled = env.ENABLED === "true" && !!env.OPENROUTER_API_KEY;
 
     if (request.method === "GET" && url.pathname === "/status") {
-      const day = utcDay(new Date());
-      const remaining = enabled ? Math.max(0, Number(env.DAILY_CAP) - (await count(env, `day:${day}`))) : 0;
+      const remaining = enabled ? await counted(env, utcDay(new Date())).then((c) => Math.max(0, Number(env.DAILY_CAP) - c.total), () => 0) : 0;
       return new Response(JSON.stringify({ enabled, model: env.MODEL, remaining_today: remaining }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/chat/completions") return reply(env, 404, "Not found.");
@@ -141,13 +183,15 @@ export default {
     const now = new Date();
     const day = utcDay(now);
     const retryAfter = { "Retry-After": String(secondsToUtcMidnight(now)) };
-    const dayKey = `day:${day}`;
-    const ipKey = await visitorKey(request, day);
-    const [total, mine] = await Promise.all([count(env, dayKey), count(env, ipKey)]);
-    if (total >= Number(env.DAILY_CAP)) return reply(env, 429, "Today's shared free-model allowance is used up. Try again after 00:00 UTC, use your own key, or use the scripted demo.", retryAfter);
-    if (mine >= Number(env.IP_CAP)) return reply(env, 429, "You have used your share of the free model today. Use your own key, or try again after 00:00 UTC.", retryAfter);
-    // The read-then-write is not atomic: two requests at the cap can both pass. The overshoot is a request or two.
-    await Promise.all([env.LIMITS.put(dayKey, String(total + 1), { expirationTtl: TTL_SECONDS }), env.LIMITS.put(ipKey, String(mine + 1), { expirationTtl: TTL_SECONDS })]);
+    let full: "day" | "visitor" | null;
+    try {
+      ({ full } = await counted(env, day, await visitorKey(request, day)));
+    } catch {
+      // Uncounted requests could use up the site's quota, so none pass.
+      return reply(env, 503, "The shared free model is not available right now.");
+    }
+    if (full === "day") return reply(env, 429, "Today's shared free-model allowance is used up. Try again after 00:00 UTC, use your own key, or use the scripted demo.", retryAfter);
+    if (full === "visitor") return reply(env, 429, "You have used your share of the free model today. Use your own key, or try again after 00:00 UTC.", retryAfter);
 
     let upstream: Response;
     try {
@@ -155,12 +199,15 @@ export default {
         method: "POST",
         headers: { "Content-Type": "application/json", Accept: request.headers.get("Accept") ?? "text/event-stream", Authorization: `Bearer ${env.OPENROUTER_API_KEY}` },
         body: JSON.stringify(built.body),
+        // The key goes to this host only.
+        redirect: "manual",
         // When the page gives a request up (a thought that takes too long, Stop), the model stops too.
         signal: request.signal,
       });
     } catch {
       return reply(env, 502, "The shared free model could not be reached.");
     }
+    if (upstream.status >= 300 && upstream.status < 400) return reply(env, 502, "The shared free model could not be reached.");
     const headers = new Headers(cors(env));
     headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/json");
     headers.set("Cache-Control", "no-store");
