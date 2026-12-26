@@ -1,16 +1,25 @@
 # 데모 영상 녹화 대본
 
-Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순서대로 화면을 조작하고 내레이션을 읽는다. 목표 길이는 1분 52초다.
+Devpost 제출용 데모 영상(2분 미만)의 대본이다. 화면은 Claude 세션이 실제 사이트를 자동으로 조작해 찍고 자막까지 넣으므로, 참가자는 아래 "목소리 녹음"만 하면 된다. 목표 길이는 1분 50초 안팎이다. 직접 화면을 찍고 싶으면 "녹화 준비"부터 따른다.
 
 ## 제출 조건
 
-공식 Devpost 페이지는 자동 수집을 막아 원문을 확인하지 못했다. 아래는 외부 공고 두 곳(startupgrantsindia.com, internshala.com)이 적은 조건이다. 녹화 전에 Devpost의 Rules 탭 원문과 대조한다.
+2026-12-19에 사용자가 Devpost 규정 페이지와 개요 페이지에서 확인한 조건이다.
 
 - 길이: 2분 미만.
 - 업로드: YouTube에 공개(Public)로 올린다.
 - 내용: 브라우저에서 실제로 동작하는 모습을 보여 준다.
 - 내레이션: 참가자 본인이 영어로 설명한다(AI 음성 아님).
 - 제출물 언어: 영어.
+- 허락받지 않은 제3자 상표와 저작권 음악을 넣지 않는다.
+
+## 목소리 녹음
+
+1. 대본이 확정된 뒤에 녹음한다(확정되면 `docs/GOAL.md`의 `사용자:` 항목에 적는다). 조용한 방에서 휴대폰 녹음 앱을 켜고 아래 "내레이션 전문"의 일곱 문단을 차례로 읽는다. 보통 말하는 속도면 1분 40초쯤 걸린다.
+2. 문단 사이는 2초쯤 쉬고, 문장 사이는 짧게 쉰다. 쉬는 곳을 기준으로 화면을 맞추므로 문장 가운데에서는 길게 멈추지 않는다.
+3. 틀리면 그 문단을 처음부터 다시 읽는다. 틀린 부분을 지우기 어려우면 문단마다 따로 녹음해 `1.m4a`부터 `7.m4a`까지 이름을 붙인다.
+4. 파일을 이 리포가 있는 컴퓨터(`nvidia-spark`)의 `~/workspace/apv-private-notes/video/voice/`에 넣고 Claude 세션에 알린다. 세션이 화면과 합쳐 영상(mp4)과 영어 자막 파일(srt)을 만든다.
+5. 완성본을 보고 YouTube에 공개(Public)로 올린 뒤 주소를 Devpost 초안에 붙인다.
 
 ## 녹화 준비
 
@@ -41,10 +50,10 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 | 시간 | 화면에서 할 일 | 자막(편집 때 넣는다) | 내레이션(영어로 읽는다) |
 | - | - | - | - |
 | 0:00-0:13 | 창 1. 실행이 끝난 뒤의 화면으로 시작한다(셋째 장면과 한 번에 찍고 편집 때 이 부분을 맨 앞에 둔다). 넓게 열린 보고서에서 Wilcoxon 문장의 줄을 펼쳐 둔 채(보고서는 첫 문제 줄을 펼친 채 열린다. 다른 줄이면 접고 Wilcoxon 줄을 펼친다), 근거 `Methods: “A Pairwise Wilcox test …”`를 눌러 왼쪽 논문에 표시된 문장을 보여 주고, 이어서 `S3.R line 64: pairwise.t.test(…)`를 눌러 스크립트 64번째 줄 강조를 보여 준다. | `published paper, doi:10.1371/journal.pone.0326750 · Methods: pairwise Wilcoxon · script line 64: pairwise.t.test` | "This published paper says it compared its groups with Wilcoxon tests. Line sixty-four of the script its authors share runs t tests. Our agents found that." |
-| 0:13-0:25 | 창 2의 첫 탭(`/real-papers#p-values`)의 표. 첫 행의 `t (149) = 1.301, p= 0.044`와 `0.1953`을 가리킨다. | `Nuijten et al., 2016: 8 major psychology journals, 1985-2013` | "Printed numbers slip too: in eight psychology journals, half of the papers with significance tests had a p value that does not fit its test." |
-| 0:25-0:43 | 창 1의 실행 과정. 입력창에 `Does the attached code do what this paper says was done? List every difference, each with the file, the line number and the paper's sentence.`를 붙여 넣고 `Send`. 그래프에서 `Code Reader`와 `Methods Reader`가 함께 켜지는 것을 가리킨다. 대화 칸에는 두 방향의 대조 수(`N comparisons so far`)가 늘어난다. 기다리는 시간은 편집 때 빨리 감고 배속과 실제 걸린 초를 자막에 적는다. 답이 나오면 약 1초 뒤 보고서가 저절로 넓게 열린다. | `live run, sped up N× (took NN s) · nvidia/nemotron-3.5-super-vl:free` | "Here is the live run. One agent reads from the code to the paper, another from the paper to the code. Then a program, not the model, checks the quotations and line numbers." |
-| 0:43-1:01 | 창 2의 첫 탭에서 주소 끝을 `#code-test`로 바꿔 표를 보여 준다. `26 of 36`, `23 of 36`, `6 of 36` 행을 차례로 가리킨다. | `23 + 3 uncertain = 26 of 36 (95% interval 53-86%) · 6 false alarms on 36 steps that agree · 2026-12-26` | "In the scripts of twelve new papers we planted thirty-six contradictions. With a free model, our agents found twenty-three, marked three more as uncertain, and raised six false alarms. So an answer is a list of places to look." |
-| 1:01-1:25 | 창 2의 둘째 탭(`Real paper`를 눌러 둔 화면). 제안 질문 `Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049.`를 누른다. 동의 대화상자의 `replication-desk.pages.dev`와 `Request`의 문장을 가리키고 `No`. 그래프의 Replication Desk에 `You declined this call`이 뜬다. 같은 질문을 입력창에 붙여 넣어 다시 보내고 `Allow`. 노드에 `On its page: check_passage`가 뜨고 답이 나온다(약 4초). 답의 첫 줄 `Both sites get p = .0577 from this test result; the paper prints p = 0.049.`를 가리킨다. | `published paper, doi:10.3389/fpsyg.2025.1612768 · no key, no model: the agents follow fixed rules · Replication Desk's check is its own · Λ fits the printed p, so the F may be the misprint` | "With no key, fixed rules check printed numbers. Here, F and p do not fit. We can ask Replication Desk, another team's site. If I say no, it gets nothing. If I agree, it checks the sentence itself, and agrees." |
+| 0:13-0:25 | 창 2의 첫 탭(`/real-papers#p-values`)의 표. 첫 행의 `t (149) = 1.301, p= 0.044`와 `0.1953`을 가리킨다. | `Nuijten et al., 2016: 8 major psychology journals, 1985-2013 · table: our own check of 40 papers from 2025` | "Printed numbers slip too: in eight psychology journals, half of the papers with significance tests had a p value that does not fit its test." |
+| 0:25-0:43 | 창 1의 실행 과정. 입력창에 `Does the attached code do what this paper says was done? List every difference, each with the file, the line number and the paper's sentence.`를 붙여 넣고 `Send`. 그래프에서 `Code Reader`와 `Methods Reader`가 함께 켜지는 것을 가리킨다. 대화 칸에는 두 방향의 대조 수(`N comparisons so far`)가 늘어난다. 기다리는 시간은 편집 때 빨리 감고 배속과 실제 걸린 초를 자막에 적는다. 답이 나오면 약 1초 뒤 보고서가 저절로 넓게 열린다. | `Live run · nvidia/nemotron-3.5-super-vl:free · the visitor's own key, used only in this browser` (빨리 감는 동안 위쪽에 `sped up N× · took NN s`) | "Here is the live run. One agent reads from the code to the paper, another from the paper to the code. Then a program, not the model, checks the quotations and line numbers." |
+| 0:43-1:01 | 창 2의 첫 탭에서 주소 끝을 `#code-test`로 바꿔 표를 보여 준다. `26 of 36`, `23 of 36`, `6 of 36` 행을 차례로 가리킨다. | `23 stated + 3 uncertain = 26 of 36 (95% interval 53-86%) · 6 false alarms on 36 steps that agree · 2026-12-26` | "In the scripts of twelve new papers we planted thirty-six contradictions. With a free model, our agents found twenty-three, marked three more as uncertain, and raised six false alarms. So an answer is a list of places to look." |
+| 1:01-1:25 | 창 2의 둘째 탭(`Real paper`를 눌러 둔 화면). 제안 질문 `Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049.`를 누른다. 동의 대화상자의 `replication-desk.pages.dev`와 `Request`의 문장을 가리키고 `No`. 그래프의 Replication Desk에 `You declined this call`이 뜬다. 같은 질문을 입력창에 붙여 넣어 다시 보내고 `Allow`. 노드에 `On its page: check_passage`가 뜨고 답이 나온다(약 4초). 답의 첫 줄 `Both sites get p = .0577 from this test result; the paper prints p = 0.049.`를 가리킨다. | `Published paper, doi:10.3389/fpsyg.2025.1612768 · no key, no model: fixed rules · Replication Desk's check is its own` | "With no key, fixed rules check printed numbers. Here, F and p do not fit. We can ask Replication Desk, another team's site. If I say no, it gets nothing. If I agree, it checks the sentence itself, and agrees." |
 | 1:25-1:39 | 창 2의 셋째 탭(`Reviewer Desk`). 제목 위에 적힌 `https://apv-methods-critic.pages.dev`를 가리키고 `Ask the verifier`를 누른다. 동의 대화상자에 `Allow`. 답의 `p = 0.1953`과 `What ran in this browser`의 세 단계를 커서로 짚는다. | `published p = .044, recomputed .195 (doi:10.1186/s40359-025-03823-5) · the specification's reference runtime · scripted model` | "It works the other way too. Reviewer Desk, our page on another origin, loads our network after I agree and rechecks a published p value." |
 | 1:39-1:52 | 창 1로 돌아간다. 펼쳐 둔 Wilcoxon 줄의 `Copy a question for the authors`를 누른다(`Copied`로 바뀐다). 입력창에 붙여 넣어 질문 전체를 보여 주고 보내지는 않는다. 끝의 `Do the paper and the code describe the same step here?`를 가리킨다. | `agentic-paper-verifier.pages.dev` | "And this is a question, not an accusation: one click copies it for the authors. Try it at agentic-paper-verifier.pages.dev." |
 
@@ -95,6 +104,7 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 ## 녹화 뒤 확인
 
 - 길이가 2분 미만인지 확인한다(YouTube 업로드 화면에 표시된다).
+- 공개 승인을 받지 않은 보고서 줄이 읽히지 않는지 확인한다(자동 촬영은 흐리게 찍는다).
 - 화면에 API 키, 개인 이메일, 브라우저 북마크가 보이지 않는지 확인한다.
 - 둘째 의견의 답이 `Both sites get p = .0577`로 시작하고 This page가 Λ를 말하는지, (키 없이 찍었으면) 예제 논문 보고서가 반박 5를 보이는지 확인한다(내레이션과 맞는지).
 - 빨리 감은 구간의 자막에 배속과 실제 걸린 초가 적혀 있고, 화면의 답이 내레이션(64번째 줄, t 검정)과 맞는지 확인한다.
