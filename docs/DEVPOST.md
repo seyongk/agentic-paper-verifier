@@ -10,7 +10,7 @@ Devpost에서 "Create project"로 제출물을 만드는 사람이 각 칸에 �
 - 트랙: 규정에 트랙이나 부문이 없다(상은 1·2·3등과 직원상).
 - 코드 링크: 사용자가 2026-12-21 공개·MIT를 정했고 Try it out에 리포 주소를 넣었다. 제출 전에 리포가 실제로 공개로 바뀌었는지 확인한다(비공개면 그 링크는 심사위원에게 404다).
 - 영상 링크: `docs/DEMO.md`대로 녹화해 YouTube에 공개로 올린 뒤 넣는다.
-- 실제 모델 확인: 2026-12-21 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 공개 사이트에서 예제 논문을 끝까지 돌린 결과를 성과와 What it does에 적었다(`docs/GOAL.md` 진행 상태의 "실제 모델 완주"). Otari 키는 잔액 $0.00이라 쓰지 못했다. 실제 공개 논문은 한 편을 한 절 질문으로 돌렸다.
+- 실제 모델 확인: 본문의 실제 모델 실행은 모두 공개 사이트에서 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 했다. 12편 시험은 `docs/eval/code-vs-methods-v2.md`, Wilcoxon 논문 3회 실행은 `docs/eval/recorded-run.md`의 규칙으로 돌렸다. Otari 키는 잔액 $0.00이라 쓰지 못했다.
 
 ## Project name
 
@@ -20,10 +20,10 @@ Paper & Pipeline Verifier
 
 ## Elevator pitch
 
-200자 제한 안이다(공백 포함 193자).
+200자 제한 안이다(공백 포함 196자).
 
 ```text
-Browser agents check a paper against its own numbers and code. In one, they found a script running t tests where the Methods say Wilcoxon. Separate rules recompute printed p values with no key.
+A paper says Wilcoxon; its shared script runs t tests. Browser agents check a paper against its own code and numbers, name the line, and ask before they contact an outside agent, tool or database.
 ```
 
 ## About the project
@@ -31,72 +31,64 @@ Browser agents check a paper against its own numbers and code. In one, they foun
 Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣는다.
 
 ```markdown
-## In short
+A paper says its groups were compared with pairwise Wilcoxon tests. The R script its authors share runs pairwise t tests, on line 64. Paper & Pipeline Verifier is a website whose agents find such differences: they read a paper next to its analysis code and answer with the code line and the sentence it contradicts. [See this case](https://agentic-paper-verifier.pages.dev/real-papers#code).
 
-A published paper says its groups were compared with pairwise Wilcoxon tests. The R script its authors share calls `pairwise.t.test`, on lines 64 and 76. On the public site, our agents found that and named the lines; we checked them.
-
-- **What agents add:** a statistics checker stops at the numbers. With your own model key, our agents also read the analysis code and ask whether it did what the Methods section says. [This case, with its DOI and script](https://agentic-paper-verifier.pages.dev/real-papers#code). On 12 papers taken after we froze the agents, they found 26 of 36 differences planted in the code, [with 6 false alarms on 36 steps that agree](https://agentic-paper-verifier.pages.dev/real-papers#code-test).
-- **What works with no key:** fixed rules recompute printed statistics. One 2025 paper prints t(149) = 1.301 with p = .044; that statistic gives p = .195. In 40 papers we had not used to build the rules, 11 of 75 recomputed results do not match their own p value. [Every one is listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that reruns it.
-- **Why agentic websites:** a reviewer's manuscript is confidential. Here the agents, a partner site's included, run in the reviewer's own browser with the model the reviewer chose, and a partner is contacted only after the reviewer agrees. The chosen model provider does receive the text.
-- **Try it with no key:** press "Real paper" to check three paragraphs of one of those papers (CC BY 4.0). Press "Sample" to see the full agent workflow on a fictional paper with planted errors, with the model's part replayed.
-- **Other sites can call it:** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
-
-## Inspiration
-
-In eight major psychology journals from 1985 to 2013, half of the papers that used significance tests printed at least one p value that does not match its test statistic (Nuijten et al., 2016). Tools such as statcheck find these, but they cannot ask whether the analysis code did what the paper says. We wanted agents that check both, show their evidence, and can be used by other sites.
+It is for reviewers, editors and readers who want a paper's code and numbers checked before they trust a result.
 
 ## What it does
 
-It is for reviewers, editors and readers who want a paper's arithmetic and code checked before they trust a result.
+- **Code against Methods, with a model you choose.** Attach the scripts and ask. One agent reads from the code to the paper while another reads from the paper to the code. Then a program, not the model, checks every quotation and line number against the files, joins the two readings and writes the list. Where the two contradict each other, the point is normally marked uncertain.
+- **Printed statistics, with no key.** Fixed rules recompute p values from t, F, r, z and chi-square tests, check odds and hazard ratios against their confidence intervals, test means with GRIM, and check percentages. Paste text, open a PDF, or open an open-access paper by its DOI.
+- **Evidence you can click.** A citation scrolls the paper to that section or code line. If the quoted words are not at or next to that place, the page marks it "quote not found".
+- **A question, not an accusation.** In the keyless check, a p value that does not fit its statistic comes with a neutral question you can copy to the authors.
 
-- **Agents divide the work.** A lead agent delegates to Claim Extractor, Evidence & Code Verifier and Synthesis, which writes one verdict per claim. You watch them on a live graph and log.
-- **It recomputes the statistics.** p values from t, F, r, z and chi-square tests, odds and hazard ratios against their confidence intervals, means by GRIM, percentages, and, through our MCP server on another origin, effect sizes. It also looks up the paper's public record, retractions included.
-- **It says what a mismatch means.** In the keyless check, a p value that does not fit its statistic gets the full recomputation, usually a plain sentence, and a neutral question you can copy to the authors.
-- **You can follow the evidence.** Click a citation and the paper scrolls to that section or code line. On the sample paper, line 16 of the script runs a one-tailed test while the Methods section says two-tailed. If a model quotes a passage that is not where it says, the page marks it "quote not found".
-- **It works on your papers.** Paste text, open a PDF, or open an open-access paper from PubMed Central by DOI. "Check a list of papers" checks up to 20 and exports a CSV.
-- **It asks first.** The lead can consult Methods Critic, a second agent website we built. Its network, like every other site an agent contacts, loads only after you agree.
+Try it without a key: "Real paper" checks three paragraphs of a published paper, and "Sample" shows the agents at work on a fictional paper, with the model's part scripted.
+
+## Does it work?
+
+- **Differences we planted.** We froze the agents, committed the rules, and took 12 papers by screening candidates in the order of a public random number. The test report lists where we departed from the rules. AI sessions that had not seen our prompts planted 36 contradictions in their scripts. On the public site a free model found 26 of 36, 3 of them marked as uncertain (72%, 95% interval 53-86%, widened because a paper has several). Our scoring program counted 6 false alarms on 36 steps that agree. Every answer came within two minutes, though in two of the 12 one reader was cut short.
+- **The Wilcoxon paper.** We picked it because another model's review of 13 papers suggested a difference there, and the agents were developed on it, among others. On 26 December 2026 we asked the public site one general question three times. All three answers named the t tests, and a natural logarithm where the text says base 10, in 43 to 93 seconds.
+- **Printed p values.** In 40 papers drawn at random from a search of four journals, none of them used to build the rules, 11 of 75 recomputed results do not match their own p value, all in 4 papers. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. statcheck, the standard tool, flags 7 of the 11, and 19 more in a paper that names a correction for multiple tests, which our rules leave to the reader. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers) with a link that opens the paper to run the check again.
+- **Ratios, which statcheck does not check.** In 44 of 60 other medical papers our rule read 468 ratios: 448 fit their confidence interval, 17 are left to the reader and 3 lie outside it. We moved one of the 17 there after seeing the run.
+
+[Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test).
+
+## Why an agentic website
+
+- **The agents run in the reader's browser,** on the model the reader chose. With your own key the paper goes straight to that model's provider, not through a server of ours, so with a confidential manuscript the provider must be one you may use.
+- **It asks before it contacts an outside agent, tool or database.** The agents can consult Methods Critic, a second agent website we built, look the paper up on OpenAlex, or call our effect size MCP server. Nothing is sent to any of them until you agree.
+- **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a p value with our published tool.
 
 ## How we built it
 
-- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3 and passes the specification's Stage 1 conformance check at its public URL. The manifest, network definition and tool bundle are public JSON and JavaScript that any origin can read.
+- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3 and passes the specification's Stage 1 conformance check at its public URL. Its manifest, network definition and tool bundle are public files that any origin can read.
 - **Our own TypeScript browser runtime.** It validates a network before any model call, limits depth, steps and remote calls, sends peers no credentials, and keeps private context from other networks unless a rule names the field.
-- **Sandboxed code from other sites.** A tool bundle is checked against its published integrity digest, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and code generation.
-- **Almost no server.** React, Vite and React Flow on Cloudflare Pages. The only server code is the stateless MCP server, a Cloudflare Worker.
+- **Sandboxed code from other sites.** A site's tool bundle is checked against its digest when it publishes one, then runs in its own Web Worker, where a Content-Security-Policy blocks network access and string evaluation.
+- **Almost no server.** React, Vite and React Flow on Cloudflare Pages. Server code is two small Cloudflare Workers: the stateless MCP server and an optional relay for a shared free model, now switched off.
 
 ## Challenges we ran into
 
+- **Our first code comparison failed.** On 2 of 2 papers it gave no answer within 9 minutes. We rebuilt it as two parallel readers and a checking program, wrote new rules for the test and drew new papers.
 - **Running a stranger's code.** Our first sandbox shared one worker between sites, so one site's code could change another's verdicts. Each bundle now gets its own.
-- **Working with sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 2026-12-20, 195 of the 198 listed sites served a readable manifest and it accepted 193; the specification's own checker fails the other two.
-- **Our first test of the code comparison failed.** On 2026-12-22 the agents gave no answer within 9 minutes on 2 of 2 papers, and we stopped. We rebuilt it: two readers now work at the same time, one from the code to the paper and one back, and a program, not the model, numbers the lines, checks every quotation against the files and writes the list. Then we wrote new rules and drew new papers.
-- **Saying which number is wrong.** A recomputed p shows that printed numbers disagree, not which one is the typo. Where a sentence also prints the Wilks' Λ behind an F, the check uses it to point to the likely misprint; otherwise it leaves that to the reader.
-
-## Accomplishments that we're proud of
-
-- **A test on papers we had not seen.** We drew 40 papers at random (seed 20261221) from the first 200 PubMed Central hits for 2025 papers mentioning a t test or ANOVA in four journals, and froze the counting rules first (commit 814e7e2). We then read every mismatch in its paper. Of the 11, recomputing moves 3 across .05: a study result, t(149) above; a study result whose F is probably the misprint, so its significance likely stands; and a model-fit test. The other 8 stay on the same side of .05, and 3 of those are regression steps whose p fits a different test, of the change between models.
-- **A comparison with statcheck.** statcheck 1.6.1 flags 7 of the 11. The other 4 are written χ², which it does not read. It flags 19 more, all in the paper with t(149), which names a Bonferroni correction. A correction makes p larger, so it can explain those 19 and our rules leave them to the reader; it cannot explain t(149), whose printed p is smaller than the recomputed one.
-- **A second test, on ratios, which statcheck does not check.** We fixed the interval rule on 50 medical papers, then drew 60 others. Of 468 ratios, 448 fit their interval, 17 are left to the reader and 3 lie outside it. We read those 3: in one, the paper's own table prints a different limit; the other two look like intervals of the log ratio, and after this run we taught the rule to say so.
-- **Code against Methods, measured.** We froze the agents and committed the rules. A public random number (drand) then put 287 open-access papers in order, and we took the first 12 that passed our screening: scripts shared on OSF, and at least six steps where paper and script clearly agree. AI sessions that had not seen our prompts planted three contradictions in each paper's code; a model from another developer checked them. The public site got each paper once, on 2026-12-26, with a free model: 12 of 12 answered, in 40 to 112 seconds; 26 of 36 planted differences found (72%, 95% interval 53-86%); 6 false alarms on 36 steps where paper and code agree; and no printed quotation or line number that is not in the files, because a program checks each one. Of 30 other claims it stated without a doubt (a step differs, or the paper leaves it out), two judge models both confirmed 17. [The table and its limits](https://agentic-paper-verifier.pages.dev/real-papers#code-test).
-- **Code against Methods on a published paper.** We gave the public site [an open-access paper](https://doi.org/10.1371/journal.pone.0326750) and the R script its authors share (the same file is the journal's S1 File), and asked whether the script does what the statistics section says. A free model answered in 160 seconds. Three of the differences it named, each with line numbers: The text says pairwise Wilcoxon tests; the script runs pairwise t tests. The text says log base 10 for the plots; the script takes the natural log. The text says square roots for the plots; the script uses them only in tests. We checked each line. This shows the two differ, not which is right or that a result would change. [See the table](https://agentic-paper-verifier.pages.dev/real-papers#code).
-- **A live model, end to end.** On 2026-12-21 a free model (NVIDIA Nemotron 3.5 Super through OpenRouter) ran all four agents on the sample paper on the public site and found all five planted problems. It was one run, took 265 seconds, and also supported two claims it should have left open.
+- **Sites we did not write.** Our validator first rejected 10 of the sites listed in the specification's repository. On 2026-12-20 it accepted 193 of the 195 that served a readable manifest; the specification's own checker fails the other two.
 
 ## Limits
 
-- The 72% is for planted differences, which are probably easier to find than real ones, with one free model and one run per paper, on papers that describe their analysis clearly (6 of 18 had too few steps to match). No person labelled the results, and we ran no other method for comparison. An answer is a list of places to look at, not a verdict.
-- We chose the published paper in the first example after another model's review of 13 suggested a difference there. That was one run of an earlier version, with a question about that section only.
-- On the sample paper the model's part is a scripted replay, as is Methods Critic's answer; the page labels both. Reviewer Desk is ours and its model is a script: no other team's site calls our network yet.
-- The rules read standard reporting formats only: in 29 of the 40 papers they recomputed nothing, mostly because the text prints no t, F or χ² test. They do not read tables. Results in papers that name a multiple-comparison correction are left to the reader (19 in the 40).
-- The Wilks' Λ check was added after we saw that paper. It changes no count.
-- We ran the conformance check without a model key, so its one step that calls a real model (P2) reported INFO. The end-to-end live run described above used OpenRouter; we have not reported one through the other providers.
+- An answer is a list of places to look at, not a verdict. Besides the planted changes, the answers made 30 other definite claims that a step differs or is missing from the paper; two judge models, neither independent of how the test was prepared, both confirmed 17. No person has checked any of them.
+- Planted differences are probably easier to find than real ones. The test had one free model, one run per paper, papers that describe their analysis clearly, no human labels and no other method for comparison.
+- A difference does not say which side is right, or that a result would change.
+- The keyless rules read standard reporting formats in sentences and do not parse tables: in 29 of the 40 papers they found nothing to recompute.
+- On the sample paper the model's part is scripted, Methods Critic's answer included, and so is Reviewer Desk's model; the pages label them. We know of no other team's site that calls our network yet.
+- Our live runs used OpenRouter. The other providers are supported, but we have not reported a full run on them.
 
 ## What we learned
 
-The hard part of an open agentic web is the boundary between sites: what may cross it (a question, a filtered slice of private context, a sandboxed bundle) and what never does (the visitor's key, cookies, the page itself). Building those rules into the runtime, and showing them on screen, mattered more than any prompt.
+The hard part of an open agentic web is the boundary between sites: what may cross it (a question, a filtered slice of private context, a sandboxed bundle) and what another agent site never gets (the visitor's key, cookies, the page itself). Building those rules into the runtime, and showing them on screen, mattered more than any prompt.
 
 ## What's next for Paper & Pipeline Verifier
 
-- Real, unplanted differences between code and Methods, checked by people, and the same test for other models and for one long prompt.
-- Analysis code fetched from a paper's repository, so no files need attaching by hand.
-- More checks: degrees of freedom against sample sizes, and χ² recomputed from printed counts.
+- Real differences between code and Methods, checked by people, and the same test for other models and for one long prompt.
+- Scripts fetched from a paper's repository, so no files need attaching by hand.
 ```
 
 ## Built with
@@ -104,7 +96,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 Devpost의 Built with 칸에 하나씩 넣는다.
 
 ```text
-typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openai, anthropic, gemini, openrouter
+typescript, react, vite, tailwindcss, react-flow, pdf.js, model-context-protocol, web-workers, subresource-integrity, content-security-policy, cloudflare-pages, cloudflare-workers, openalex, otari, openrouter
 ```
 
 ## Try it out
