@@ -26,8 +26,8 @@ A Verification Lead plans the check and delegates to four agents:
 | Synthesis | Weighs the evidence and publishes a claim-by-claim report on the page |
 
 How well the Code Checker works was measured once, on 12 papers taken after the system was frozen:
-with a free model it answered on all 12 in under two minutes, found 26 of 36 differences planted in
-the code, 3 of them marked as uncertain (72%, 95% interval 53-86%), and flagged 6 of 36 steps where paper and code agree. Rules,
+with a free model it answered on all 12 in under two minutes, found 23 of 36 differences planted in
+the code and marked 3 more as uncertain (together 72%, 95% interval 53-86%), and flagged 6 of 36 steps where paper and code agree. Rules,
 result and limits: [`docs/eval/code-vs-methods-v2.md`](docs/eval/code-vs-methods-v2.md).
 
 When a claim rests on an effect size or on statistical power, the Verifier hands it to an
