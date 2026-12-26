@@ -31,7 +31,7 @@ const STROKE: Record<Status, string> = { idle: "var(--line)", active: "var(--acc
 
 const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
   const Icon = ICONS[data.icon];
-  const { status, calls, preview } = data.state;
+  const { status, calls, preview, declined } = data.state;
   const external = data.kind === "network" || data.kind === "mcp" || data.kind === "slot";
   const tool = data.kind === "tool";
   const tone = TONE[data.tone];
@@ -55,9 +55,9 @@ const ApvNode = memo(function ApvNode({ data }: NodeProps<GraphNode>) {
         <span className="min-w-0 flex-1 text-[12.5px] leading-tight font-semibold">{data.label}</span>
         {status === "active" && <span className={cx("size-2 rounded-full", tone.dot)} aria-label="working" />}
         {status === "done" && <Check className={cx("size-3.5", tone.text)} aria-label="done" />}
-        {status === "failed" && <X className="size-3.5 text-warn" aria-label="stopped" />}
+        {status === "failed" && <X className="size-3.5 text-warn" aria-label={declined ? "declined" : "stopped"} />}
       </div>
-      <div className={cx("mt-0.5 text-[11px] leading-snug", tool ? "truncate" : "line-clamp-2", external ? "text-peer" : "text-muted")}>{data.sub}</div>
+      <div className={cx("mt-0.5 text-[11px] leading-snug", tool ? "truncate" : "line-clamp-2", declined ? "text-warn" : external ? "text-peer" : "text-muted")}>{declined ? "You declined this call" : data.sub}</div>
       {data.host && (
         <div className="truncate font-mono text-[10.5px] text-peer" title={data.host}>
           {data.host}

@@ -58,6 +58,8 @@ export interface NodeState {
   calls: number;
   active: number;
   preview: string;
+  /** The visitor refused the last call to it, or every one of the last calls that overlapped. */
+  declined?: boolean;
 }
 
 export interface EdgeState {
@@ -77,7 +79,11 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
   const nodes = new Map<string, NodeState>();
   const edges = new Map<string, EdgeState>();
   const dynamicNodes = new Map<string, { label: string; origin: string; kind: "network" | "mcp" }>();
-  const calls = new Map<string, { edge: string; target: string | null }>();
+  // The model provider makes the call ids, so one may come back in another invocation or for another tool.
+  const callKey = (e: { ref: InvocationRef; callId: string; tool: string }) => JSON.stringify([e.ref.invocationId, e.callId, e.tool]);
+  const calls = new Map<string, { edge: string; to: string; target: string | null }>();
+  // The calls to a node that overlap in time: how many are open, and whether one was not refused.
+  const overlapping = new Map<string, { open: number; allowed: boolean }>();
 
   const node = (key: string) => {
     let n = nodes.get(key);
@@ -94,6 +100,11 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
 
   for (const e of events) {
     switch (e.type) {
+      case "run.started":
+        // Calls that a stopped run left open do not overlap with this run's.
+        calls.clear();
+        overlapping.clear();
+        break;
       case "agent.started": {
         const key = keyOfRef(e.ref);
         if (!isMain(e.ref) && !dynamicNodes.has(key)) dynamicNodes.set(key, { label: humanize(e.ref.network), origin: e.ref.networkOrigin, kind: "network" });
@@ -150,18 +161,22 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
         ed.count++;
         ed.active++;
         ed.status = "active";
+        const group = overlapping.get(to);
+        if (group?.open) group.open++;
+        else overlapping.set(to, { open: 1, allowed: false });
+        if (nodes.get(to)?.declined) Object.assign(node(to), { status: "idle", declined: false });
         if (toolNode) {
           const n = node(to);
           n.calls++;
           n.active++;
           n.status = "active";
         }
-        calls.set(e.callId, { edge: key, target: toolNode ? to : null });
+        calls.set(callKey(e), { edge: key, to, target: toolNode ? to : null });
         break;
       }
       case "tool.completed":
       case "tool.failed": {
-        const c = calls.get(e.callId);
+        const c = calls.get(callKey(e));
         if (!c) break;
         const ed = edge(c.edge);
         ed.active = Math.max(0, ed.active - 1);
@@ -172,6 +187,13 @@ export function deriveTrace(events: readonly RuntimeEvent[], main: LoadedNetwork
           n.active = Math.max(0, n.active - 1);
           n.status = failed ? "failed" : n.active > 0 ? "active" : "done";
         }
+        // A refused partner never starts, so its node has no event of its own.
+        const group = overlapping.get(c.to)!;
+        group.open = Math.max(0, group.open - 1);
+        if (e.type !== "tool.failed" || e.error.code !== "consent_declined") {
+          group.allowed = true;
+          if (nodes.get(c.to)?.declined) node(c.to).declined = false;
+        } else if (!group.open && !group.allowed) Object.assign(node(c.to), { status: "failed", declined: true });
         break;
       }
       case "run.completed":
