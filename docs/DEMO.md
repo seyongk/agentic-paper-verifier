@@ -90,7 +90,7 @@ Devpost 제출용 데모 영상(2분 미만)을 녹화하는 사람이 이 순�
 
 실제 모델 실행 기록의 재생이 사이트에 공개되면(`docs/GOAL.md`의 `사용자:` 항목) 키 없이도 `/?example=code`에서 창 1의 세 장면을 찍을 수 있다(실행 약 11초). 자막에 "recorded live run, replayed 4× faster"를 단다.
 
-시간이 남으면 넣을 수 있는 장면: `Real paper`에서 `Verify the key claims of this paper.`(동의 두 번, 약 5초, "2 numbers disagree"). `https://agentic-paper-verifier.pages.dev/?spec-checks`(여는 즉시 규격 검사 8개가 대역 사이트를 상대로 돈다). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
+시간이 남으면 넣을 수 있는 장면: `Real paper`에서 `Verify the key claims of this paper.`(동의 두 번, 약 5초, 빨강 배지 "1 with numbers that disagree"). `https://agentic-paper-verifier.pages.dev/?spec-checks`(여는 즉시 규격 검사 8개가 대역 사이트를 상대로 돈다). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
 
 ## 녹화 뒤 확인
 

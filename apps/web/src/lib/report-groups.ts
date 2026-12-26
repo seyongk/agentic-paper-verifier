@@ -19,9 +19,36 @@ export function groupVerdicts(verdicts: readonly Verdict[]): Verdict[][] {
   return [...groups.values()];
 }
 
+/** A mismatch that leaves significance as printed: less urgent than the others, which red is kept for. */
+const minor = (v: Verdict) => v.status === "contradicted" && keepsSignificance(plainMeaning(v));
+
+/** A verdict that names the numbers it checks (`checks`) is about whether they agree with each other,
+ *  not about the sentence's conclusion: "Gender did not differ, χ2(1) = 2.47, p = .125" can hold
+ *  while its printed χ2 and p disagree. Its status is shown in those words. */
+export function statusLabel(v: Pick<Verdict, "status" | "checks">): string {
+  if (v.checks && v.status === "contradicted") return "numbers disagree";
+  if (v.checks && v.status === "supported") return "numbers agree";
+  return v.status;
+}
+
+export type StatusTone = "ok" | "bad" | "warn" | "muted";
+const TONE: Record<ReportStatus, StatusTone> = { contradicted: "bad", inconclusive: "warn", unverifiable: "muted", supported: "ok" };
+export const statusTone = (v: Verdict): StatusTone => (minor(v) ? "warn" : TONE[v.status]);
+
 const RANK: Record<ReportStatus, number> = { contradicted: 0, inconclusive: 2, unverifiable: 3, supported: 4 };
-/** How early a reader should see a verdict; a mismatch that leaves significance as printed comes after the others. */
-const rank = (v: Verdict) => (v.status === "contradicted" && keepsSignificance(plainMeaning(v)) ? 1 : RANK[v.status]);
+/** How early a reader should see a verdict. */
+const rank = (v: Verdict) => (minor(v) ? 1 : RANK[v.status]);
+
+/** How many verdicts there are of each kind, in the order and the colors of the rows. */
+export function statusCounts(verdicts: readonly Verdict[]): { label: string; tone: StatusTone; n: number }[] {
+  const counts = new Map<string, { label: string; tone: StatusTone; n: number }>();
+  for (const v of [...verdicts].sort((a, b) => rank(a) - rank(b))) {
+    const label = `${statusLabel(v)}${minor(v) ? ", significance unchanged" : ""}`;
+    const c = counts.get(label) ?? { label, tone: statusTone(v), n: 0 };
+    counts.set(label, { ...c, n: c.n + 1 });
+  }
+  return [...counts.values()];
+}
 
 /** The groups, and the verdicts in each, with problems before what holds and otherwise in the order
  *  given; `first` is the verdict to show opened, null when every verdict is supported. */
