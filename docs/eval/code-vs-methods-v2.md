@@ -168,3 +168,12 @@ What the scoring counts:
 - The program counts 28 of 36. Two of them we had written off before the runs, because their main line is in the file the page leaves out; the same change was also made in the attached files, which we had missed. We keep to the committed rule and count both as not found: 26.
 - As a check on the program, the two judge models read each answer and said for all 72 places whether it reports a difference there. They did not know the program's counts, but their question showed which places had been changed. On the planted changes both agree with the program except for one of the two written off, where they differ; read this way, 27 of 36 are reported. On the 36 agreeing places both see 3 false alarms: 2 of the program's 6, and 1 that it missed. The table has the program's counts.
 - For 4 of the 11 places that allowed no change, only the number was stored and not the reason.
+
+## A person's reading of the 30 other claims: planned, not done
+
+Committed on 2026-12-26; as far as we know, no person had read these claims by then. `scripts/eval/claims-sheet.mjs` writes all 30 on one page, with the paper's text and the authors' unchanged scripts beside each, and with the definitions the judges had. The judges' answers are not on the page.
+
+- Who: the entrant, who is not independent of this project. We will say so with the number.
+- What is read: the text and the scripts for every claim, and before any claim is confirmed also the tables, figures, notes and supplements of the published paper. The judges did not see those, so the two counts do not rest on the same evidence.
+- What is reported: how many of the 21 "differs" and of the 9 "not in the paper" are confirmed, false and unclear, whatever they are, beside the 17 of 30 that both judges confirm. A claim that is not answered counts as not confirmed.
+- What stays private until it is cleared: which paper a claim is about.
