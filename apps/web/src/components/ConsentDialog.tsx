@@ -1,4 +1,4 @@
-import { useEffect, useRef } from "react";
+import { useEffect, useRef, type MouseEvent } from "react";
 import { Globe2, Network, Plug, ShieldAlert } from "lucide-react";
 import type { ConsentKind } from "@apv/core";
 import { runsOn, shortPurpose } from "../lib/consent-text.ts";
@@ -27,6 +27,7 @@ const SELF_AS_PEER: (typeof COPY)[ConsentKind] = { title: "Load this site's agen
  */
 export function ConsentDialog({ session }: { session: Session }) {
   const ref = useRef<HTMLDialogElement>(null);
+  const title = useRef<HTMLHeadingElement>(null);
   const current = session.consents[0];
 
   useEffect(() => {
@@ -34,6 +35,9 @@ export function ConsentDialog({ session }: { session: Session }) {
     if (!d) return;
     if (current && !d.open) d.showModal();
     if (!current && d.open) d.close();
+    // Requests can queue, and the next one takes the same place: start each at its title, not on
+    // a button, so that a key pressed for the last one does not answer this one unread.
+    title.current?.focus();
   }, [current]);
 
   if (!current) return <dialog ref={ref} className="hidden" />;
@@ -47,6 +51,10 @@ export function ConsentDialog({ session }: { session: Session }) {
   const detail = typeof sent === "string" ? rest : request.detail;
   const told = (text: string) => text.replace("{runs}", runsOn(session.runMode));
   const answer = (approved: boolean, scope: "once" | "session" = "once") => session.answerConsent(request.id, { approved, scope });
+  // The second click of a double click lands on the next request.
+  const onClick = (...decision: Parameters<typeof answer>) => (e: MouseEvent) => {
+    if (e.detail < 2) answer(...decision);
+  };
 
   return (
     <dialog
@@ -64,7 +72,7 @@ export function ConsentDialog({ session }: { session: Session }) {
             <Icon className="size-5" aria-hidden />
           </span>
           <div className="min-w-0">
-            <h2 id="apv-consent-title" className="text-[0.9375rem] leading-5 font-semibold">
+            <h2 ref={title} id="apv-consent-title" tabIndex={-1} className="text-[0.9375rem] leading-5 font-semibold outline-none!">
               {copy.title}
             </h2>
             <p className="mt-1 text-[0.78125rem] leading-[1.125rem] text-muted">
@@ -92,9 +100,9 @@ export function ConsentDialog({ session }: { session: Session }) {
         </div>
       </div>
       <div className="flex flex-wrap justify-end gap-2 border-t border-line px-5 py-3">
-        <Button onClick={() => answer(false)}>No</Button>
-        {request.kind !== "action_confirm" && <Button onClick={() => answer(true, "session")}>Allow this site for this visit</Button>}
-        <Button variant="primary" onClick={() => answer(true)} autoFocus>
+        <Button onClick={onClick(false)}>No</Button>
+        {request.kind !== "action_confirm" && <Button onClick={onClick(true, "session")}>Allow this site for this visit</Button>}
+        <Button variant="primary" onClick={onClick(true)}>
           {request.kind === "action_confirm" ? "Allow" : "Allow once"}
         </Button>
       </div>
