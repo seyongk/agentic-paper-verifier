@@ -131,13 +131,19 @@ function coverage(paper: PaperDocument, all: Claim[], findings: Finding[]): { ch
   return { checked, total, unchecked: names.length > 4 ? [...names.slice(0, 3), `${names.length - 3} other sections`] : names };
 }
 
-/** "It checked 40 of the 57 numbers it found; the other 17, in “Results” and “Discussion”, were not checked." or "". */
-function coverageSentence(cov: ReturnType<typeof coverage>, subject: "I" | "It"): string {
+/**
+ * "It checked 40 of the 57 numbers it found; the other 17, in “Results” and “Discussion”, were not checked." or "".
+ * `failed`: the rest is exactly the numbers whose check could not run (allFailed), with their ids where the text does not list them already.
+ */
+function coverageSentence(cov: ReturnType<typeof coverage>, subject: "I" | "It", failed?: { ids: string }): string {
   if (cov.total <= cov.checked) return "";
   const rest = cov.total - cov.checked;
   const where = cov.unchecked.length ? `, in ${new Intl.ListFormat("en", { type: "conjunction" }).format(cov.unchecked)},` : "";
-  return `${subject} checked ${cov.checked} of the ${cov.total} numbers ${subject === "I" ? "I" : "it"} found; the other ${rest}${where} ${rest === 1 ? "was" : "were"} not checked.`;
+  return `${subject} checked ${cov.checked} of the ${cov.total} numbers ${subject === "I" ? "I" : "it"} found; the other ${rest}${where} ${rest === 1 ? "was" : "were"} not checked${failed ? ` because ${rest === 1 ? "the check" : "their checks"} could not run${failed.ids && ` (${failed.ids})`}` : ""}.`;
 }
+
+/** Are the numbers left unchecked exactly those whose check could not run? Then one sentence says both. */
+const allFailed = (cov: ReturnType<typeof coverage>, failed: number) => failed > 0 && cov.total - cov.checked === failed;
 
 /** What the rules did with the attached code, for the lead's answer. */
 function codeLine(paper: PaperDocument, findings: Finding[]): string {
@@ -191,15 +197,17 @@ export function ruleLead(req: ModelRequest, paper: PaperDocument): ScriptedTurn 
   const [agree, consistent] = split(by("supported"));
   const failed = findings.filter((f) => f.rationale.startsWith(CHECK_FAILED)).map((f) => f.claim_id);
   const count = (ids: string[], one: string, many: string) => (ids.length ? `${ids.length} ${ids.length === 1 ? one : many} (${idList(ids)}).` : "");
+  const cov = coverage(paper, claims ?? [], findings);
+  const oneSentence = allFailed(cov, failed.length);
   const parts = [
     `I ran the rule-based check, with no model, on “${paper.title}” and checked ${plural(findings.length - failed.length - by("unverifiable").length, "item")}.`,
-    coverageSentence(coverage(paper, claims ?? [], findings), "I"),
+    coverageSentence(cov, "I", oneSentence ? { ids: idList(failed) } : undefined),
     count(disagree, "has printed numbers that disagree with each other", "have printed numbers that disagree with each other"),
     contradicted.length ? count(contradicted, "is contradicted", "are contradicted") : disagree.length || failed.length ? "" : "None is contradicted.",
     count(agree, "has printed numbers that agree", "have printed numbers that agree"),
     count(consistent, "is consistent", "are consistent"),
     count(by("inconclusive").filter((x) => !failed.includes(x) && x !== REFERENCES_ID), "needs a reader's judgement", "need a reader's judgement"),
-    count(failed, "check could not run", "checks could not run"),
+    oneSentence ? "" : count(failed, "check could not run", "checks could not run"),
     findings.find((f) => f.claim_id === REFERENCES_ID)?.headline ?? "",
     count(by("unverifiable"), "could not be checked", "could not be checked"),
     published.startsWith(NOT_PUBLISHED) ? published : published.startsWith("Error") ? `${NOT_PUBLISHED} ${published}` : "The report with each recomputation is on the page.",
@@ -1050,6 +1058,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         : "No recomputed number contradicts what the paper reports.";
   const openLine = open.length ? `${plural(open.length, lead.length ? "other number" : "number")} could not be settled by the rules and ${open.length === 1 ? "is" : "are"} left to the reader (${list(open)}).` : "";
   const cov = coverage(paper, claims, findings);
+  const oneSentence = allFailed(cov, failed.size);
   const found = numberFindings.length
     ? `it recomputed ${new Intl.ListFormat("en", { type: "conjunction" }).format([
         plural(kinds.test, "test result"),
@@ -1057,7 +1066,7 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
         plural(kinds.percentage, "percentage"),
         plural(kinds.mean, "mean"),
         ...(kinds.eta_squared ? [plural(kinds.eta_squared, "eta squared", "eta squared values")] : []),
-      ])} found by pattern with this site's statistics tools${kinds.eta_squared ? " and the Effect Size MCP server on another site" : ""}${failed.size ? ` (${plural(failed.size, "check")} could not run)` : ""}`
+      ])} found by pattern with this site's statistics tools${kinds.eta_squared ? " and the Effect Size MCP server on another site" : ""}${failed.size && !oneSentence ? ` (${plural(failed.size, "check")} could not run)` : ""}`
     : cov.total
       ? "it could not read the part of the paper whose numbers it found"
       : "it found no reported number by pattern";
@@ -1076,7 +1085,8 @@ export function ruleSynthesis(req: ModelRequest, paper: PaperDocument): Scripted
     numbersLine,
     openLine,
     `This check ran without a model: ${found}${paper.doi && !NOT_LOOKED_UP.test(record?.rationale ?? "") ? ", and looked up the DOI on OpenAlex" : ""}.`,
-    coverageSentence(cov, "It"),
+    // The ids are in openLine above.
+    coverageSentence(cov, "It", oneSentence ? { ids: "" } : undefined),
     recordLine,
     paper.code?.length
       ? codeIds.length

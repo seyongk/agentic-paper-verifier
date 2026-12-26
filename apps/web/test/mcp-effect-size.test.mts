@@ -148,11 +148,14 @@ const cases: [string, () => Promise<void>][] = [
     const { report, res } = await run(false, true, "Verify the key claims of this paper.", pasted);
     assert.equal(mcpRequests, 0);
     // Until 2026-12-26 the answer said these two "need a reader's judgement" and that none is contradicted.
-    assert.match(res.answer, /2 checks could not run \(C2, C4\)\./);
+    // Until 2026-12-27 it counted them twice: "the other 2 … were not checked." and "2 checks could not run (C2, C4)."
+    assert.match(res.answer, /I checked 2 of the 4 numbers I found; the other 2, in “Results”, were not checked because their checks could not run \(C2, C4\)\./);
+    assert.equal(res.answer.match(/could not run/g)!.length, 1);
     assert.doesNotMatch(res.answer, /judgement|None is contradicted/);
     assert.deepEqual(status(report), { C1: "supported", C2: "inconclusive", C3: "supported", C4: "inconclusive" });
     assert.match(report!.verdicts[1]!.rationale, /^The check could not run: The Effect Size MCP server is not available/);
-    assert.match(report!.summary, /\(2 checks could not run\)/);
+    assert.match(report!.summary, /It checked 2 of the 4 numbers it found; the other 2, in “Results”, were not checked because their checks could not run\./);
+    assert.equal(report!.summary.match(/could not run/g)!.length, 1);
   }],
   ["rule-based check: a Welch F with whole df and a larger eta squared is left to the reader with the words quoted", async () => {
     const welch = parsePlainTextPaper(["Recall", "Results", "Variances differed, so we used Welch's ANOVA: F(2, 40) = 3.10, p = .056, η² = .20."].join("\n"));
