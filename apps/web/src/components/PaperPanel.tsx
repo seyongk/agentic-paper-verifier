@@ -418,7 +418,8 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                   key={s.id}
                   data-read={`s:${s.id}`}
                   className={cx(
-                    "mt-3 rounded-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
+                    // Square on the right: Safari draws a faint arc at a round corner that has no border.
+                    "mt-3 rounded-l-lg border-l-2 py-0.5 pl-2.5 transition-colors duration-500",
                     marked ? cx("border-mark", !marked.span && MARK) : r?.active ? "apv-pulse border-accent bg-accent-soft/60" : r ? "border-accent/50" : "border-transparent",
                   )}
                 >
