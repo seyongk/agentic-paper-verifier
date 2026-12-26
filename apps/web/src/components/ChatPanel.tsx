@@ -1,5 +1,5 @@
-import { useEffect, useId, useMemo, useRef, useState } from "react";
-import { ArrowUp, Check, ChevronDown, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
+import { ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Copy, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
@@ -55,7 +55,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
   const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
   const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
   const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
-  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper), [network, session.paper]);
+  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, session.mode === "rules"), [network, session.paper, session.mode]);
 
   useEffect(() => {
     const box = scroller.current;
@@ -99,38 +99,27 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
       <ModelBar session={session} />
       <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" aria-live="polite">
         {chat.length === 0 && (
-          <div className="rounded-xl border border-dashed border-line p-3">
+          <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[13px] leading-5 text-muted">
-              Ask the agents to check the open paper. They read it, recompute its statistics, compare its code with its Methods section, look up its public record, and publish a report. Every step shows in the graph and the activity log.
+              {session.mode === "rules" ? "The agents recompute the numbers the open paper prints and look up its public record." : "The agents check the open paper against its own numbers, code and public record."} Every step shows in the graph and the activity log.
             </p>
-            <div className="mt-2.5 flex flex-wrap gap-1.5">
-              {samples.map((q, i) => (
+            <Suggestions questions={samples} ask={session.send} disabled={running || !network}>
+              {session.paper?.id === DEMO_PAPER.id && (
+                // The sample paper is made up; one click away, the same agents check published numbers without a key.
                 <button
-                  key={q}
                   type="button"
-                  onClick={() => session.send(q)}
-                  disabled={running || !network}
-                  className={`rounded-full border px-2.5 py-1 text-left text-[12px] disabled:opacity-50 ${i === 0 ? "border-accent bg-accent font-medium text-accent-fg hover:opacity-90" : "border-line bg-surface text-fg hover:border-accent hover:text-accent"}`}
+                  onClick={() => session.setPaper(REAL_PAPER)}
+                  disabled={running}
+                  className="flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
                 >
-                  {q}
+                  <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
+                  <span className="flex-1">
+                    <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
+                    <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
+                  </span>
                 </button>
-              ))}
-            </div>
-            {session.paper?.id === DEMO_PAPER.id && (
-              // The sample paper is made up; one click away, the same agents check published numbers without a key.
-              <button
-                type="button"
-                onClick={() => session.setPaper(REAL_PAPER)}
-                disabled={running}
-                className="mt-3 flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
-              >
-                <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
-                <span className="flex-1">
-                  <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
-                  <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
-                </span>
-              </button>
-            )}
+              )}
+            </Suggestions>
           </div>
         )}
         {chat.map((m) =>
@@ -161,21 +150,9 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
           ),
         )}
         {!running && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
-          <div className="rounded-xl border border-dashed border-line p-3">
-            <p className="text-[12.5px] leading-5 text-muted">A different paper is open now. Ask about it:</p>
-            <div className="mt-2 flex flex-wrap gap-1.5">
-              {samples.map((q, i) => (
-                <button
-                  key={q}
-                  type="button"
-                  onClick={() => session.send(q)}
-                  disabled={!network}
-                  className={`rounded-full border px-2.5 py-1 text-left text-[12px] disabled:opacity-50 ${i === 0 ? "border-accent bg-accent font-medium text-accent-fg hover:opacity-90" : "border-line bg-surface text-fg hover:border-accent hover:text-accent"}`}
-                >
-                  {q}
-                </button>
-              ))}
-            </div>
+          <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
+            <p className="text-[12.5px] leading-5 text-muted">A different paper is open now.</p>
+            <Suggestions questions={samples} ask={session.send} disabled={!network} />
           </div>
         )}
         {running && (
@@ -225,6 +202,36 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         )}
       </form>
     </Panel>
+  );
+}
+
+/** The suggested questions: the first, which checks the whole paper, as the one large button; the rest as a list. */
+function Suggestions({ questions, ask, disabled, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; children?: ReactNode }) {
+  const [whole, ...single] = questions;
+  return (
+    <>
+      {whole && (
+        <Button variant="primary" onClick={() => ask(whole)} disabled={disabled} className="h-auto! min-h-10 w-full py-2 text-[13.5px]! whitespace-normal!">
+          {whole}
+        </Button>
+      )}
+      {children}
+      {single.length > 0 && (
+        <div>
+          <p className="text-[12px] font-medium text-muted">Or ask one thing</p>
+          <ul className="mt-1 divide-y divide-line">
+            {single.map((q) => (
+              <li key={q}>
+                <button type="button" onClick={() => ask(q)} disabled={disabled} className="group flex w-full items-start gap-2 py-1.5 text-left text-[12.5px] leading-[18px] hover:text-accent disabled:opacity-50">
+                  <span className="flex-1">{q}</span>
+                  <ChevronRight className="mt-0.5 size-3.5 shrink-0 text-faint group-hover:text-accent" aria-hidden />
+                </button>
+              </li>
+            ))}
+          </ul>
+        </div>
+      )}
+    </>
   );
 }
 

@@ -152,9 +152,13 @@ export function ModelBar({ session }: { session: Session }) {
             Live: {presetOf(settings.provider).label} · <span className="font-mono">{settings.model}</span>. {shared ? "The paper text goes through our server to the model's provider; use is limited per day. A reload ends this." : "Your key stays in this browser and goes only to the provider."}
           </span>
         ) : brief ? (
-          <span>
-            {mode === "rules" ? "Rule-based check: no key, so the agents follow fixed rules." : "Zero-Key Demo: every model answer, the partner's included, is a scripted replay; tools and consent prompts run for real."}{" "}
-           
+          <span className="flex flex-1 flex-wrap gap-x-3">
+            <span>
+              <strong className="font-semibold">{mode === "rules" ? "Fixed rules:" : "Scripted:"}</strong> {mode === "rules" ? "no key, so no model is used." : "all model answers, the partner's too."}
+            </span>
+            <span>
+              <strong className="font-semibold">Real:</strong> tools, partner sites' files, consent.
+            </span>
           </span>
         ) : mode === "rules" ? (
           <span>
