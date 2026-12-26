@@ -106,7 +106,7 @@ export function Inspector({ session, onClose, probe = null }: { session: Session
     ["network", "paper_verifier.network.json"],
     ["links", "links.json"],
     ["simulator", "Call simulator"],
-    ["interop", "§6 checks"],
+    ["interop", "Spec checks"],
   ];
   const file = tab === "simulator" || tab === "interop" ? null : files[tab];
   const partner = peerOf(session.userLinks["methods_critic"] ?? session.network?.links["methods_critic"]);
