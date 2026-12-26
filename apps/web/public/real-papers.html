@@ -3,36 +3,188 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Printed p values that do not match their test statistics · Paper &amp; Pipeline Verifier</title>
-    <meta name="description" content="What the keyless rule-based check of Paper &amp; Pipeline Verifier found in open-access papers, with each printed result and its recomputed p value, one paper whose shared code differs from its Methods section, and how often the agents find a planted one." />
+    <title>What it found in real papers · Paper &amp; Pipeline Verifier</title>
+    <meta name="description" content="A published paper whose shared code differs from its Methods section, how often the agents find a planted difference, and printed p values and ratios that do not fit their own numbers, each with the check behind it." />
     <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%234f46e5'/%3E%3Cpath d='M9 16.5l4.5 4.5L23 11.5' stroke='white' stroke-width='3' fill='none' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E" />
     <link rel="stylesheet" href="/real-papers.css" />
   </head>
   <body>
     <main>
       <p class="back"><a href="/">← Paper &amp; Pipeline Verifier</a></p>
-      <h1>Printed p values that do not match their test statistics</h1>
-      <p>
-        Each row is a result printed in an open-access paper whose p value does not match the test statistic and degrees of freedom printed next to it, even allowing for
-        rounding. The site's keyless rule-based check found them, and we read each one in the paper.
-      </p>
-      <p>
-        A mismatch is not a judgement of the study. It can be a typing error, a different test from the one printed, or an adjustment not named next to the result. The
-        check leaves results that a named multiple-comparison correction or a one-tailed test could explain to the reader, and they are not listed here.
-      </p>
-      <p>Further down: <a href="#code">a published paper whose shared code differs from its Methods section</a>, found by the agents with a live model, and <a href="#code-test">how often the agents find a planted difference</a>, measured on 12 papers.</p>
+      <h1>What it found in real papers</h1>
+      <p>A mismatch is not a judgement of the study. It can be a typing error, an adjustment the text does not name, or another version of the script.</p>
+      <ul class="cards">
+        <li>
+          <a href="#code">
+            <span class="kind">Code against Methods</span>
+            <strong>Line 64</strong>
+            <span>runs t tests where a published paper says Wilcoxon. The script is the one its authors share.</span>
+          </a>
+        </li>
+        <li>
+          <a href="#code-test">
+            <span class="kind">Differences we planted</span>
+            <strong>26 of 36</strong>
+            <span>found in the scripts of 12 papers, 3 of the 26 marked uncertain. False alarms: 6 on 36 steps that agree.</span>
+          </a>
+        </li>
+        <li>
+          <a href="#p-values">
+            <span class="kind">Printed p values</span>
+            <strong>11 of 75</strong>
+            <span>recomputed test results do not fit their printed p value. Of 40 papers drawn at random, 11 had results we could recompute and 4 of them a mismatch.</span>
+          </a>
+        </li>
+        <li>
+          <a href="#ratios">
+            <span class="kind">Ratios and their intervals</span>
+            <strong>3 of 468</strong>
+            <span>odds, hazard and other ratios lie outside their own confidence interval. We found ratios to read in 44 of 60 medical papers.</span>
+          </a>
+        </li>
+      </ul>
 
-      <h2>40 papers we did not use to build the mismatch rules</h2>
+      <h2 id="code">One paper’s code against its Methods</h2>
       <p>
-        Drawn at random from 2025 open-access papers in Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology that mention a t test or ANOVA. The
-        check recomputed 75 test results in 11 of them and found these 11 in 4 papers. Of the other 29 papers, 22 print no t, F or χ² test in their text, 5 print them without degrees of freedom and 2 in a form it did not read. statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read
-        the other 4, which are written as χ² with a superscript two. It flags 19 more results, all t tests in the
-        paper of the first row below, which names a Bonferroni correction. Such a correction makes p larger, which can explain those 19, so the check leaves them to the reader; it
-        cannot explain the two listed here from that paper, whose printed p is smaller than the recomputed one. Rows whose recomputed p crosses .05 come first.
-        The rules that found these 11 were fixed before the run. The Wilks’ Λ check, which names the likely
-        misprinted number below, was added after the run, after we saw that paper.
+        The paper is <a href="https://doi.org/10.1371/journal.pone.0326750" rel="noreferrer noopener">doi:10.1371/journal.pone.0326750</a> (CC BY 4.0), the script
+        <a href="https://osf.io/smu45/files/osfstorage/681b03f48349892c55c0dc89" rel="noreferrer noopener">S3.R, which its authors share on OSF</a>. The agents, on a live model, named the
+        line; we checked it in the script. We chose this paper because another model’s review of 13 papers suggested a difference there, so it does not say how often the agents are right.
+        <a href="#code-test">The next test</a> counts how many planted differences they find and how many false alarms they raise.
       </p>
-      <div class="table">
+      <div class="pair">
+        <figure>
+          <figcaption>The Methods section says</figcaption>
+          <blockquote>A <mark>Pairwise Wilcox test</mark> within the “rstatix” package was achieved to detect which group had a significant statistical difference from other groups.</blockquote>
+        </figure>
+        <figure>
+          <figcaption>The shared script does</figcaption>
+          <ol class="lines" start="61">
+            <li><code>## using pairwise t-test for detection which group has the signif. differences</code></li>
+            <li><code>sq&lt;- sqrt(CovF$Ns)</code></li>
+            <li><code>sq</code></li>
+            <li><code><mark>pairwise.t.test</mark>(sq, CovF$City, p.adjust.method = "none")# it worked fine with my data</code></li>
+          </ol>
+        </figure>
+      </div>
+      <p>
+        These are t tests from base R, on square roots. Line 76 runs them again, and the script calls no Wilcoxon test. Two more of the differences the agents named, also checked by us:
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="code">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">The Methods section says</th>
+              <th scope="col">The shared script does</th>
+              <th scope="col">Lines</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Logarithm base 10 is applied for the plots</td>
+              <td><code>log(Ns)</code>, which is the natural logarithm in R. It never calls <code>log10</code>.</td>
+              <td>28</td>
+            </tr>
+            <tr>
+              <td>Square root normalisation is applied for the plots</td>
+              <td><code>sqrt</code> only prepares data for the tests. No plot uses it.</td>
+              <td>62, 72, 76, 80</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        The Kruskal-Wallis test matches the text (line 59). A difference does not say which side is right, or that a result would change: the published results may still come from
+        another version of the script. The journal’s S1 File, which the paper describes as the complete R code for its figures and statistics, is the same file byte for byte.
+      </p>
+      <details>
+        <summary>How it was run, and how to repeat it</summary>
+        <p>
+          We asked whether the script does what the section “Statistical analyses and plot generation” says. The model was NVIDIA Nemotron 3.5 Super, free on OpenRouter; it answered in 160
+          seconds. This was one run, and we have rebuilt the agents since. On 26 December 2026 we put one general question, which names no section, to the version now on this site three times: every answer named the t tests and
+          the natural logarithm again, on lines 64 and 28, in 43 to 93 seconds.
+        </p>
+        <p>
+          To repeat it, <a href="/?paper=10.1371/journal.pone.0326750">open the paper in the checker</a>, attach S3.R with “Attach code” under its title, add your own model key and ask the same question.
+          Without a key, the rules look in the code only for a one-sided test or an outlier cutoff.
+        </p>
+      </details>
+
+      <h2 id="code-test">How often do the agents find a planted difference?</h2>
+      <p>
+        Real papers come without an answer key, so we planted one: three changes that contradict the text in the scripts of each of 12 new papers, 36 in all. In each paper we also watched three steps that
+        agree with it. The agents were frozen first and got every paper once.
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="code-test">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Measured on 26 December 2026</th>
+              <th scope="col">Result</th>
+              <th scope="col">95% interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Papers answered, each in 40 to 112 seconds</td>
+              <td>12 of 12</td>
+              <td>76–100%</td>
+            </tr>
+            <tr>
+              <td>Planted changes found</td>
+              <td>26 of 36 (72%)</td>
+              <td>53–86%</td>
+            </tr>
+            <tr>
+              <td>of these, stated without a doubt; the answer marks the other 3 as uncertain</td>
+              <td>23 of 36 (64%)</td>
+              <td>44–80%</td>
+            </tr>
+            <tr>
+              <td>False alarms on steps where paper and code agree</td>
+              <td>6 of 36 (17%)</td>
+              <td>7–35%</td>
+            </tr>
+            <tr>
+              <td>Printed quotations or line numbers that are not in the files</td>
+              <td>0</td>
+              <td></td>
+            </tr>
+            <tr>
+              <td>Other claims that a step differs or that the paper leaves it out, stated without a doubt, with which two judge models agreed</td>
+              <td>17 of 30 (57%)</td>
+              <td>31–79%</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        So an answer is a list of places to look at, not a verdict. Planted changes are probably easier to find than real ones, the test used papers that describe their analysis clearly, no person labelled
+        the results, and we ran no other method for comparison. The model itself misquotes: the 0 is the work of a program that checks each line number, and each quotation of eight or more characters, against the
+        files, and marks such points as uncertain.
+      </p>
+      <details>
+        <summary>How the test was made, and how the intervals were computed</summary>
+        <p>
+          We froze the agents and committed the rules of the test. Then a public random number put 287 open-access papers from October to December 2026 in order, and we took the first 12 that passed our
+          screening: scripts shared on OSF, and at least six steps where paper and script clearly say the same (6 of 18 were left out because too few steps could be matched). An AI session that had not seen
+          our agents’ prompts made the changes, and a model of another developer checked every place. This page then got every paper with one question that names no section, file or line, and the
+          same free model (NVIDIA Nemotron 3.5 Super on OpenRouter).
+        </p>
+        <p>
+          These are Wilson intervals. Those for planted changes, false alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not
+          independent. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the hash of the answer key
+          and every deviation we know of are in <code>docs/eval</code> of this site’s repository. What the agents said about these 12 papers is not published.
+        </p>
+      </details>
+
+      <h2 id="p-values">Printed p values that do not match their test statistics</h2>
+      <p>
+        We drew 40 open-access papers from 2025 at random, none of them used to build the mismatch rules. The keyless check recomputed 75 test results in 11 of them and found these 11 in 4 papers, even
+        allowing for rounding. We read each one in its paper. Results that a named multiple-comparison correction or a one-tailed test could explain are
+        left to the reader and not listed. The rules that found these 11 were fixed before the run; the Wilks’ Λ check, which names the likely misprinted number in the second row, was added after it, after we saw that
+        paper.
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="p-values">
         <table>
           <thead>
             <tr>
@@ -90,7 +242,7 @@
               <td>Results</td>
               <td><code>F(6,233) = 1.719, p = 0.703</code></td>
               <td>0.1173</td>
-              <td>Unchanged<span class="why">The next step. The printed F is close to the whole model’s (R² = .042: F = 1.70, p = .12) and the printed p to its R² change’s (ΔR² = .003: F(2, 233) = 0.37, p = .70), allowing for the rounding of R², so they likely come from different tests.</span></td>
+              <td>Unchanged<span class="why">The next step. The printed F is close to the whole model’s (R² = .042: F = 1.70, p = .12) and the printed p to its R² change’s (ΔR² = .003: F(2, 233) = 0.36, p = .69), allowing for the rounding of R², so they likely come from different tests.</span></td>
               <td>Flags it</td>
             </tr>
             <tr>
@@ -136,131 +288,44 @@
           </tbody>
         </table>
       </div>
+      <p>
+        statcheck 1.6.1, the standard tool for this check, flags 7 of the 11; it cannot read the other 4, which are written as χ² with a superscript two. It flags 19 more results, all in the paper of the
+        first row, which names a Bonferroni correction. Such a correction makes p larger, which can explain those 19, so our check leaves them to the reader; it cannot explain the two listed here from that
+        paper, whose printed p is smaller than the recomputed one.
+      </p>
+      <details>
+        <summary>How the papers were drawn, and what the check did not read</summary>
+        <p>
+          The papers are from Frontiers in Psychology, PLOS ONE, Royal Society Open Science and BMC Psychology and mention a t test or ANOVA. Of the 29 in which nothing was recomputed, 22 print no t, F or χ²
+          test in their text, 5 print them without degrees of freedom and 2 in a form the check did not read. Rows whose recomputed p crosses .05 come first.
+        </p>
+      </details>
 
-      <h2 id="code">One paper’s code against its Methods</h2>
+      <h2 id="ratios">60 medical papers: ratios against their confidence intervals</h2>
       <p>
-        We gave this site <a href="https://doi.org/10.1371/journal.pone.0326750" rel="noreferrer noopener">doi:10.1371/journal.pone.0326750</a> (CC BY 4.0) and the R script
-        its authors share, <a href="https://osf.io/smu45/files/osfstorage/681b03f48349892c55c0dc89" rel="noreferrer noopener">S3.R on OSF</a>, and asked whether the script does
-        what the section “Statistical analyses and plot generation” says. A live model (NVIDIA Nemotron 3.5 Super, free on OpenRouter) answered in 160 seconds. These are
-        three of the differences it named, with its line numbers. We checked each one in the script. The journal’s S1 File, which the paper describes as the complete R code
-        for its figures and statistics, is the same file byte for byte.
+        A ratio printed with its confidence interval usually lies near the middle of it on the log scale, and such an interval gives the p value (<a href="https://doi.org/10.1136/bmj.d2304" rel="noreferrer noopener">Altman &amp; Bland, 2011</a>).
+        A second keyless rule checks this for odds, hazard, risk, rate and prevalence ratios; statcheck does not. It read 468 ratios in 44 of the 60 papers: 448 fit their interval, 3 lie outside it, and 17 are left to the
+        reader, 1 of them an interval printed from high to low that the rule first counted as an error; we changed that after this run. We list no paper here.
       </p>
-      <div class="table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">The Methods section says</th>
-              <th scope="col">The shared script does</th>
-              <th scope="col">Lines</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>A pairwise Wilcoxon test from the rstatix package finds which groups differ</td>
-              <td><code>pairwise.t.test</code> on square roots: t tests from base R. It calls no Wilcoxon test.</td>
-              <td>64, 76</td>
-            </tr>
-            <tr>
-              <td>Logarithm base 10 is applied for the plots</td>
-              <td><code>log(Ns)</code>, which is the natural logarithm in R. It never calls <code>log10</code>.</td>
-              <td>28</td>
-            </tr>
-            <tr>
-              <td>Square root normalisation is applied for the plots</td>
-              <td><code>sqrt</code> only prepares data for the tests. No plot uses it.</td>
-              <td>62, 72, 76, 80</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        The Kruskal-Wallis test matches the text (line 59). A difference does not say which side is right, or that a result would change: the published results may still come from
-        another version of the script. This was one run, on a paper we chose because another model’s review of 13 papers suggested a difference there, so it says nothing about how often the
-        agents are right. We have rebuilt the agents since. On 26 December 2026 we put one general question, which names no section, to the version now on this site three times: every answer named the
-        first two differences of the table again, on lines 64 and 28, in 43 to 93 seconds. <a href="#code-test">The test below</a> measures how often they find differences we planted.
-      </p>
-      <p>
-        To repeat it, <a href="/?paper=10.1371/journal.pone.0326750">open the paper in the checker</a>, attach S3.R with “Attach code” under its title, add your own model key and ask the same question.
-        Without a key, the rules look in the code only for a one-sided test or an outlier cutoff.
-      </p>
+      <details>
+        <summary>What the 3 and the 17 are, and how the papers were drawn</summary>
+        <p>
+          We read the 3 in their papers. For 1, the paper’s own table prints a different upper limit; the other 2, in one paper, look like intervals of the log ratio printed beside the ratio. Of the 17, 14 are left
+          to the reader because the ratio is far off the middle. After this run the rule also names a likely log-ratio interval.
+        </p>
+        <p>
+          We fixed the rule on 50 papers, then ran it on 60 others, all drawn at random from the first 400 PubMed Central hits for 2025 open-access papers in PLOS ONE, BMC Public Health, Frontiers in Public Health and
+          BMJ Open that mention an odds or hazard ratio and a 95% CI.
+        </p>
+      </details>
 
-      <h2 id="code-test">How often do the agents find a planted difference? 12 papers, 36 changes</h2>
+      <h2 id="built-on">34 papers we used to build the p value rules</h2>
       <p>
-        Real papers come without an answer key, so we planted one. We froze the agents and committed the rules of the test. Then a public random number put 287 open-access papers from October to December 2026 in
-        order, and we took the first 12 that passed our screening: scripts shared on OSF, and at least six steps where paper and script clearly say the same. In each paper’s scripts, an AI session that had not seen our agents’ prompts changed three steps so that they contradict the text, and three steps that agree with
-        it were left alone and watched. A model of another developer checked every place. This page then got every paper once, with one question that names no section, file or line, and the same free model (NVIDIA Nemotron 3.5 Super on OpenRouter).
+        From ten journals. The check recomputed 229 test results in 23 of them (the other 11 print no degrees of freedom to recompute from) and found six that do not match. statcheck 1.6.1 flags the same six.
       </p>
-      <div class="table">
-        <table>
-          <thead>
-            <tr>
-              <th scope="col">Measured on 26 December 2026</th>
-              <th scope="col">Result</th>
-              <th scope="col">95% interval</th>
-            </tr>
-          </thead>
-          <tbody>
-            <tr>
-              <td>Papers answered, each in 40 to 112 seconds</td>
-              <td>12 of 12</td>
-              <td>76–100%</td>
-            </tr>
-            <tr>
-              <td>Planted changes found</td>
-              <td>26 of 36 (72%)</td>
-              <td>53–86%</td>
-            </tr>
-            <tr>
-              <td>of these, stated without a doubt; the answer marks the other 3 as uncertain</td>
-              <td>23 of 36 (64%)</td>
-              <td>44–80%</td>
-            </tr>
-            <tr>
-              <td>False alarms on steps where paper and code agree</td>
-              <td>6 of 36 (17%)</td>
-              <td>7–35%</td>
-            </tr>
-            <tr>
-              <td>Printed quotations or line numbers that are not in the files</td>
-              <td>0</td>
-              <td></td>
-            </tr>
-            <tr>
-              <td>Other claims that a step differs or that the paper leaves it out, stated without a doubt, with which two judge models agreed</td>
-              <td>17 of 30 (57%)</td>
-              <td>31–79%</td>
-            </tr>
-          </tbody>
-        </table>
-      </div>
-      <p>
-        So an answer is a list of places to look at, not a verdict. The test used papers that describe their analysis clearly (6 of 18 were left out because too few steps could be matched).
-        Planted changes are probably easier to find than real ones, no person labelled the results, and we ran no other method for comparison. These are Wilson intervals. Those for planted changes, false
-        alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not independent. The 0 is the work of a program that checks each line
-        number, and each quotation of eight or more characters, against the files; the model itself misquotes, and such points are marked as uncertain. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the
-        hash of the answer key and every deviation we know of are in <code>docs/eval</code> of this site’s repository. What the agents said about these 12 papers is not published.
-      </p>
-
-      <h2>60 medical papers: ratios against their confidence intervals</h2>
-      <p>
-        A second keyless rule reads odds, hazard, risk, rate and prevalence ratios. A ratio printed with its confidence interval should lie near the middle of it on the log
-        scale, and the interval gives the p value (<a href="https://doi.org/10.1136/bmj.d2304" rel="noreferrer noopener">Altman &amp; Bland, 2011</a>). statcheck does not
-        check ratios.
-      </p>
-      <p>
-        We fixed the rule on 50 papers, then ran it on 60 others, all drawn at random from the first 400 PubMed Central hits for 2025 open-access papers in PLOS ONE, BMC Public
-        Health, Frontiers in Public Health and BMJ Open that mention an odds or hazard ratio and a 95% CI. It read 468 ratios in 44 of the 60: 448 fit their interval, 3 lie
-        outside it, and 17 are left to the reader, 14 of them because the ratio is far off the middle. We read the 3 in their papers. For 1, the paper’s own table prints a different upper limit; the other 2, in one paper, look like intervals
-        of the log ratio printed beside the ratio. After seeing this run we made the rule say so, and moved an interval printed from high to low (1 of the 17) from an error to
-        the reader. We list no paper here.
-      </p>
-
-      <h2>34 papers we used to build the rules</h2>
-      <p>
-        From ten journals. The check recomputed 229 test results in 23 of them (the other 11 print no degrees of freedom to recompute from) and found these six. statcheck
-        1.6.1 flags the same six. The row whose recomputed p crosses .05 comes first.
-      </p>
-      <div class="table">
+      <details>
+        <summary>The six results; the one whose recomputed p crosses .05 comes first</summary>
+      <div class="table" tabindex="0" role="region" aria-labelledby="built-on">
         <table>
           <thead>
             <tr>
@@ -317,8 +382,9 @@
           </tbody>
         </table>
       </div>
+      </details>
 
-      <h2>How to check a row</h2>
+      <h2>How to check a p value yourself</h2>
       <p>
         Recompute the p value from the printed statistic and degrees of freedom with any statistics package (the upper tail of the F or χ² distribution, two-tailed for t),
         or press "Open in the checker" under a DOI: the site opens with that paper read from PubMed Central's open-access subset by your browser, and
