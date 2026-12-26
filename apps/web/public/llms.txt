@@ -1,0 +1,24 @@
+# Paper & Pipeline Verifier
+
+> An open agentic website. Its agents check a research paper against its own printed numbers, its analysis code and its public record, and quote the line or the number that does not fit. They run in the visitor's browser and are published as JSON files that other agent sites can load.
+
+Ways for an agent to use this site:
+
+- From another agent site: list `https://agentic-paper-verifier.pages.dev/paper_verifier` among an agent's tools. A Neuro SAN browser runtime loads the public files below and runs the network in its visitor's browser, on its own model. Put the numbers to check in the request.
+- From a browser with WebMCP: open the home page. It registers `check_paper_text`, `check_open_access_paper`, `check_p_value`, `grim_check`, `check_percentage` and `check_ratio_ci`. All only read, and none needs a key or a model.
+- From an MCP client (Streamable HTTP, no sign-in): `https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/statistics/mcp` serves the last four of these checks, and `https://apv-effect-size-mcp.apv-mcp-effect-size.workers.dev/mcp` checks a reported Cohen's d, partial eta squared or Cramér's V against its own test result.
+
+A mismatch says that printed numbers disagree, not which one is wrong, and it is no judgement of the study.
+
+## Agent files
+
+- [agent-manifest.json](https://agentic-paper-verifier.pages.dev/agent-manifest.json): the site's manifest, with the network, the policy for other sites and the coded tools' hash
+- [paper_verifier.network.json](https://agentic-paper-verifier.pages.dev/paper_verifier.network.json): the agents, their instructions and their tools (Neuro SAN data model)
+- [links.json](https://agentic-paper-verifier.pages.dev/links.json): the partner network this site calls
+- [verifier-tools.js](https://agentic-paper-verifier.pages.dev/verifier-tools.js): the four statistics checks as one self-contained module
+- [ard.json](https://agentic-paper-verifier.pages.dev/.well-known/ard.json): the same resources for agent registries (Agentic Resource Discovery)
+
+## Pages
+
+- [The verifier](https://agentic-paper-verifier.pages.dev/): check the sample paper, a published paper by PMCID or DOI, or your own text or PDF. No key needed
+- [What it found in real papers](https://agentic-paper-verifier.pages.dev/real-papers): the cases, how often the agents find a planted difference, and the limits

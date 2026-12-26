@@ -1,0 +1,5 @@
+User-agent: *
+Allow: /
+
+# Agentic Resource Discovery (https://agenticresourcediscovery.org/spec/)
+Agentmap: https://agentic-paper-verifier.pages.dev/.well-known/ard.json

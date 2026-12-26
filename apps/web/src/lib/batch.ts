@@ -62,7 +62,7 @@ export function parseBatchInput(text: string): string[] {
   return out;
 }
 
-/** The rule-based check of one paper, with every consent declined. */
+/** The rule-based check of one paper, with every consent declined; null when it held nothing to report on. */
 export async function checkOne(paper: PaperDocument, deps: Pick<BatchDeps, "network" | "codedTools" | "pageOrigin" | "signal">): Promise<PublishedReport | null> {
   let report: PublishedReport | null = null;
   const runtime = new AgentRuntime({
@@ -77,7 +77,6 @@ export async function checkOne(paper: PaperDocument, deps: Pick<BatchDeps, "netw
   });
   const res = await runtime.run({ network: deps.network, input: "Verify the key claims of this paper.", ...(deps.signal ? { signal: deps.signal } : {}) });
   if (res.status !== "completed") throw new Error(res.error?.message ?? "the check did not finish");
-  if (!report) throw new Error("The check finished without a report.");
   return report;
 }
 
@@ -122,7 +121,9 @@ export async function checkPapers(inputs: string[], deps: BatchDeps): Promise<Ba
         if (key && done.has(key)) row = { input, ok: false, error: "The same paper as an earlier line; checked once." };
         else {
           if (key) done.add(key);
-          row = summarize(input, { ...paper, ...(pmcid ? { pmcid } : {}) }, await checkOne(paper, deps));
+          const report = await checkOne(paper, deps);
+          if (!report) throw new Error("The check finished without a report.");
+          row = summarize(input, { ...paper, ...(pmcid ? { pmcid } : {}) }, report);
         }
       } catch (err) {
         if (deps.signal?.aborted) break;
