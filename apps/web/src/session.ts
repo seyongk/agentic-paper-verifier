@@ -38,6 +38,8 @@ export type RunMode = "live" | "demo" | "rules";
 export interface ChatEntry {
   id: string;
   role: "user" | "assistant" | "error";
+  /** Set on an error entry the visitor caused by pressing Stop: it is no failure. */
+  stopped?: true;
   text: string;
   /** Shown above a message, e.g. for a simulated call from another site. */
   note?: string;
@@ -284,7 +286,7 @@ export function useSession() {
           }
           setChat((c) => [...c, entry]);
         } else {
-          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...caller }]);
+          setChat((c) => [...c, { id: result.runId, role: "error", text: explain(result.error), ...(result.status === "aborted" && { stopped: true as const }), ...caller }]);
         }
       } finally {
         setRunning(false);
@@ -351,7 +353,7 @@ function explain(error: RuntimeErrorInfo | undefined): string {
     case "missing_key":
       return /did not accept the key/.test(error.message) ? `${error.message} Check the key and provider, or remove the key to use the Zero-Key Demo.` : error.message;
     case "aborted":
-      return "Stopped.";
+      return "Stopped, so there is no answer. The steps taken so far stay in the activity log.";
     case "limit_exceeded":
       return `The run hit a safety limit: ${error.message}`;
     default:
