@@ -356,6 +356,11 @@ test("a paper that prints an odd result is offered a second opinion on it, and t
   assert.deepEqual(sampleQuestions(listed, DEMO_PAPER), listed);
   const offered = sampleQuestions(listed, REAL_PAPER);
   assert.deepEqual(offered.filter((q) => /\d/.test(q)), ["Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049."]);
+  // Without a key, a question that only a model can answer is a dead end, so it is not suggested.
+  assert.ok(offered.some((q) => /methods critic/.test(q)) && offered.some((q) => /analysis code/.test(q)));
+  assert.deepEqual(sampleQuestions(listed, REAL_PAPER, true), ["Verify the key claims of this paper.", "Are the reported p values consistent with the test statistics?", offered.at(-1)]);
+  const withCode = { ...REAL_PAPER, code: [{ path: "a.R", content: "t.test(x, y)" }] } as unknown as PaperDocument;
+  assert.ok(sampleQuestions(listed, withCode, true).includes("Does the analysis code match what the Methods section says?"));
   const results = REAL_PAPER.sections.find((s) => s.id === "results")!.text;
   const { res, sent } = await second(offered.at(-1)!, { paper: REAL_PAPER });
   const text = (sent[0] as { text: string }).text;
