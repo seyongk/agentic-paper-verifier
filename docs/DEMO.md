@@ -102,6 +102,25 @@ Devpost 제출용 데모 영상(2분 미만)의 대본이다. 화면은 Claude �
 
 시간이 남으면 넣을 수 있는 장면: `Real paper`에서 `Verify the key claims of this paper.`(동의 두 번, 약 5초, 빨강 배지 "1 with numbers that disagree"). 또는 예제 논문의 다섯째 예시 질문("Is the effect size d = 0.54 consistent…")을 누르면 Effect Size Checker가 다른 출처의 MCP 서버를 불러, 그룹당 30명이면 d = 0.736 이상만 80% 검정력으로 잡는다고 답한다. 내레이션 예: "Effect sizes go to an MCP server on another site, again only after you agree."
 
+## YouTube에 올릴 때 넣을 글
+
+제목(100자 제한)과 설명이다. 공개 범위는 공개(Public), 시청자층은 "아니요, 아동용이 아닙니다"로 고른다. 자막은 세션이 만든 srt 파일을 영어 자막으로 올린다.
+
+```text
+Paper & Pipeline Verifier: open agents that check a paper against its own code
+```
+
+```text
+Browser agents read a published paper next to its analysis code and its printed numbers. They name the line or number that does not fit, quote the sentence it contradicts, and ask you before they contact another site.
+
+Try it, no key needed: https://agentic-paper-verifier.pages.dev/
+What it found in real papers: https://agentic-paper-verifier.pages.dev/real-papers
+
+Papers on screen, quoted with their DOI: doi:10.1371/journal.pone.0326750 and doi:10.3389/fpsyg.2025.1612768 (both CC BY 4.0), doi:10.1186/s40359-025-03823-5. A difference between a paper and its code does not say which side is right.
+
+Made for the Open Agentic Web Challenge.
+```
+
 ## 녹화 뒤 확인
 
 - 길이가 2분 미만인지 확인한다(YouTube 업로드 화면에 표시된다).
