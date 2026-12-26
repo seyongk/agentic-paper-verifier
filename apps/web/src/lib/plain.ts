@@ -49,7 +49,7 @@ export function plainMeaning(v: Verdict): string | null {
   return both;
 }
 
-const named = (paper: PaperDocument) => `“${paper.title}”${paper.doi ? ` (doi:${paper.doi})` : ""}`;
+export const named = (paper: PaperDocument) => `“${paper.title}”${paper.doi ? ` (doi:${paper.doi})` : ""}`;
 
 /**
  * The question about code that contradicts the paper: the cited sentences and lines, copied from the

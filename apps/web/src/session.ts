@@ -51,6 +51,9 @@ export interface ChatEntry {
   /** On a report, the paper as the run checked it; evidence links work only where the loaded one is still the same. */
   checked?: PaperDocument;
   mode?: RunMode;
+  /** The model of a live run that ended with a report, and when it ended, for the copied report. */
+  model?: string;
+  endedAt?: number;
   elapsedMs?: number;
 }
 
@@ -167,6 +170,7 @@ export function useSession() {
     });
   }, []);
 
+  const liveModel = settings.model || presetOf(settings.provider).model;
   const makeRouter = useCallback((runMode: RunMode): LlmRouter => {
     if (!apiKey) {
       const policy = createDemoPolicy(() => runPaperRef.current ?? paperRef.current);
@@ -177,7 +181,7 @@ export function useSession() {
       mode: "byok" as const,
       provider: settings.provider,
       baseUrl: baseUrlFor(settings.provider, apiKey, settings.baseUrl),
-      model: settings.model || presetOf(settings.provider).model,
+      model: liveModel,
       apiKey,
     };
     // The shared free model takes no key: the Worker adds the site's own, so none is sent from here.
@@ -186,7 +190,7 @@ export function useSession() {
       return new OpenAICompatibleRouter({ ...shared, mode: "default" }, { keyRequired: false });
     }
     return settings.provider === "anthropic" ? new AnthropicRouter(profile) : new OpenAICompatibleRouter(profile);
-  }, [apiKey, settings]);
+  }, [apiKey, settings, liveModel]);
 
   /** Use the shared free model for this visit only: nothing is saved, so a reload is back to the keyless modes. */
   const useSharedModel = useCallback((model: string) => {
@@ -276,7 +280,7 @@ export function useSession() {
           const entry: ChatEntry = { id: result.runId, role: "assistant", text: result.answer, mode: runMode, elapsedMs: result.elapsedMs, ...caller };
           if (reportRef.current) {
             const parts = answerParts(result.answer, events);
-            Object.assign(entry, { report: reportRef.current }, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
+            Object.assign(entry, { report: reportRef.current, endedAt: Date.now() }, runMode === "live" ? { model: liveModel } : {}, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
           }
           setChat((c) => [...c, entry]);
         } else {
@@ -293,7 +297,7 @@ export function useSession() {
         });
       }
     },
-    [running, mode, chat, buffer, makeRouter, consentHandler, actions, site, userLinks, consentMemory],
+    [running, mode, liveModel, chat, buffer, makeRouter, consentHandler, actions, site, userLinks, consentMemory],
   );
 
   const send = useCallback(

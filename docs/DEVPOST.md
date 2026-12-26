@@ -41,7 +41,7 @@ It is for authors who want to check their paper and scripts before they submit, 
 
 - **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI and ask about its scripts: fetch them from the GitHub or Zenodo repository the paper names, or attach them from your disk. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, checks each cited line and quotation (of eight characters or more) against the files and writes the list.
 - **Printed statistics, with no key.** Fixed rules recompute p values, check odds and hazard ratios against their confidence intervals, and test means and percentages. If you agree, they also ask the OpenAlex catalogue whether the paper, or any work it cites, was retracted.
-- **Evidence you can click, and a question instead of an accusation.** A citation goes to its sentence in the paper, or its line in the code, and marks it. A p value that does not fit its statistic, or a code line that contradicts a sentence, comes with a neutral question you can copy to the authors.
+- **Evidence you can click, and a question instead of an accusation.** A citation goes to its sentence in the paper, or its line in the code, and marks it. A p value that does not fit its statistic, or a code line that contradicts a sentence, comes with a neutral question you can copy to the authors. The whole report copies as text for a review.
 
 ## Try it without a key
 
