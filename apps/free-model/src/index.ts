@@ -36,20 +36,26 @@ export class DailyCounter {
     this.#storage = state.storage;
   }
 
-  /** `{ day }` reads the day's total; with `visitor` and the caps it also takes one request, if both caps allow it. */
+  /**
+   * Today's total and this visitor's part of it. `take` also takes one request, if both caps allow it.
+   * `spent` ends the day: the router says that the account's own quota is used up, which this count cannot see.
+   */
   async fetch(request: Request): Promise<Response> {
-    const { day, visitor, dailyCap, visitorCap } = (await request.json()) as { day: string; visitor?: string; dailyCap: number; visitorCap: number };
+    const { day, visitor, dailyCap, visitorCap, take, spent } = (await request.json()) as { day: string; visitor: string; dailyCap: number; visitorCap: number; take?: boolean; spent?: boolean };
     const kept = (await this.#storage.get("counts")) as Counts | undefined;
     // A request of the old day that arrives after midnight counts for the new one and does not bring the old day back.
     const counts: Counts = kept && kept.day >= day ? kept : { day, total: 0, visitors: {} };
-    const mine = visitor === undefined ? 0 : (counts.visitors[visitor] ?? 0);
+    const mine = counts.visitors[visitor] ?? 0;
     const full = counts.total >= dailyCap ? "day" : mine >= visitorCap ? "visitor" : null;
-    if (visitor !== undefined && !full) {
+    if (take && !full) {
       counts.total += 1;
       counts.visitors[visitor] = mine + 1;
       await this.#storage.put("counts", counts);
+    } else if (spent && counts.day === day && counts.total < dailyCap) {
+      counts.total = dailyCap;
+      await this.#storage.put("counts", counts);
     }
-    return Response.json({ total: counts.total, full });
+    return Response.json({ left: Math.max(0, dailyCap - counts.total), leftForVisitor: Math.max(0, Math.min(dailyCap - counts.total, visitorCap - mine)), full });
   }
 }
 
@@ -73,13 +79,14 @@ const cors = (env: Env): Record<string, string> => ({
   "Access-Control-Allow-Origin": env.ALLOWED_ORIGIN,
   "Access-Control-Allow-Methods": "GET, POST, OPTIONS",
   "Access-Control-Allow-Headers": "Content-Type, Authorization",
-  "Access-Control-Expose-Headers": "Retry-After",
+  "Access-Control-Expose-Headers": "Retry-After, X-Should-Retry",
   "Access-Control-Max-Age": "86400",
   Vary: "Origin",
 });
 
+/** `type` tells the page's router that the sentence is ours and not that of something in front of this Worker. */
 const reply = (env: Env, status: number, message: string, extra: Record<string, string> = {}) =>
-  new Response(JSON.stringify({ error: { message } }), { status, headers: { "Content-Type": "application/json", ...cors(env), ...extra } });
+  new Response(JSON.stringify({ error: { message, type: "shared_free_model" } }), { status, headers: { "Content-Type": "application/json", ...cors(env), ...extra } });
 
 const utcDay = (now: Date) => now.toISOString().slice(0, 10);
 const secondsToUtcMidnight = (now: Date) => Math.max(1, Math.ceil((Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate() + 1) - now.getTime()) / 1000));
@@ -90,12 +97,25 @@ async function visitorKey(request: Request, day: string): Promise<string> {
   return [...new Uint8Array(digest)].map((b) => b.toString(16).padStart(2, "0")).join("");
 }
 
-async function counted(env: Env, day: string, visitor?: string): Promise<{ total: number; full: "day" | "visitor" | null }> {
-  const body = JSON.stringify({ day, visitor, dailyCap: Number(env.DAILY_CAP), visitorCap: Number(env.IP_CAP) });
+interface Allowance {
+  left: number;
+  leftForVisitor: number;
+  full: "day" | "visitor" | null;
+}
+
+async function counted(env: Env, day: string, visitor: string, what: { take?: true; spent?: true } = {}): Promise<Allowance> {
+  const body = JSON.stringify({ day, visitor, ...what, dailyCap: Number(env.DAILY_CAP), visitorCap: Number(env.IP_CAP) });
   const res = await env.COUNTER.get(env.COUNTER.idFromName("all")).fetch("https://counter/", { method: "POST", body });
   if (!res.ok) throw new Error(`The counter answered ${res.status}.`);
-  return (await res.json()) as { total: number; full: "day" | "visitor" | null };
+  return (await res.json()) as Allowance;
 }
+
+/** The words are the page's: its model settings and the button in them. */
+const INSTEAD = "“Stop using it” under “Change your model or key” brings back what you had before: your own key, or without one the checks that need no model.";
+const OFF = `The shared free model is not available right now. ${INSTEAD}`;
+const DAY_USED_UP = `Today's requests to the shared free model are used up; there are new ones after 00:00 UTC. ${INSTEAD}`;
+/** Read by the page's router: a second attempt would only be refused again. */
+const NO_RETRY = { "X-Should-Retry": "false" };
 
 const isStr = (v: unknown): v is string => typeof v === "string";
 const obj = (v: unknown): Record<string, unknown> | null => (typeof v === "object" && v !== null && !Array.isArray(v) ? (v as Record<string, unknown>) : null);
@@ -131,6 +151,41 @@ function cleanMessages(raw: unknown[]): Array<Record<string, unknown>> | null {
   return out;
 }
 
+/** The start of an answer that is no stream; a body that never ends does not hold the visitor's page. */
+async function startOf(res: Response): Promise<string> {
+  const reader = res.body?.getReader();
+  if (!reader) return "";
+  const late = setTimeout(() => void reader.cancel().catch(() => {}), 5000);
+  const decoder = new TextDecoder();
+  let text = "";
+  try {
+    while (text.length < 16_000) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      text += decoder.decode(value, { stream: true });
+    }
+  } catch {
+    // The connection dropped: what came before it still counts.
+  } finally {
+    clearTimeout(late);
+    void reader.cancel().catch(() => {});
+  }
+  return text;
+}
+
+/** The router's error: its message and status alone, since the body around them names the account that owns the key. Under HTTP 200 the status is in the body; `unread` when it is not there either. */
+function errorIn(res: Response, body: string): { status: number; unread: boolean; reason: string } {
+  let error: Record<string, unknown> | null = null;
+  try {
+    error = obj((JSON.parse(body) as { error?: unknown }).error);
+  } catch {
+    // Not JSON: an HTML error page, say.
+  }
+  const code = res.ok ? Number(error?.["code"]) : res.status;
+  const read = code >= 400 && code < 600;
+  return { status: read ? code : 502, unread: !read, reason: isStr(error?.["message"]) ? `, “${error["message"].slice(0, 200)}”` : "" };
+}
+
 /** The upstream body, built from an allowlist: the model and the key are the site's, never the caller's. */
 export function upstreamBody(raw: unknown, model: string): { body: Record<string, unknown> } | { error: string } {
   if (typeof raw !== "object" || raw === null || Array.isArray(raw)) return { error: "The request body must be a JSON object." };
@@ -138,7 +193,7 @@ export function upstreamBody(raw: unknown, model: string): { body: Record<string
   if (!Array.isArray(r["messages"]) || r["messages"].length === 0 || r["messages"].length > MAX_MESSAGES) return { error: `messages must be a list of 1 to ${MAX_MESSAGES} items.` };
   const messages = cleanMessages(r["messages"]);
   if (!messages) return { error: "messages must be plain text chat messages." };
-  const body: Record<string, unknown> = { model, messages, stream: r["stream"] !== false };
+  const body: Record<string, unknown> = { model, messages, stream: true };
   if (r["tools"] !== undefined) {
     if (!Array.isArray(r["tools"]) || r["tools"].length > MAX_TOOLS) return { error: `tools must be a list of at most ${MAX_TOOLS} items.` };
     // Only plain function tools: the router offers server-side tools (for example subagents on other, paid models) that the site's key would pay for.
@@ -162,12 +217,16 @@ export default {
     const enabled = env.ENABLED === "true" && !!env.OPENROUTER_API_KEY;
 
     if (request.method === "GET" && url.pathname === "/status") {
-      const remaining = enabled ? await counted(env, utcDay(new Date())).then((c) => Math.max(0, Number(env.DAILY_CAP) - c.total), () => 0) : 0;
-      return new Response(JSON.stringify({ enabled, model: env.MODEL, remaining_today: remaining }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
+      const day = utcDay(new Date());
+      const now = enabled ? await counted(env, day, await visitorKey(request, day)).catch(() => null) : null;
+      // Without its counts the relay lets nothing through, which is as good as off.
+      return new Response(JSON.stringify({ enabled: !!now, model: env.MODEL, remaining_today: now?.left ?? 0, remaining_for_you: now?.leftForVisitor ?? 0 }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/chat/completions") return reply(env, 404, "Not found.");
-    if (!enabled) return reply(env, 503, "The shared free model is not available right now.");
+    if (!enabled) return reply(env, 503, OFF, NO_RETRY);
 
+    // One of the characters that `length` counts takes at most 3 bytes in UTF-8.
+    if (Number(request.headers.get("Content-Length")) > 3 * MAX_BODY_CHARS) return reply(env, 413, "The request is too large for the shared free model.");
     const text = await request.text();
     if (text.length > MAX_BODY_CHARS) return reply(env, 413, "The request is too large for the shared free model.");
     let parsed: unknown;
@@ -178,20 +237,25 @@ export default {
     }
     const built = upstreamBody(parsed, env.MODEL);
     if ("error" in built) return reply(env, 400, built.error);
+    // The visitor agreed to the model that the page named. A page left open from before a change here must ask again.
+    if ((parsed as { model?: unknown }).model !== env.MODEL) {
+      return reply(env, 409, `The shared free model is now ${env.MODEL}, not the one that you chose. To use it, press “Stop using it” under “Change your model or key” and choose the shared free model again.`, NO_RETRY);
+    }
 
     // The day is read after the body, so a slow upload that crosses 00:00 UTC is charged to the day it spends.
     const now = new Date();
     const day = utcDay(now);
     const retryAfter = { "Retry-After": String(secondsToUtcMidnight(now)) };
-    let full: "day" | "visitor" | null;
+    const visitor = await visitorKey(request, day);
+    let full: Allowance["full"];
     try {
-      ({ full } = await counted(env, day, await visitorKey(request, day)));
+      ({ full } = await counted(env, day, visitor, { take: true }));
     } catch {
       // Uncounted requests could use up the site's quota, so none pass.
-      return reply(env, 503, "The shared free model is not available right now.");
+      return reply(env, 503, OFF, NO_RETRY);
     }
-    if (full === "day") return reply(env, 429, "Today's shared free-model allowance is used up. Try again after 00:00 UTC, use your own key, or use the scripted demo.", retryAfter);
-    if (full === "visitor") return reply(env, 429, "You have used your share of the free model today. Use your own key, or try again after 00:00 UTC.", retryAfter);
+    if (full === "day") return reply(env, 429, DAY_USED_UP, { ...retryAfter, ...NO_RETRY });
+    if (full === "visitor") return reply(env, 429, `The requests to the shared free model from your network address are used up for today; there are new ones after 00:00 UTC. ${INSTEAD}`, { ...retryAfter, ...NO_RETRY });
 
     let upstream: Response;
     try {
@@ -205,14 +269,31 @@ export default {
         signal: request.signal,
       });
     } catch {
-      return reply(env, 502, "The shared free model could not be reached.");
+      return reply(env, 502, `The shared free model could not be reached. ${INSTEAD}`);
     }
-    if (upstream.status >= 300 && upstream.status < 400) return reply(env, 502, "The shared free model could not be reached.");
-    const headers = new Headers(cors(env));
-    headers.set("Content-Type", upstream.headers.get("Content-Type") ?? "application/json");
-    headers.set("Cache-Control", "no-store");
+    if (upstream.status >= 300 && upstream.status < 400) return reply(env, 502, `The shared free model could not be reached. ${INSTEAD}`);
     const wait = upstream.headers.get("Retry-After");
-    if (wait) headers.set("Retry-After", wait);
+    // The page asks for streams, so anything else is an error, also under HTTP 200. An error inside a
+    // stream passes as it is: its documented shape does not name the account, and reading every piece of
+    // a stream could take the 10 ms of processor time that a request has on the free plan.
+    if (!upstream.ok || !(upstream.headers.get("Content-Type") ?? "").includes("text/event-stream")) {
+      const said = await startOf(upstream);
+      const { status, unread, reason } = errorIn(upstream, said);
+      if (status === 429 && said.includes("free-models-per-day")) {
+        await counted(env, day, visitor, { spent: true }).catch(() => {});
+        return reply(env, 429, DAY_USED_UP, { ...retryAfter, ...NO_RETRY });
+      }
+      // The site's key was refused or is out of credit, or the model is gone: nothing the visitor can change.
+      if ([401, 402, 403, 404].includes(status)) return reply(env, 503, OFF, NO_RETRY);
+      return reply(env, status, `The provider of the shared free model is busy or failed (HTTP ${status}${reason}). Try again in a minute. ${INSTEAD}`, {
+        ...(wait ? { "Retry-After": wait } : {}),
+        // What went wrong is unknown, and each new attempt would take one more of the day's requests.
+        ...(unread ? NO_RETRY : {}),
+      });
+    }
+    const headers = new Headers(cors(env));
+    headers.set("Content-Type", "text/event-stream");
+    headers.set("Cache-Control", "no-store");
     return new Response(upstream.body, { status: upstream.status, headers });
   },
 };

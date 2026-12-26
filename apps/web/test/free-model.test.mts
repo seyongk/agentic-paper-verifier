@@ -35,7 +35,7 @@ test.beforeEach(() => {
 });
 test.after(() => void (globalThis.fetch = realFetch));
 
-const ok = { messages: [{ role: "user", content: "hi" }] };
+const ok = { model: "vendor/free-model:free", messages: [{ role: "user", content: "hi" }] };
 
 test("a request from another origin is refused before anything else", async () => {
   const res = await worker.fetch(post(ok, { Origin: "https://evil.example" }), env());
@@ -48,12 +48,12 @@ test("the switch is off by default and while the key is missing", async () => {
   const { OPENROUTER_API_KEY: _k, ...noKey } = env();
   assert.equal((await worker.fetch(post(ok), noKey as Env)).status, 503);
   const status = await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), env({ ENABLED: "false" }))).json();
-  assert.deepEqual(status, { enabled: false, model: "vendor/free-model:free", remaining_today: 0 });
+  assert.deepEqual(status, { enabled: false, model: "vendor/free-model:free", remaining_today: 0, remaining_for_you: 0 });
   assert.equal(upstreamCalls.length, 0);
 });
 
 test("the upstream gets the site's key and model, never the caller's", async () => {
-  const res = await worker.fetch(post({ ...ok, model: "expensive/model", provider: { order: ["x"] }, user: "u", stream: true }, { Authorization: "Bearer visitor-secret" }), env());
+  const res = await worker.fetch(post({ ...ok, provider: { order: ["x"] }, models: ["expensive/model"], user: "u", stream: true }, { Authorization: "Bearer visitor-secret" }), env());
   assert.equal(res.status, 200);
   const call = upstreamCalls[0]!;
   assert.equal(call.headers.get("Authorization"), "Bearer sk-or-test-secret");
@@ -61,6 +61,16 @@ test("the upstream gets the site's key and model, never the caller's", async () 
   assert.deepEqual(Object.keys(call.body).sort(), ["max_tokens", "messages", "model", "stream"]);
   assert.equal(res.headers.get("Access-Control-Allow-Origin"), ORIGIN);
   assert.ok(!JSON.stringify([...res.headers]).includes("sk-or-test-secret"));
+});
+
+test("a page that named another model must ask its visitor again", async () => {
+  const e = env();
+  for (const model of ["expensive/model", undefined]) {
+    const res = await worker.fetch(post({ ...ok, model }), e);
+    assert.deepEqual([res.status, res.headers.get("X-Should-Retry")], [409, "false"]);
+    assert.match(await res.text(), /is now vendor\/free-model:free, not the one that you chose/);
+  }
+  assert.deepEqual([upstreamCalls.length, countsOf(e)], [0, undefined]);
 });
 
 test("tool calling fields pass; output length and bad shapes are bounded", () => {
@@ -133,6 +143,12 @@ test("one visitor is capped before the day is", async () => {
   assert.equal(third.status, 429);
   assert.ok(Number(third.headers.get("Retry-After")) > 0);
   assert.equal(upstreamCalls.length, 2);
+  // The page asks before it offers the model, so it can say that this address has none left.
+  const left = async (ip: string) => {
+    const { remaining_today, remaining_for_you } = (await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN, "CF-Connecting-IP": ip } }), e)).json()) as Record<string, number>;
+    return [remaining_today, remaining_for_you];
+  };
+  assert.deepEqual([await left("203.0.113.7"), await left("198.51.100.9"), await left("198.51.100.9")], [[1, 0], [1, 1], [1, 1]], "asking takes nothing");
   // Another visitor still has the shared allowance.
   assert.equal((await worker.fetch(post(ok, { "CF-Connecting-IP": "198.51.100.9" }), e)).status, 200);
 });
@@ -157,16 +173,83 @@ test("a new day starts at zero, and without a counter nothing is sent", async ()
   const e = env();
   await worker.fetch(post(ok), e);
   const c = e.COUNTER.get(null);
-  const read = async (day: string) => ((await (await c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, dailyCap: 3, visitorCap: 2 }) })).json()) as { total: number }).total;
+  const read = async (day: string) => 3 - ((await (await c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, visitor: "w", dailyCap: 3, visitorCap: 2 }) })).json()) as { left: number }).left;
   assert.deepEqual([await read(new Date().toISOString().slice(0, 10)), await read("2999-01-01")], [1, 0]);
-  const take = (day: string) => c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, visitor: "v", dailyCap: 9, visitorCap: 9 }) });
+  const take = (day: string) => c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ day, visitor: "v", take: true, dailyCap: 9, visitorCap: 9 }) });
   await take("2999-01-01");
   await take("2998-12-31");
   assert.equal(await read("2999-01-01"), 2, "a late request of the day before does not start the count again");
   upstreamCalls = [];
   const down = env({ COUNTER: { idFromName: () => 1, get: () => ({ fetch: async () => new Response("over the limit", { status: 500 }) }) } });
   assert.equal((await worker.fetch(post(ok), down)).status, 503);
+  // Unknown is not "used up": the page then says that the model is off, not that the day is over.
+  assert.equal(((await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), down)).json()) as { enabled: boolean }).enabled, false);
   assert.equal(upstreamCalls.length, 0);
+});
+
+test("the router's error reaches the page as its reason alone, not the account that owns the key", async () => {
+  const says = (status: number, error: object, headers: Record<string, string> = {}) =>
+    void (globalThis.fetch = (async () => new Response(JSON.stringify({ error, user_id: "user_owner" }), { status, headers })) as typeof fetch);
+  says(429, { message: "Provider returned error", code: 429, metadata: { provider_name: "Nvidia" } }, { "Retry-After": "7" });
+  const busy = await worker.fetch(post(ok), env());
+  assert.deepEqual([busy.status, busy.headers.get("Retry-After")], [429, "7"]);
+  assert.match(await busy.text(), /^\{"error":\{"message":"The provider of the shared free model is busy or failed \(HTTP 429, “Provider returned error”\)\. Try again in a minute\.[^"]*","type":"shared_free_model"\}\}$/);
+  // The router can also report an error under HTTP 200, as a body that is no stream.
+  says(200, { message: "Overloaded" });
+  const late = await worker.fetch(post({ ...ok, stream: false }), env());
+  assert.deepEqual([late.status, late.headers.get("X-Should-Retry")], [502, "false"]);
+  assert.doesNotMatch(await late.text(), /user_owner/);
+  says(200, { message: "Overloaded", code: 502 });
+  const known = await worker.fetch(post(ok), env());
+  assert.deepEqual([known.status, known.headers.get("X-Should-Retry")], [502, null], "a status that can be read is retried as always");
+  // A refused key or no credit is the site's trouble: the page is told that the model is away, and not to ask again.
+  for (const status of [401, 402, 403, 404]) {
+    says(status, { message: "User not found." });
+    const res = await worker.fetch(post(ok), env());
+    assert.deepEqual([res.status, res.headers.get("X-Should-Retry")], [503, "false"]);
+    assert.doesNotMatch(await res.text(), /User not found|user_owner/);
+  }
+  globalThis.fetch = (async () => new Response("<html>Bad gateway</html>", { status: 502 })) as typeof fetch;
+  assert.match(await (await worker.fetch(post(ok), env())).text(), /failed \(HTTP 502\)\. Try again/);
+});
+
+test("an error whose body never ends is passed on after a few seconds", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  const e = env({ COUNTER: { idFromName: () => 1, get: () => ({ fetch: async () => Response.json({ left: 1, leftForVisitor: 1, full: null }) }) } });
+  globalThis.fetch = (async () => new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"error":{"message":"Busy"}')) }), { status: 500 })) as typeof fetch;
+  let res: Response | undefined;
+  const asked = worker.fetch(post(ok), e).then((r) => (res = r));
+  const settle = async () => {
+    for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
+  };
+  await settle();
+  assert.equal(res, undefined);
+  t.mock.timers.tick(5000);
+  await settle();
+  assert.equal(res?.status, 500);
+  await asked;
+});
+
+test("when the account's own quota ends before our count does, the day is closed", async () => {
+  const e = env({ DAILY_CAP: "40", IP_CAP: "40" });
+  const left = async () => ((await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), e)).json()) as { remaining_today: number }).remaining_today;
+  let asked = 0;
+  globalThis.fetch = (async () => (asked++, new Response(JSON.stringify({ error: { message: "Rate limit exceeded: free-models-per-day. Add 10 credits", code: 429 }, user_id: "user_owner" }), { status: 429 }))) as typeof fetch;
+  const first = await worker.fetch(post(ok), e);
+  assert.deepEqual([first.status, first.headers.get("X-Should-Retry"), Number(first.headers.get("Retry-After")) > 0], [429, "false", true]);
+  assert.match(await first.text(), /used up.*00:00 UTC/);
+  assert.equal(await left(), 0);
+  assert.equal((await worker.fetch(post(ok), e)).status, 429);
+  assert.equal(asked, 1, "the second request did not go to the router");
+  // The same under HTTP 200, where the status is in the body only.
+  const other = env({ DAILY_CAP: "40", IP_CAP: "40" });
+  globalThis.fetch = (async () => Response.json({ error: { message: "Rate limit exceeded: free-models-per-day.", code: 429 } })) as typeof fetch;
+  assert.deepEqual([await worker.fetch(post(ok), other), await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), other).then((r) => r.json())].map((x) => (x instanceof Response ? x.status : (x as { remaining_today: number }).remaining_today)), [429, 0]);
+  // A late answer of the day before does not close today.
+  const c = e.COUNTER.get(null);
+  const day = async (body: object) => ((await (await c.fetch("https://counter/", { method: "POST", body: JSON.stringify({ visitor: "v", dailyCap: 40, visitorCap: 40, ...body }) })).json()) as { left: number }).left;
+  assert.equal(await day({ day: "2999-01-02", take: true }), 39);
+  assert.equal(await day({ day: "2999-01-01", spent: true }), 39);
 });
 
 test("a redirect is not followed with the key", async () => {
