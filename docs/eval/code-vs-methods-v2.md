@@ -76,6 +76,30 @@ A finding about a real paper stays private until the user of this repository cle
 
 If the result is poor, it is published as it is, these papers move to development, and a changed system gets a new protocol and new papers.
 
+## Before the first run
+
+Written on 2026-12-26 after the material was ready and before the first counted run.
+
+The draw went through 66 of the 287 papers found and took 12, of which 9 are R only:
+
+| Passed over because | Papers |
+| - | - |
+| the OSF project holds no script of the asked kind and size, more than 5 of them, or too many files to go through | 27 |
+| the text names no OSF project, or one that is not public | 15 |
+| the body is not 20 to 90 KB, or cannot be read | 4 |
+| we had seen the paper before | 2 |
+| fewer than 6 places where paper and code clearly say the same | 6 |
+
+Of those last 6 papers, 2 had scripts that belong to another study, 2 describe their analysis too briefly, and in 2 the checking model confirmed too few places (0 of 11 and 3 of 7). A second reader went through each of the 6 before it was given up.
+
+- Fresh sessions of Claude Opus 5.6 listed the places and wrote the changes; GPT-6.3 Astra checked both. The system was also written with Claude, in another session that saw only counts, kinds and these reasons.
+- 18 places were replaced by the next one: 11 allowed no change of the asked kind, in 6 something else in the script gave the change away, and 1 change did not clearly contradict its sentence.
+- Planted: 8 cut-offs or other numbers, 7 model terms, 5 exclusions added, 1 removed, 5 averaging units, 3 steps taken out, 3 recodings, 2 corrections for multiple tests, 2 orders of steps. 36 in all, and 36 controls.
+- The scripts of one paper add up to 120 KB. The page takes 100 KB in all and leaves the third file out. Two of the 36 planted changes are in that file. They stay in the count as not found, so at most 34 can be found.
+- The interval: with the rate of each paper r, `se = sd(r) / sqrt(12)`, `deff = max(1, se² / (p(1-p)/n))`, then Wilson on `n / deff` with the t quantile for 11 degrees of freedom. For finished runs, the ordinary Wilson interval.
+
+SHA-256 of the answer key (72 lines, kept private because it quotes the papers): `3363b6117a2f067b3a8062123419fa3c4a38f0f739797ddaded6c7f5807b5e3c`
+
 ## Changes after the first run
 
 None so far.
