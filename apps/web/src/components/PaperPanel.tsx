@@ -4,7 +4,7 @@ import { parsePlainTextPaper, type PaperCodeFile, type PaperRepository } from "@
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
-import { stillAsChecked } from "../lib/evidence.ts";
+import { stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
 import { humanize, readingLabel } from "../lib/trace.ts";
@@ -129,6 +129,10 @@ export function PaperPanel({ session, className }: { session: Session; className
     body.current?.querySelector(`[data-read="${CSS.escape(activeKey)}"]`)?.scrollIntoView({ behavior: "smooth", block: "nearest" });
   }, [activeKey]);
 
+  const placeOf = (t: PaperTarget) => {
+    const box = body.current?.querySelector(`[data-read="${CSS.escape(t.key)}"]`);
+    return t.line ? box?.querySelector(`[data-line="${t.line}"]`) : box;
+  };
   // A verdict's evidence asked to be shown: scroll to it and keep it marked until other evidence
   // is shown, the paper changes or a run starts. The paper effect comes first, so a focus that
   // arrives with a new paper still wins.
@@ -142,12 +146,33 @@ export function PaperPanel({ session, className }: { session: Session; className
     if (!focus) return;
     setPasting(false);
     setMark(focus);
-    const scroll = requestAnimationFrame(() => {
-      const box = body.current?.querySelector(`[data-read="${CSS.escape(focus.key)}"]`);
-      (focus.line ? box?.querySelector(`[data-line="${focus.line}"]`) : box)?.scrollIntoView({ behavior: "smooth", block: "center" });
-    });
+    const scroll = requestAnimationFrame(() => placeOf(focus)?.scrollIntoView({ behavior: "smooth", block: "center" }));
     return () => cancelAnimationFrame(scroll);
   }, [session.paperFocus]);
+  // "Wide report" and "Show agents" change this panel's width, which moves every line: a marked place
+  // that was in view stays in view.
+  useEffect(() => {
+    const box = body.current;
+    if (!box || !mark) return;
+    let width = box.clientWidth;
+    let seen = true;
+    const look = () => {
+      if (box.clientWidth !== width) return;
+      const [place, view] = [placeOf(mark)?.getBoundingClientRect(), box.getBoundingClientRect()];
+      seen = !!place && place.bottom > view.top && place.top < view.bottom;
+    };
+    const resized = new ResizeObserver(() => {
+      if (box.clientWidth === width) return;
+      width = box.clientWidth;
+      if (seen) placeOf(mark)?.scrollIntoView({ block: "center" });
+    });
+    box.addEventListener("scroll", look, { passive: true });
+    resized.observe(box);
+    return () => {
+      box.removeEventListener("scroll", look);
+      resized.disconnect();
+    };
+  }, [mark]);
 
   const usePasted = () => {
     if (!text.trim()) return;

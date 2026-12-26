@@ -22,3 +22,12 @@ test("a finished report opens wide, unless the visitor chose the agents or the c
   assert.match(app, /if \(!endedWithReport \|\| !autoWide\.current \|\| !matchMedia\("\(min-width: 1024px\)"\)\.matches\) return;/);
   assert.match(app, /onWide=\{chooseWide\}/, "the button records the visitor's choice");
 });
+
+// Checked in Chromium on 2026-12-26: line 16 of the sample's script, marked in the wide report, stays in view after
+// "Show agents" and after "Wide report", and a visitor who scrolled away from it is not taken back.
+test("a marked line that was in view stays in view when the paper panel changes its width", () => {
+  const panel = readFileSync(new URL("../src/components/PaperPanel.tsx", import.meta.url), "utf8");
+  const effect = /const resized = new ResizeObserver\(\(\) => \{([\s\S]*?)\}\);/.exec(panel)?.[1] ?? "";
+  assert.match(effect, /if \(box\.clientWidth === width\) return;/, "only a change of width moves the lines");
+  assert.match(effect, /if \(seen\) placeOf\(mark\)\?\.scrollIntoView\(/);
+});
