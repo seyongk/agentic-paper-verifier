@@ -102,9 +102,8 @@ function CodeFiles({ code, onChange, disabled, repositories = [] }: { code: Pape
   );
 }
 
-export function PaperPanel({ session, className }: { session: Session; className?: string }) {
+export function PaperPanel({ session, pasting, onPasting: setPasting, className }: { session: Session; pasting: boolean; onPasting: (pasting: boolean) => void; className?: string }) {
   const { paper } = session;
-  const [pasting, setPasting] = useState(false);
   const [batching, setBatching] = useState(false);
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
@@ -120,6 +119,7 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [fetching, setFetching] = useState(false);
   const [fetchNote, setFetchNote] = useState<{ text: string; warn: boolean } | null>(null);
   const pdfAbort = useRef<AbortController | null>(null);
+  const fetchAbort = useRef<AbortController | null>(null);
   const reads = useReadings(session);
   const body = useRef<HTMLDivElement>(null);
   const activeKey = [...reads].find(([, r]) => r.active)?.[0];
@@ -139,7 +139,11 @@ export function PaperPanel({ session, className }: { session: Session; className
   const [mark, setMark] = useState<Session["paperFocus"]>(null);
   useEffect(() => setMark(null), [paper]);
   useEffect(() => {
-    if (session.running) setMark(null);
+    if (!session.running) return;
+    setMark(null);
+    // A run reads the open paper, so that is what the panel shows; the draft is kept. An article still on its way would replace it.
+    setPasting(false);
+    fetchAbort.current?.abort();
   }, [session.running]);
   useEffect(() => {
     const focus = session.paperFocus;
@@ -235,15 +239,18 @@ export function PaperPanel({ session, className }: { session: Session; className
       setFetchNote({ text: "Enter a PMCID such as PMC12345678, or a DOI such as 10.3389/fpsyg.2025.1612768.", warn: true });
       return;
     }
+    const ac = new AbortController();
+    fetchAbort.current = ac;
     setFetching(true);
     setFetchNote({ text: "Reading the article from PubMed Central…", warn: false });
     try {
-      const { paper: doc } = await openArticle(ref);
+      const { paper: doc } = await openArticle(ref, ac.signal);
+      ac.signal.throwIfAborted();
       session.setPaper(doc);
       setFetchNote(null);
       setPasting(false);
     } catch (err) {
-      setFetchNote({ text: err instanceof Error ? err.message : String(err), warn: true });
+      setFetchNote(ac.signal.aborted ? { text: "Stopped when the run started. Open the article again to check it.", warn: false } : { text: err instanceof Error ? err.message : String(err), warn: true });
     } finally {
       setFetching(false);
     }

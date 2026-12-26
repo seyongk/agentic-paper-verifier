@@ -47,7 +47,7 @@ function ReturnedTo({ caller, failed = false }: { caller: string; failed?: boole
   return <p className="mb-1 text-[11px] text-peer">{failed ? `Call from ${caller} did not finish` : `Returned to ${caller}`}</p>;
 }
 
-export function ChatPanel({ session, className, wide, onWide }: { session: Session; className?: string; wide: boolean; onWide: (wide: boolean) => void }) {
+export function ChatPanel({ session, className, pasting, wide, onWide }: { session: Session; className?: string; pasting: boolean; wide: boolean; onWide: (wide: boolean) => void }) {
   const { chat, running, events, eventsVersion, network } = session;
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
@@ -101,25 +101,31 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
         {chat.length === 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[13px] leading-5 text-muted">
-              {session.mode === "rules" ? "The agents recompute the numbers the open paper prints and look up its public record." : "The agents check the open paper against its own numbers, code and public record."} Every step shows in the graph and the activity log.
-            </p>
-            <Suggestions questions={samples} ask={session.send} disabled={running || !network}>
-              {session.paper?.id === DEMO_PAPER.id && (
-                // The sample paper is made up; one click away, the same agents check published numbers without a key.
-                <button
-                  type="button"
-                  onClick={() => session.setPaper(REAL_PAPER)}
-                  disabled={running}
-                  className="flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
-                >
-                  <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
-                  <span className="flex-1">
-                    <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
-                    <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
-                  </span>
-                </button>
+              {pasting ? (
+                "Open a paper in the Paper panel, and questions to ask about it appear here."
+              ) : (
+                <>{session.mode === "rules" ? "The agents recompute the numbers the open paper prints and look up its public record." : "The agents check the open paper against its own numbers, code and public record."} Every step shows in the graph and the activity log.</>
               )}
-            </Suggestions>
+            </p>
+            {!pasting && (
+              <Suggestions questions={samples} ask={session.send} disabled={running || !network}>
+                {session.paper?.id === DEMO_PAPER.id && (
+                  // The sample paper is made up; one click away, the same agents check published numbers without a key.
+                  <button
+                    type="button"
+                    onClick={() => session.setPaper(REAL_PAPER)}
+                    disabled={running}
+                    className="flex w-full items-center gap-2.5 rounded-lg border border-accent/40 bg-accent-soft px-3 py-2 text-left hover:border-accent disabled:opacity-50"
+                  >
+                    <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
+                    <span className="flex-1">
+                      <span className="block text-[12.5px] leading-[18px] font-medium text-accent">Or check a real published paper</span>
+                      <span className="block text-[11.5px] leading-4 text-muted">The same agents on published numbers, by fixed rules. No key needed.</span>
+                    </span>
+                  </button>
+                )}
+              </Suggestions>
+            )}
           </div>
         )}
         {chat.map((m) =>
@@ -149,7 +155,7 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
             </div>
           ),
         )}
-        {!running && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
+        {!running && !pasting && askedAboutAnotherPaper(chat, session.paper?.id) && samples.length > 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[12.5px] leading-5 text-muted">A different paper is open now.</p>
             <Suggestions questions={samples} ask={session.send} disabled={!network} />
@@ -169,6 +175,11 @@ export function ChatPanel({ session, className, wide, onWide }: { session: Sessi
           </div>
         )}
       </div>
+      {pasting && !running && session.paper && (
+        <p role="status" className="border-t border-line bg-warn-soft px-3 py-2 text-[12px] leading-[17px] text-warn">
+          No new paper is open yet. Questions still go to “{session.paper.title}”.
+        </p>
+      )}
       <form
         className="flex items-end gap-2 border-t border-line p-2.5"
         onSubmit={(e) => {

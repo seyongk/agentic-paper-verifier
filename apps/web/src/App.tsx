@@ -54,6 +54,8 @@ export function App() {
     const timer = setTimeout(() => autoWide.current && setWide(true), 1200);
     return () => clearTimeout(timer);
   }, [session.running, endedWithReport]);
+  // The Paste view is open: what is typed there is not the open paper yet, which the conversation says.
+  const [pasting, setPasting] = useState(false);
   const toggleTheme = () => {
     const next = theme === "dark" ? "light" : "dark";
     storage.saveTheme(next);
@@ -97,8 +99,8 @@ export function App() {
             : "lg:grid-cols-[minmax(260px,21fr)_minmax(396px,52fr)_minmax(320px,27fr)] 2xl:grid-cols-[minmax(280px,25fr)_minmax(420px,45fr)_minmax(340px,30fr)]",
         )}
       >
-        <ChatPanel session={session} wide={wide} onWide={chooseWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
-        <PaperPanel session={session} className="h-[60vh] lg:order-first lg:h-auto" />
+        <ChatPanel session={session} pasting={pasting} wide={wide} onWide={chooseWide} className="order-first h-[78vh] lg:order-last lg:h-auto" />
+        <PaperPanel session={session} pasting={pasting} onPasting={setPasting} className="h-[60vh] lg:order-first lg:h-auto" />
         {/* The graph is unmounted, not hidden: React Flow measures a hidden pane as zero and writes NaN
             sizes (it fits itself again when it comes back). The log is only hidden, so the rows a
             visitor opened and where they scrolled are still there after "Show agents". */}
