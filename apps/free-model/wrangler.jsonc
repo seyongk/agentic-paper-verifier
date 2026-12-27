@@ -6,7 +6,7 @@
   "durable_objects": { "bindings": [{ "name": "COUNTER", "class_name": "DailyCounter" }] },
   "exports": { "DailyCounter": { "type": "durable-object", "storage": "sqlite" } },
   "vars": {
-    "ENABLED": "false",
+    "ENABLED": "true",
     "MODEL": "nvidia/nemotron-3.5-super-vl:free",
     "ALLOWED_ORIGIN": "https://agentic-paper-verifier.pages.dev",
     "DAILY_CAP": "44",
