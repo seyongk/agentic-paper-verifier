@@ -70,6 +70,7 @@ export interface Env {
 }
 
 const UPSTREAM = "https://openrouter.ai/api/v1/chat/completions";
+const KEY_INFO = "https://openrouter.ai/api/v1/key";
 const MAX_BODY_CHARS = 700_000;
 const MAX_MESSAGES = 80;
 const MAX_TOOLS = 24;
@@ -108,6 +109,21 @@ async function counted(env: Env, day: string, visitor: string, what: { take?: tr
   const res = await env.COUNTER.get(env.COUNTER.idFromName("all")).fetch("https://counter/", { method: "POST", body });
   if (!res.ok) throw new Error(`The counter answered ${res.status}.`);
   return (await res.json()) as Allowance;
+}
+
+/**
+ * What the router says is left of the account's own free quota today. The site's makers use the same
+ * account for their tests, which the counter does not see. Asking takes none of the quota.
+ */
+async function leftAtRouter(env: Env): Promise<number | "key refused" | "unknown"> {
+  try {
+    const res = await fetch(KEY_INFO, { headers: { Authorization: `Bearer ${env.OPENROUTER_API_KEY}` }, redirect: "manual", signal: AbortSignal.timeout(3000) });
+    if (res.status === 401 || res.status === 403) return "key refused";
+    const left = obj(obj(obj(await res.json())?.["data"])?.["free_model_daily_requests"])?.["remaining"];
+    return res.ok && typeof left === "number" ? Math.max(0, left) : "unknown";
+  } catch {
+    return "unknown";
+  }
 }
 
 /** The words are the page's: its model settings and the button in them. */
@@ -219,8 +235,11 @@ export default {
     if (request.method === "GET" && url.pathname === "/status") {
       const day = utcDay(new Date());
       const now = enabled ? await counted(env, day, await visitorKey(request, day)).catch(() => null) : null;
-      // Without its counts the relay lets nothing through, which is as good as off.
-      return new Response(JSON.stringify({ enabled: !!now, model: env.MODEL, remaining_today: now?.left ?? 0, remaining_for_you: now?.leftForVisitor ?? 0 }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
+      const real = now?.left ? await leftAtRouter(env) : "unknown";
+      // Without its counts the relay lets nothing through, which is as good as off; so is a key that the router refuses.
+      const on = now && real !== "key refused" ? now : null;
+      const most = typeof real === "number" ? real : Infinity;
+      return new Response(JSON.stringify({ enabled: !!on, model: env.MODEL, remaining_today: Math.min(on?.left ?? 0, most), remaining_for_you: Math.min(on?.leftForVisitor ?? 0, most) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/chat/completions") return reply(env, 404, "Not found.");
     if (!enabled) return reply(env, 503, OFF, NO_RETRY);

@@ -256,6 +256,32 @@ test("when the account's own quota ends before our count does, the day is closed
   assert.equal(await day({ day: "2999-01-01", spent: true }), 39);
 });
 
+test("the page is offered no more than the account itself has left", async () => {
+  const e = env({ DAILY_CAP: "44", IP_CAP: "24" });
+  const seen: Array<{ url: string; init: RequestInit | undefined }> = [];
+  const status = async (answer: () => Response) => {
+    globalThis.fetch = (async (url: unknown, init?: RequestInit) => (seen.push({ url: String(url), init }), answer())) as typeof fetch;
+    const res = await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), e);
+    const text = await res.text();
+    assert.doesNotMatch(text, /owner|sk-or/);
+    const { enabled, remaining_today, remaining_for_you } = JSON.parse(text) as Record<string, unknown>;
+    return [enabled, remaining_today, remaining_for_you];
+  };
+  const key = (quota: unknown) => () => Response.json({ data: { label: "sk-or-v1-abc", creator_user_id: "user_owner", free_model_daily_requests: quota } });
+  assert.deepEqual(await status(key({ limit: 50, used: 45, remaining: 5 })), [true, 5, 5], "our own tests took 45");
+  assert.deepEqual(await status(key({ limit: 50, used: 20, remaining: 30 })), [true, 30, 24]);
+  assert.deepEqual(await status(key({ limit: 50, used: 0, remaining: 50 })), [true, 44, 24], "our cap still holds");
+  assert.deepEqual(await status(key({ limit: 50, used: 50, remaining: 0 })), [true, 0, 0]);
+  // When the router does not say, our own count stands.
+  for (const answer of [key(null), key({ remaining: null }), () => new Response("busy", { status: 500 }), () => Response.json({ data: { free_model_daily_requests: { remaining: 0 } } }, { status: 500 })]) assert.deepEqual(await status(answer), [true, 44, 24]);
+  assert.deepEqual(await status(() => { throw new TypeError("network"); }), [true, 44, 24]);
+  // A refused key is not offered.
+  for (const code of [401, 403]) assert.deepEqual(await status(() => Response.json({ error: { message: "User not found." } }, { status: code })), [false, 0, 0]);
+  assert.deepEqual([...new Set(seen.map(({ url, init }) => `${init?.method ?? "GET"} ${url} ${init?.redirect}`))], ["GET https://openrouter.ai/api/v1/key manual"]);
+  assert.ok(seen.every(({ init }) => new Headers(init?.headers).get("Authorization") === `Bearer ${e.OPENROUTER_API_KEY}`));
+  assert.equal(countsOf(e), undefined, "asking takes nothing");
+});
+
 test("a redirect is not followed with the key", async () => {
   const seen: Array<RequestInit | undefined> = [];
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => (seen.push(init), new Response(null, { status: 302, headers: { Location: "https://elsewhere.example" } }))) as typeof fetch;
