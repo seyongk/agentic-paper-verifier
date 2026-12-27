@@ -90,7 +90,8 @@ To see the agents on a live model, reload the page, press "Use a live model with
 
 - An answer is a list of places to look at, not a verdict. It does not say which side is right, or that a result would change.
 - Besides the 72 places we watched, the answers made 30 other definite claims. Two judge models agreed with 17 of them. Neither is independent of the test (one had checked it, the other is from the family that wrote it), and no person has checked any.
-- Planted differences are probably easier to find than real ones, and the test had one free model, one run per paper and no other method for comparison.
+- Planted differences are probably easier to find than real ones, and the test had one free model and one run per paper.
+- **Our two readers were not clearly better than one plain prompt.** A day later the same free model got one prompt, with our numbered text and our checking program. By the same automatic count, the prompt found 30 of the 36 planted changes and raised 6 false alarms; our readers found 28 and raised 6. The prompt ran with the site's 60-second limit on thinking. The test of our readers, by a mistake in our test program, ran without it.
 - The keyless rules read tables only in papers opened from PubMed Central, and only results whose columns show which p belongs to which test.
 - Without a key or the shared free model, fixed rules or a script take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
 
@@ -100,7 +101,7 @@ The hard part of an open agentic web is the boundary between sites: what may cro
 
 ## What's next for Paper & Pipeline Verifier
 
-- Real differences between code and Methods, checked by people, and the same test for other models and for one long prompt.
+- Real differences between code and Methods, checked by people, the same test for other models, and agents that beat one plain prompt.
 - Fetching scripts from OSF projects and archives, which still have to be attached by hand.
 ```
 

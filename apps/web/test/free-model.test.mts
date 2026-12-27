@@ -216,12 +216,16 @@ test("the router's error reaches the page as its reason alone, not the account t
 test("an error whose body never ends is passed on after a few seconds", async (t) => {
   t.mock.timers.enable({ apis: ["setTimeout"] });
   const e = env({ COUNTER: { idFromName: () => 1, get: () => ({ fetch: async () => Response.json({ left: 1, leftForVisitor: 1, full: null }) }) } });
-  globalThis.fetch = (async () => new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"error":{"message":"Busy"}')) }), { status: 500 })) as typeof fetch;
+  // The clock may only move once the router was asked: the visitor's hash before it is made on another thread.
+  let sent = () => {};
+  const routerAsked = new Promise<void>((r) => (sent = r));
+  globalThis.fetch = (async () => (sent(), new Response(new ReadableStream({ start: (c) => c.enqueue(new TextEncoder().encode('{"error":{"message":"Busy"}')) }), { status: 500 }))) as typeof fetch;
   let res: Response | undefined;
   const asked = worker.fetch(post(ok), e).then((r) => (res = r));
   const settle = async () => {
     for (let i = 0; i < 20; i++) await new Promise((r) => setImmediate(r));
   };
+  await routerAsked;
   await settle();
   assert.equal(res, undefined);
   t.mock.timers.tick(5000);

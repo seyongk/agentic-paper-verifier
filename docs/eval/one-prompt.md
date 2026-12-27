@@ -1,6 +1,6 @@
-# One plain prompt against the agent network: protocol
+# One plain prompt against the agent network
 
-Written on 2026-12-26, before any run counted here. [Version 2](code-vs-methods-v2.md) measured the network on 12 papers and had nothing to compare it with. This adds a comparison: the same model name, given one plain prompt.
+The protocol was written on 2026-12-26, before any run counted here; the [result](#result) of 2026-12-27 is at the end. [Version 2](code-vs-methods-v2.md) measured the network on 12 papers and had nothing to compare it with. This adds a comparison: the same model name, given one plain prompt.
 
 ## The two sides
 
@@ -59,3 +59,54 @@ Counted after the version 2 runs from the stored readings, without a new request
 | Both, joined | 28 | 24 | 6 | 30 |
 
 Joined, the two readings find 3 or 4 more planted changes than either one alone, and they also flag more agreeing places than the reading from the paper to the code.
+
+## Result
+
+All 12 papers were run on 2026-12-27 between 09:01 and 09:13 KST, one run each. None was repeated, none reached the limit of 180 seconds or 6 requests, and every run ended with readable rows. Both sides were scored with the code of commit `afe919f`.
+
+| | One prompt | Agent network | Network minus one prompt | 95% interval |
+| - | - | - | - | - |
+| Planted changes found, of 36 | 30 | 28 | -2 | -6 to 2 |
+| of these, without a doubt | 21 | 24 | 3 | -5 to 11 |
+| Flags on agreeing places, of 36 | 6 | 6 | 0 | -6 to 6 |
+| Other differences without a doubt | 32 | 30 | -2 | -31 to 20 |
+| Model requests for the readings | 19 | 25 | | |
+
+A flag on an agreeing place is an automatic match, for both sides. For the network, two judge models saw a false alarm in only 2 of its 6; nobody has judged those of the one prompt.
+
+Both sides found 27 of the planted changes, only the one prompt 3, only the network 1, neither 5. Of the agreeing places both flagged 1, and each side alone 5 others.
+
+This test shows no clear difference on any of the four counts, which is not the same as showing that the two do equally well. It gives no ground to say that two specialised readers find more than one plain prompt.
+
+### The two sides did not have the same limit on thinking
+
+The table at the top says that both sides had to answer after 60 seconds of thinking. That is wrong for the network. While we wrote this result up, we saw readings of 100 seconds in its stored runs. The harness of version 2 (`scripts/eval/page-run.mjs`) waited for the whole reply of the model and then handed it to the page in one piece, so the page's clock started only when the thinking was over. `bench.mjs` passes the reply on as it arrives, so the clock worked for the one prompt: in 7 of the 12 papers the model was stopped after 60 seconds and asked again without thinking.
+
+- A visitor gets the reply as it arrives, so the limit applies to them. Version 2 measured the public page without it.
+- We do not know which way this moved the counts of version 2. On the 7 development papers, with 21 planted changes, the stored readings of the same prompts found 17 without the limit (one run) and 19 and 20 with it (two runs), with 1, 1 and 3 flags on agreeing places.
+- The output tokens of the two sides cannot be compared, because a stopped request reports none.
+- The times cannot be compared either. The 33 to 93 seconds of the one prompt are those of the reading alone. The 40 to 112 seconds of version 2 run from the question to the finished page.
+
+Also to be read with care:
+
+- The two sides ran a day apart, and the provider can change the model behind the name.
+- Both sides got the numbered text and went through the program that checks quotations and line numbers. How either would do without them was not measured.
+- Nobody has judged the 32 other differences of the one prompt. For the network, two judge models agreed with 17 of 30.
+
+## The network again, with the limit: protocol
+
+Written on 2026-12-27, before the run. We decided on it after we had seen the result above and the counts of the development papers, so it is a correction of our test and not an independent second one.
+
+- The network's two readers, with the prompts and settings that version 2 froze, on the same 12 papers in the same order, through `bench.mjs`, on 2026-12-28 after 09:00 KST:
+
+```bash
+for reader in code_reader methods_reader; do
+  node scripts/eval/bench.mjs --reader $reader --max-seconds 180 --max-requests 3 --out DIR PAPER_DIR...
+done
+```
+
+- One run each. As above, only a run that the provider refuses before any token is repeated, and that is reported. If the free quota ends first, the remaining runs follow on the next day.
+- A reader that reaches 180 seconds or 3 requests, or ends without readable rows, adds nothing to its paper. An answer that comes after the stop at 60 seconds of thinking counts like any other.
+- The two readers run one after the other and not at the same time as on the page, and the lead agent that passes the question on is left out. The time given is that of the slower reader.
+- Counted and compared as above, with all 12 papers: the stored one-prompt answers against these, and these against the runs of version 2. Everything is scored with the code of commit `afe919f`, as above. If that code turns out to be wrong, the corrected counts are given beside these.
+- Published whatever it shows, beside the table above, which stays. The result of version 2 stays the main one on the page, with what was wrong in it. There is no third run on these papers: after this one they are development papers.

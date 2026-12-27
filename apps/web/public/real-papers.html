@@ -168,9 +168,56 @@
         </table>
       </div>
       <p>
-        So an answer is a list of places to look at, not a verdict. Planted changes are probably easier to find than real ones, the test used papers that describe their analysis clearly, no person labelled
-        the results, and we ran no other method for comparison. The model itself misquotes: the 0 is the work of a program that checks each line number, and each quotation of eight or more characters, against the
+        So an answer is a list of places to look at, not a verdict. Planted changes are probably easier to find than real ones, the test used papers that describe their analysis clearly, and no person labelled
+        the results. The model itself misquotes: the 0 is the work of a program that checks each line number, and each quotation of eight or more characters, against the
         files, and marks such points as uncertain.
+      </p>
+      <h3 id="one-prompt">Next to one plain prompt</h3>
+      <p>
+        A day later we gave the same free model one short prompt instead of our two reading agents, with the same numbered text and the same checking program. Both sides are counted here in the same automatic
+        way.
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="one-prompt">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">On the same 12 papers</th>
+              <th scope="col">One prompt</th>
+              <th scope="col">Our agents</th>
+              <th scope="col">Agents minus prompt, 95% interval</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Planted changes found, of 36</td>
+              <td>30</td>
+              <td>28</td>
+              <td>−6 to 2</td>
+            </tr>
+            <tr>
+              <td>of these, stated without a doubt</td>
+              <td>21</td>
+              <td>24</td>
+              <td>−5 to 11</td>
+            </tr>
+            <tr>
+              <td>False alarms on steps that agree, of 36</td>
+              <td>6</td>
+              <td>6</td>
+              <td>−6 to 6</td>
+            </tr>
+            <tr>
+              <td>Other differences, stated without a doubt</td>
+              <td>32</td>
+              <td>30</td>
+              <td>−31 to 20</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        There is no clear difference, so we do not claim that more agents find more. The two tests ran a day apart, and only the one prompt had this site’s limit of 60 seconds for thinking: our test program had
+        switched it off for our agents by mistake. We will run them again with the limit and publish the result here, whatever it is.
       </p>
       <details>
         <summary>How the test was made, and how the intervals were computed</summary>
@@ -183,7 +230,9 @@
         <p>
           These are Wilson intervals. Those for planted changes, false alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not
           independent. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the hash of the answer key
-          and every deviation we know of are in <code>docs/eval</code> of this site’s repository. What the agents said about these 12 papers is not published.
+          and every deviation we know of are in <code>docs/eval</code> of this site’s repository. Our test program gave each reply to the page in one piece, so the page’s
+          limit of 60 seconds for thinking, which holds for a visitor, never took effect. The automatic count gives our agents 28 and not 26 because the table
+          above counts two changes as not found: their main line is in a script file that the page left out for its size. What the agents said about these 12 papers is not published.
         </p>
       </details>
 

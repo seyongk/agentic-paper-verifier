@@ -140,7 +140,7 @@ What the numbers do not say:
 
 - They come from planted changes, which are probably easier to find than real differences.
 - They hold for papers that describe their analysis clearly. Of the 18 papers that met the other rules, 6 were left out because fewer than 6 steps could be matched, and changes were planted only on sentences that name a number, method, variable, direction or order.
-- There is no baseline run, so they do not show that this network does better than one long prompt to the same model.
+- They do not show that this network does better than one prompt to the same model. A [comparison on the next day](one-prompt.md#result) found no clear difference.
 - Each paper was run once, so the intervals do not show how much a second run would differ.
 - No person labelled anything. Claude Opus 5.6 wrote the places and changes, and GPT-6.3 Astra alone checked them. GPT-6.3 Astra and Claude Opus 5.5 then judged the other claims (22 and 18 of 30 confirmed). No judge is independent of the preparation, and they can share a mistake.
 - The system, the checking model and the judges all read the text without its tables, figures, footnotes and supplements. Of the 30 other claims, 9 say that the paper does not mention a step; it may stand in one of those parts.
@@ -161,6 +161,10 @@ Where we departed from the protocol, all of it before the first run:
 - **Papers that fell short got a second try.** Their places were listed again and, where there were enough, checked again. Six still fell short. A seventh, PMC13875326, went from 5 confirmed places to 6 and was kept; one of its planted changes is on a place that only the second list has. Without this paper the result is 24 of 33 found and 6 of 33 false alarms.
 - **One paper was passed over because the OSF server answered with an error,** and it was not tried again. It is among the 27 in the first row of the table of papers passed over.
 - **The judges did not see every other difference.** The protocol says so, but the scoring program hands on only differences and steps missing from the paper, not steps missing from the code (the 36 above).
+
+Found on 2026-12-27, after the result was published:
+
+- **The page's limit on thinking did not apply in these runs.** The network file lets a reader think for 60 seconds and then asks again without thinking. Our harness gave each reply to the page in one piece after the model had finished, so the page's clock started only when the thinking was over. About 10 of the 24 readings thought for longer than 60 seconds, by their tokens; one used its whole output limit on it. A visitor's page gets the reply as it arrives, and there the limit applies. So the counts and times above are those of the page without this limit. [The network runs again with it](one-prompt.md#the-network-again-with-the-limit-protocol).
 
 What the scoring counts:
 

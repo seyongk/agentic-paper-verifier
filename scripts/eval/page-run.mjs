@@ -14,7 +14,8 @@
 // --min-left       stop when fewer free requests than this are left today (default 6)
 //
 // Papers run one after the other. Node carries the page's model requests on, since Chromium drops long ones
-// when the machine's network changes. The key goes into the page's key field only and is taken out of
+// when the machine's network changes. It hands each reply over in one piece, after the model has finished, so
+// the page's limit on thinking (`think_ms`) never applies here, as it does for a visitor; bench.mjs keeps it. The key goes into the page's key field only and is taken out of
 // everything stored. Standard output has times and counts, no findings. Exit: 0 done, 2 usage, 3 quota.
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { mkdir, writeFile } from "node:fs/promises";
