@@ -23,7 +23,7 @@ h3 { font-size: 1.05rem; line-height: 1.35; margin: 2rem 0 0.75rem; scroll-margi
 p { color: var(--fg); max-width: 56rem; }
 a { color: var(--accent); }
 .back { font-size: 0.9rem; margin: 0; }
-.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(15rem, 1fr)); gap: 0.75rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
+.cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(13.5rem, 1fr)); gap: 0.75rem; list-style: none; margin: 1.5rem 0 0; padding: 0; }
 .cards a { box-sizing: border-box; display: block; height: 100%; padding: 1rem 1.1rem; border: 1px solid var(--line); border-radius: 0.75rem; background: var(--soft); color: var(--fg); text-decoration: none; }
 .cards a:hover { border-color: var(--accent); }
 .cards span { display: block; font-size: 0.9rem; line-height: 1.5; }

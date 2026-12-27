@@ -38,11 +38,13 @@ test("the cards on the real papers page say what its tables and sections say", (
     ["code-test", "Differences we planted 23 of 36 found in the scripts of 12 papers, and 3 more marked uncertain. False alarms: 6 on 36 steps that agree."],
     ["p-values", "Printed p values 11 of 75 recomputed test results do not fit their printed p value. Of 40 papers drawn at random, 11 had results we could recompute and 4 of them a mismatch."],
     ["tables", "Text and tables of newer papers 15 of 1,922 test results and ratios do not fit their own numbers, one of them through our own mistake. We found some to recompute in 116 of 300 papers."],
+    ["retracted", "Retracted references 24 of 26 papers whose references match a retraction in the Retraction Watch data are flagged by our check. The 26 come from 3,000 new papers."],
   ]);
   // The numbered list starts at 61, so its fourth line is 64.
   const lines = /<ol class="lines" start="61">([\s\S]*?)<\/ol>/.exec(page)![1]!.match(/<li>.*<\/li>/g)!;
   assert.match(plain(lines[3]!), /^pairwise\.t\.test/);
   assert.match(section("code"), /A Pairwise Wilcox test within the/);
+  assert.match(section("retracted"), /cite a work listed as retracted 15 \(0\.8%\) 11 \(1\.1%\) .* for which our check names one 14 of 15 10 of 11 /);
   assert.match(section("code-test"), /each of 12 new papers, 36 in all\..* 26 of 36 \(72%\).* the other 3 as uncertain 23 of 36 .* 6 of 36 \(17%\)/);
   const rows = page.slice(page.indexOf('<h2 id="p-values">')).split("<h2")[1]!.split("<tr>").slice(2);
   assert.equal(rows.length, 11);

@@ -61,6 +61,29 @@ Without these, 13 articles and 9 meta-analyses remain, of which 11 and 6 cite a 
 
 The reading also compared the date of the retraction notice at OpenAlex with Retraction Watch: 27 of the 28 works have a dated notice there. 22 of the dates agree to the month, four are up to four months later, and one, given without a day, is nine months too early, probably the date of the volume. So the check orders a notice without a day against the paper by the year alone.
 
+## Results, second part (2026-12-27)
+
+The site's check, asked on 2026-12-27 between 10:27 and 10:38 KST for the 26 papers above and for the first 250 of each list (523 papers in all). OpenAlex answered for each of them.
+
+| | Articles | Meta-analyses |
+| - | - | - |
+| Papers that cite a retracted work | 15 | 11 |
+| … for which the check names one | 14 (93%, 70–99%) | 10 (91%, 62–98%) |
+| Retracted works named, of those cited in them | 16 of 17 | 10 of 11 |
+| First 250 papers: references printed, and listed by OpenAlex | 15,289 and 13,123 | 16,567 and 12,842 |
+| … papers without a retracted reference by the reference answer | 248 | 249 |
+| … of these, papers for which the check names one | 3 | 0 |
+
+The reasons, looked up one by one:
+
+- **The 2 misses are not retractions in the narrow sense.** One work was retracted and replaced by a corrected version, the other is the Cochrane review with the reason "temporary removal". The check's answer has both, set apart as marked but "not pulled from the record". This rule was added after the first part had shown these two works, so the misses were expected.
+- **The 3 extra ones are retracted.** The publisher's retraction notice for each is at Crossref; the Retraction Watch file of 2026-12-24 has no entry for them, by DOI or by title. Two notices are of December 2026, after the citing papers came out. The third is of August 2025, four months before the journal received the citing paper.
+- In three of the papers with a known retracted reference the check named one more. Those three works are the same case: a notice at Crossref, no entry in the file.
+
+So the protocol was wrong in saying that OpenAlex takes its marks from Retraction Watch: it has others too. And the reference answer misses retractions, so the counts of the first part leave some out (and, as read above, hold four papers whose marked work was not withdrawn for its findings).
+
+For these 500 papers OpenAlex lists 25,965 references where 31,856 are printed (82%). We compared the numbers, not each reference. None of the 26 papers was missed for that reason, but a retracted work that OpenAlex does not list stays unseen. The report therefore says how many references it asked about.
+
 ## What we will publish
 
 The counts, whatever they show. Not which papers they are.

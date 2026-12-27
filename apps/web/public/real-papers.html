@@ -52,6 +52,13 @@
             <span>test results and ratios do not fit their own numbers, one of them through our own mistake. We found some to recompute in 116 of 300 papers.</span>
           </a>
         </li>
+        <li>
+          <a href="#retracted">
+            <span class="kind">Retracted references</span>
+            <strong>24 of 26</strong>
+            <span>papers whose references match a retraction in the Retraction Watch data are flagged by our check. The 26 come from 3,000 new papers.</span>
+          </a>
+        </li>
       </ul>
 
       <h2 id="code">One paper’s code against its Methods</h2>
@@ -434,6 +441,56 @@
           BMJ Open that mention an odds or hazard ratio and a 95% CI.
         </p>
       </details>
+
+      <h2 id="retracted">3,000 new papers: do they cite retracted work?</h2>
+      <p>
+        If you agree, the keyless check asks the OpenAlex catalogue which of a paper’s references are retracted. We drew 2,000 open-access articles and 1,000 papers with “meta-analysis” in their title at random, all in English and
+        from September and October 2026. Our answer key was the reference list of each paper at PubMed Central, matched with the Retraction Watch data of 24 December 2026. Then we asked our check about the papers that cite a work listed there.
+      </p>
+      <div class="table" tabindex="0" role="region" aria-labelledby="retracted">
+        <table>
+          <thead>
+            <tr>
+              <th scope="col">Measured on 26 and 27 December 2026</th>
+              <th scope="col">Articles</th>
+              <th scope="col">Meta-analyses</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <td>Papers</td>
+              <td>2,000</td>
+              <td>1,000</td>
+            </tr>
+            <tr>
+              <td>cite a work listed as retracted</td>
+              <td>15 (0.8%)</td>
+              <td>11 (1.1%)</td>
+            </tr>
+            <tr>
+              <td>of these, papers citing one retracted before the journal received the paper (or published it, if no such date is printed)</td>
+              <td>13</td>
+              <td>8</td>
+            </tr>
+            <tr>
+              <td>Papers citing a listed work, whatever its date, for which our check names one</td>
+              <td>14 of 15</td>
+              <td>10 of 11</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <p>
+        In the other two papers the cited work was replaced by a corrected version or taken down for a time. The check shows such works apart, a rule we added after we had seen these two. Two more papers cite a guideline of which
+        the publisher had removed a second copy, issued by mistake.
+      </p>
+      <p>
+        We also asked the check about the first 250 papers of each list, whatever they cite. For 497 of these 500 our key had no retracted work, and in 3 of them the check named one. The publishers of these three cited works have
+        issued a retraction notice that the Retraction Watch data did not have, so our key misses some.
+      </p>
+      <p>
+        For these 500 papers OpenAlex lists 25,965 references where 31,856 are printed (82%), so a retracted work can also stay unseen. Citing one is not a mistake by itself: a paper can discuss it. We do not name these papers.
+      </p>
 
       <h2 id="built-on">34 papers we used to build the p value rules</h2>
       <p>
