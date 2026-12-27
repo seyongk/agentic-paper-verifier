@@ -70,7 +70,7 @@ To see the agents on a live model, reload the page, press "Use a live model with
 
 - **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper text and any code you attach go through our relay to OpenRouter.
 - **It asks before an agent contacts an outside site, tool or database.** Nothing is sent to Replication Desk, to our second agent site Methods Critic, to the OpenAlex catalogue or to our effect size MCP server until you agree.
-- **It works with sites we did not write.** On 26 December 2026 our runtime could fetch and validate a network from 327 of the 335 entries of the specification's site list. Replication Desk is one that our agents call.
+- **It works with sites we did not write.** On 26 December 2026 our runtime could fetch and validate a network from 327 of the 335 entries of the specification's site list. Replication Desk is one that our agents call. On 27 December 2026 its agent and ours also ran together on the shared free model, in 78 seconds.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and recomputes a published paper's p value with our published tool.
 - **So can the browser's own agent.** The specification lists WebMCP, the proposed standard for this, as future work. Where a browser has it (Chrome, behind a flag, from version 149), our page offers its agent six checks that need no key and no model. We tested them in Chromium 160.
 

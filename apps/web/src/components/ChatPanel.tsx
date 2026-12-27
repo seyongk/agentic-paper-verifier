@@ -113,7 +113,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               )}
             </p>
             {!pasting && (
-              <Suggestions questions={samples} ask={session.send} disabled={running || !network} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : session.sharedModel ? sharedCost(samples[0]) : undefined}>
+              <Suggestions questions={samples} ask={session.send} disabled={running || !network} shared={session.sharedModel} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : session.sharedModel ? sharedCost(samples[0]) : undefined}>
                 {session.paper?.id === DEMO_PAPER.id && (
                   // The sample paper is made up; one click away, the same agents check published numbers without a key.
                   <button
@@ -167,7 +167,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
         {!running && !pasting && otherPaper && samples.length > 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[0.78125rem] leading-5 text-muted">A different paper is open now.</p>
-            <Suggestions questions={samples} ask={session.send} disabled={!network} />
+            <Suggestions questions={samples} ask={session.send} disabled={!network} shared={session.sharedModel} />
           </div>
         )}
         {running && (
@@ -237,7 +237,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
 }
 
 /** The suggested questions: the first, which checks the whole paper, as the one large button; the rest as a list. */
-function Suggestions({ questions, ask, disabled, hint, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; hint?: string | undefined; children?: ReactNode }) {
+function Suggestions({ questions, ask, disabled, hint, shared, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; hint?: string | undefined; shared?: boolean; children?: ReactNode }) {
   const [whole, ...single] = questions;
   return (
     <>
@@ -250,7 +250,7 @@ function Suggestions({ questions, ask, disabled, hint, children }: { questions: 
       {children}
       {single.length > 0 && (
         <div>
-          <p className="text-[0.75rem] font-medium text-muted">Or ask one thing</p>
+          <p className="text-[0.75rem] font-medium text-muted">Or ask one thing{shared && <span className="font-normal"> · each can take up to about 18 requests</span>}</p>
           <ul className="mt-1 divide-y divide-line">
             {single.map((q) => (
               <li key={q}>
