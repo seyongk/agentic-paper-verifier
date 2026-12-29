@@ -3,6 +3,8 @@ import { FREE_MODEL_ORIGIN } from "./free-model.ts";
 
 /** The router's model name for the rule-based check of a pasted paper without a key; the activity log names the mode by it. */
 export const RULE_MODEL = "rule-based-check";
+/** The same for the replay of a recorded run: this, then the live model's name. */
+export const RECORDED_MODEL = "recorded: ";
 
 export interface ProviderPreset {
   id: ProviderId;

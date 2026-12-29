@@ -51,7 +51,9 @@ It is for authors who want to check their paper and scripts before they submit, 
 2. Press the last suggested question. This page recomputes a published F test and asks whether it may contact Replication Desk, a site another team built.
 3. Press "Allow once". Replication Desk checks the same sentence on its own page, and both sites get p = .058, not the printed .049. Replication Desk warns that the result may no longer be significant. Our page also reads the Wilks' Λ in that sentence, which does fit the printed p, so the F may be the misprint. Two answers side by side show the reviewer what to ask.
 
-To see the agents on a live model, reload the page, press "Use a live model without a key", then "Use the shared free model", and ask the first question. It compares the sample paper's script with its Methods in 1 to 2 minutes. All visitors share 44 requests a day, and one comparison usually takes 3 to 5.
+To see what a live model answers, open [a published paper with its R script](https://agentic-paper-verifier.pages.dev/?example=code) and press the first question. In about 11 seconds the page replays one of our three recorded runs, four times faster. The model's replies are word for word; every quotation and line number is checked again in your browser.
+
+To ask a live model yourself, reload that page, press "Use a live model without a key", then "Use the shared free model", and ask the same question. It takes 1 to 2 minutes, and the answer can differ from the recorded one. All visitors share 44 requests a day, and one comparison usually takes 3 to 5.
 
 [This link](https://agentic-paper-verifier.pages.dev/?spec-checks) runs eight checks from the specification in your browser, against stand-in sites: what a partner site never receives (your model key, private fields) and what gets stopped (an invalid network, a call cycle, an over-budget request, a blocked site, a declined call, a changed tool bundle).
 
@@ -59,7 +61,7 @@ To see the agents on a live model, reload the page, press "Use a live model with
 
 - **Contradictions we planted: 23 of 36 found, and 3 more marked uncertain.** They were in the scripts of 12 papers the agents had not seen. Together that is 72% (95% interval 53-86%). The agents also raised 6 false alarms on 36 steps where paper and script agree. A paper took 40 to 112 seconds on the public site, with a free OpenRouter model and our own key.
 - **How we kept that test fair.** We froze the agents and committed the rules, then took the first 12 papers of a random order that passed screening. Separate AI sessions planted the contradictions. The report lists where we departed from the rules, all before the first run.
-- **A real one.** We had developed the agents on the Wilcoxon paper, among others. Asked one general question three times on 26 December 2026, they named the t tests every time, in 43 to 93 seconds.
+- **A real one.** We had developed the agents on the Wilcoxon paper, among others. Asked one general question three times on 26 December 2026, they named the t tests every time, in 43 to 93 seconds. [The first of the three can be replayed](https://agentic-paper-verifier.pages.dev/?example=code) without a key.
 - **Printed p values, no key.** We drew 40 papers at random, none of them used to build the mismatch rules. Of 75 results we could recompute, 11, in 4 papers, do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers#p-values), each with a link that opens the paper for the same check.
 - **Text and tables, no key.** In 300 papers from September and October 2026 the page recomputed 1,922 results, most of them ratios with confidence intervals. 15 do not fit, in 7 papers; one of the 15 was our mistake, since fixed. Of 100 table results drawn at random, 98 were read as printed.
 - **Retracted references, no key.** Of 3,000 open-access papers from September and October 2026, 26 cite a work that Retraction Watch lists as retracted. For 24 of these 26 papers our check names at least one such work. In the other two the work was replaced or taken down for a time, and the check shows it apart.
@@ -94,7 +96,7 @@ To see the agents on a live model, reload the page, press "Use a live model with
 - Planted differences are probably easier to find than real ones, and the test had one free model and one run per paper.
 - **Our two readers were not clearly better than one plain prompt.** A day later the same free model got one prompt, with our numbered text and our checking program. By the same automatic count, the prompt found 30 of the 36 planted changes and raised 6 false alarms; our readers found 28 and raised 6. The prompt ran with the site's 60-second limit on thinking. The test of our readers, by a mistake in our test program, ran without it.
 - The keyless rules read tables only in papers opened from PubMed Central, and only results whose columns show which p belongs to which test.
-- Without a key or the shared free model, fixed rules or a script take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
+- Without a key or the shared free model, fixed rules, a script or one recorded run take the model's part, including what the other sites' agents say. The checks themselves run for real, Replication Desk's included. We know of no other team's site that calls our network yet.
 
 ## What we learned
 

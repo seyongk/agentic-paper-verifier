@@ -62,6 +62,9 @@ export function App() {
     setTheme(next);
   };
 
+  // A question can start a run of another mode than the paper's: the rules on the paper of the recorded run.
+  const mode = session.running ? session.runMode : session.mode;
+
   return (
     <div className="flex h-full min-h-0 flex-col">
       <header className="flex h-14 shrink-0 items-center gap-3 border-b border-line bg-surface px-4">
@@ -75,10 +78,10 @@ export function App() {
             <p className="hidden text-[0.71875rem] text-muted sm:block">Open agents that check a paper against its own numbers, code and public record</p>
           </div>
         </div>
-        <Badge tone={session.mode === "live" ? "ok" : "accent"} className="ml-1 max-sm:hidden">
+        <Badge tone={mode === "live" ? "ok" : "accent"} className="ml-1 max-sm:hidden">
           <span>
-            {session.mode === "live" ? "Live model" : session.mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
-            {session.mode === "demo" && <span className="max-xl:hidden">: no API key needed</span>}
+            {mode === "live" ? "Live model" : mode === "recorded" ? "Recorded live run" : mode === "rules" ? "Rule-based check" : "Zero-Key Demo"}
+            {mode === "demo" && <span className="max-xl:hidden">: no API key needed</span>}
           </span>
         </Badge>
         <div className="ml-auto flex items-center gap-1">

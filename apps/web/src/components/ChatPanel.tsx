@@ -1,8 +1,9 @@
 import { useEffect, useId, useMemo, useRef, useState, type ReactNode } from "react";
-import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Crosshair, FileCheck2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
+import { ArrowRight, ArrowUp, Check, ChevronDown, ChevronRight, CircleHelp, Crosshair, FileCheck2, FileCode2, Maximize2, MessagesSquare, Minimize2, ScrollText, Square, TriangleAlert } from "lucide-react";
 import type { PaperDocument, PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
+import { PLAYBACK_SPEED, RECORDED_PAPER, RECORDED_RUN } from "../demo/recorded.ts";
 import type { AnswerParts } from "../lib/answer-parts.ts";
 import { evidenceQuoteFound, evidenceTarget, quotedSpan, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { parseMarkdown, type Inline } from "../lib/markdown.ts";
@@ -57,7 +58,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
   const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
   const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
   const working = useMemo(() => (running ? workingLine(events, network) : ""), [events, eventsVersion, network, running]);
-  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, { rules: session.mode === "rules", shared: session.sharedModel }), [network, session.paper, session.mode, session.sharedModel]);
+  const samples = useMemo(() => sampleQuestions((network?.definition.metadata?.["sample_queries"] as string[] | undefined) ?? [], session.paper, { rules: session.mode === "rules" || session.mode === "recorded", shared: session.sharedModel }), [network, session.paper, session.mode, session.sharedModel]);
 
   const otherPaper = askedAboutAnotherPaper(chat, session.paper?.id);
   const next = chat.length > 0 && !running && !pasting && !otherPaper ? nextQuestions(samples, chat, session.paper?.id) : [];
@@ -113,21 +114,17 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
               )}
             </p>
             {!pasting && (
-              <Suggestions questions={samples} ask={session.send} disabled={running || !network} shared={session.sharedModel} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : session.sharedModel ? sharedCost(samples[0]) : undefined}>
+              <Suggestions questions={samples} ask={session.send} disabled={running || !network} shared={session.sharedModel} hint={session.mode === "demo" ? "No key needed, about 15 seconds" : session.mode === "recorded" ? `A live model's recorded answer, no key needed, about ${Math.ceil(RECORDED_RUN.seconds / PLAYBACK_SPEED)} seconds` : session.sharedModel ? sharedCost(samples[0]) : undefined}>
                 {session.paper?.id === DEMO_PAPER.id && (
-                  // The sample paper is made up; one click away, the same agents check published numbers without a key.
-                  <button
-                    type="button"
-                    onClick={() => session.setPaper(REAL_PAPER)}
-                    disabled={running}
-                    className="flex w-full items-center gap-2.5 rounded-lg border border-accent/50 bg-surface px-3 py-2 text-left hover:border-accent disabled:opacity-50"
-                  >
-                    <ScrollText className="size-4 shrink-0 text-accent" aria-hidden />
-                    <span className="flex-1">
-                      <span className="block text-[0.78125rem] leading-[1.125rem] font-medium text-accent">Or check a real published paper</span>
-                      <span className="block text-[0.71875rem] leading-4 text-pretty text-muted">{session.mode === "live" ? "The same agents on published numbers." : "The same agents on published numbers, by fixed rules. No key needed."}</span>
-                    </span>
-                  </button>
+                  // The sample paper is made up; one click away, the same agents check published papers without a key.
+                  <>
+                    <OtherPaper icon={ScrollText} title="Or check a real published paper" open={() => session.setPaper(REAL_PAPER)} disabled={running}>
+                      {session.mode === "live" ? "The same agents on published numbers." : "The same agents on published numbers, by fixed rules. No key needed."}
+                    </OtherPaper>
+                    <OtherPaper icon={FileCode2} title="Or compare a published paper with its R script" open={() => session.setPaper(RECORDED_PAPER)} disabled={running}>
+                      {session.mode === "live" ? "Do the authors' own steps match their Methods section?" : "What a live model answered, replayed and checked again here. No key needed."}
+                    </OtherPaper>
+                  </>
                 )}
               </Suggestions>
             )}
@@ -156,8 +153,12 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
                 {m.parts ? <Findings parts={m.parts} /> : <Prose text={m.text} />}
                 {m.missing && <p className="mt-2 text-[0.78125rem] leading-5 text-warn">Why a reading is missing: {m.missing}</p>}
                 <div className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-faint">
-                  <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
-                  {m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>}
+                  <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "recorded" ? "Recorded live run" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
+                  {m.mode === "recorded" ? (
+                    <span>{RECORDED_RUN.seconds.toFixed(0)} s live on {RECORDED_RUN.at.slice(0, 10)}, replayed {PLAYBACK_SPEED}× faster</span>
+                  ) : (
+                    m.elapsedMs !== undefined && <span>{(m.elapsedMs / 1000).toFixed(1)} s</span>
+                  )}
                 </div>
               </div>
               {m.report && <ReportCard report={m.report} paper={m.checked ?? null} origin={{ site: location.origin, mode: m.mode ?? "demo", ...(m.model && { model: m.model }), ...(m.endedAt && { endedAt: m.endedAt }) }} opener={(t) => (stillAsChecked(t.key, session.paper, m.checked) ? () => session.showInPaper(t) : null)} />}
@@ -237,6 +238,19 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
 }
 
 /** The suggested questions: the first, which checks the whole paper, as the one large button; the rest as a list. */
+/** On the made-up sample: a published paper, one click away. */
+function OtherPaper({ icon: Icon, title, open, disabled, children }: { icon: typeof Check; title: string; open: () => void; disabled: boolean; children: ReactNode }) {
+  return (
+    <button type="button" onClick={open} disabled={disabled} className="flex w-full items-center gap-2.5 rounded-lg border border-accent/50 bg-surface px-3 py-2 text-left hover:border-accent disabled:opacity-50">
+      <Icon className="size-4 shrink-0 text-accent" aria-hidden />
+      <span className="flex-1">
+        <span className="block text-[0.78125rem] leading-[1.125rem] font-medium text-accent">{title}</span>
+        <span className="block text-[0.71875rem] leading-4 text-pretty text-muted">{children}</span>
+      </span>
+    </button>
+  );
+}
+
 function Suggestions({ questions, ask, disabled, hint, shared, children }: { questions: string[]; ask: (q: string) => void; disabled: boolean; hint?: string | undefined; shared?: boolean; children?: ReactNode }) {
   const [whole, ...single] = questions;
   return (

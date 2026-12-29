@@ -47,14 +47,15 @@ tool runs on that site's page, in a hidden frame, and its agent runs here. The p
 visitor before an agent loads a partner network, connects to or calls the MCP server, or
 looks up a DOI on OpenAlex.
 
-The site offers four ways to run:
+The site offers five ways to run:
 
 | Paper | Key | What runs |
 | - | - | - |
 | The sample paper (fictional, with planted errors) | none | A scripted replay of the model's part (tool choices and wording); the tools, consent prompts and limits are real |
+| A published paper with its R script ("With code") | none | A recorded live run: a real model's replies to one question, played back word for word, those of its two readers only for the very requests they answered; every check of them runs again in the browser ([how it was made](docs/eval/recorded-run.md)) |
 | A pasted paper | none | A rule-based check: reported test results, ratios with their confidence intervals, percentages and means recomputed, an eta squared after an F test checked on the Effect Size MCP server if allowed, and the DOI looked up |
-| The sample or a pasted paper | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
-| The sample or a pasted paper | none | The agents on the shared free model (NVIDIA Nemotron 3.5 Super on OpenRouter): 44 requests a day for all visitors, 24 for one network address; a comparison of code and Methods usually takes 3 to 5, a check of a whole paper about 18 |
+| Any of these papers | OpenAI, Anthropic, Gemini, Otari, OpenRouter or any OpenAI-compatible endpoint | The agents on the visitor's chosen model |
+| Any of these papers | none | The agents on the shared free model (NVIDIA Nemotron 3.5 Super on OpenRouter): 44 requests a day for all visitors, 24 for one network address; a comparison of code and Methods usually takes 3 to 5, a check of a whole paper about 18 |
 
 On the paste screen, "Open PDF" reads a PDF's text layer in the browser with Mozilla's pdf.js
 (up to 25 MB and 200 pages; a scanned PDF without a text layer gives nothing, and text in
@@ -110,6 +111,7 @@ browser, using fake `fetch` functions. They cover:
 - the scripted demo and the partner call, including consent and peer policy;
 - the read-only tools another site shares, over a stand-in for its bridge page;
 - the rule-based check on pasted papers;
+- the recorded live run against the agents as they are published;
 - the comparison of attached code with the paper, from the question to the report, with a fake model;
 - the model routers against fake provider APIs;
 - the host side of the coded-tool sandbox: integrity checks, rejected imports and one worker

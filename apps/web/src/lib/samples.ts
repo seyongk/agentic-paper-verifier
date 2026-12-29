@@ -1,6 +1,7 @@
 import { checkReportedP, findReportedTests, type PaperDocument, type PCheckResult, type ReportedTest } from "@apv/core/verifier";
 import type { ChatEntry } from "../session.ts";
 import { DEMO_PAPER } from "../demo/paper.ts";
+import { RECORDED_PAPER, RECORDED_RUN } from "../demo/recorded.ts";
 import { fitsOneTailed } from "../demo/rules.ts";
 import { smallestExplained } from "../demo/second-opinion.ts";
 
@@ -28,8 +29,10 @@ function check(t: ReportedTest): PCheckResult | null {
  * the partner's review of the design, and the code against the Methods when no code is attached.
  * On the shared free model (`shared`) the code question leads when the paper has code: it needs a model, and it
  * usually takes 3 to 5 of the day's few requests where a check of the whole paper takes about 18.
+ * The paper of the recorded run leads with the question that run answered, in place of the network's own on the code.
  */
 export function sampleQuestions(listed: string[], paper: PaperDocument | null, { rules = false, shared = false } = {}): string[] {
+  if (paper?.id === RECORDED_PAPER.id && paper.code?.length) listed = [RECORDED_RUN.question, ...listed.filter((q) => !CODE.test(q))];
   if (shared && paper?.code?.length) listed = listed.toSorted((a, b) => Number(CODE.test(b)) - Number(CODE.test(a)));
   if (!paper || paper.id === DEMO_PAPER.id) return listed;
   const odd = paper.sections

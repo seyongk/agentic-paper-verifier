@@ -7,8 +7,8 @@ import { countLabel } from "./trace.ts";
 /** How and when a report was made, for a reader who has only its text. */
 export interface ReportOrigin {
   site: string;
-  mode: "live" | "rules" | "demo";
-  /** The visitor's model of a live run. */
+  mode: "live" | "recorded" | "rules" | "demo";
+  /** The model of a live run, or of the recorded one. */
   model?: string;
   endedAt?: number;
 }
@@ -34,6 +34,7 @@ const day = (ms: number) => {
 
 const MADE_BY = {
   live: (o: ReportOrigin) => `by its agents on the model ${code(o.model ?? "not recorded")}`,
+  recorded: (o: ReportOrigin) => `from the recorded replies of the model ${code(o.model ?? "not recorded")}, checked again against the paper and its code`,
   rules: () => "by its agents with fixed rules, without a language model",
   demo: () => "as a scripted demo on a made-up paper: the findings were written in advance",
 };

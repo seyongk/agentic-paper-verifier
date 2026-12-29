@@ -1,6 +1,6 @@
 import { SITE_ACTION_PREFIX, type InvocationRef, type JsonValue, type LoadedNetwork, type RuntimeEvent } from "@apv/core";
 import { parseRows, type Direction } from "@apv/core/verifier";
-import { RULE_MODEL } from "./providers.ts";
+import { RECORDED_MODEL, RULE_MODEL } from "./providers.ts";
 
 // Turns the runtime's event stream into what the UI shows: graph node and edge states, log
 // rows, and the front agent's live text. Pure functions of the events, so every view stays
@@ -450,10 +450,13 @@ export function logRows(events: readonly RuntimeEvent[], main: LoadedNetwork | n
   return rows;
 }
 
+const demoModel = (name: string) =>
+  name === RULE_MODEL ? "the rule-based check (no model)" : name.startsWith(RECORDED_MODEL) ? `recorded replies of ${name.slice(RECORDED_MODEL.length)}` : "the scripted demo model";
+
 function logRow(e: RuntimeEvent, id: string, main: LoadedNetwork | null): LogRow | null {
   switch (e.type) {
     case "run.started":
-      return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? (e.router.model === RULE_MODEL ? "the rule-based check (no model)" : "the scripted demo model") : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
+      return { id, t: e.t, tone: "accent", kind: "run", title: `Run started on ${e.router.mode === "demo" ? demoModel(e.router.model) : `${e.router.model} via ${new URL(e.router.baseUrl).host}`}`, detail: short(e.input) };
     case "network.loaded":
       return { id, t: e.t, tone: main && e.origin !== main.origin ? "peer" : "muted", kind: "network", title: `Loaded network ${e.network}`, detail: `${e.agents.length} ${e.agents.length === 1 ? "agent" : "agents"} from ${e.origin}`, origin: e.origin };
     case "network.shared":

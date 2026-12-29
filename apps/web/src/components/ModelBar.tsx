@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChevronRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import type { ProviderId } from "@apv/core";
+import { RECORDED_RUN } from "../demo/recorded.ts";
 import { FEWEST_REQUESTS, fetchFreeModelStatus, type FreeModelStatus } from "../lib/free-model.ts";
 import { PROVIDERS, presetOf, providerForKey } from "../lib/providers.ts";
 import type { Session } from "../session.ts";
@@ -13,7 +14,8 @@ import { Button, cx } from "./ui.tsx";
  * mode line below it stays visible.
  */
 export function ModelBar({ session }: { session: Session }) {
-  const { settings, apiKey, mode } = session;
+  const { settings, apiKey } = session;
+  const mode = session.running ? session.runMode : session.mode;
   const [provider, setProvider] = useState<ProviderId>(settings.provider);
   const [model, setModel] = useState(settings.model);
   const [baseUrl, setBaseUrl] = useState(settings.baseUrl);
@@ -212,16 +214,21 @@ export function ModelBar({ session }: { session: Session }) {
         ) : brief ? (
           <span className="flex flex-1 flex-wrap gap-x-3">
             <span>
-              <strong className="font-semibold">{mode === "rules" ? "Fixed rules:" : "Scripted:"}</strong> {mode === "rules" ? "no key, so no model is used." : "all model answers, the partner's too."}
+              <strong className="font-semibold">{mode === "recorded" ? "Recorded:" : mode === "rules" ? "Fixed rules:" : "Scripted:"}</strong>{" "}
+              {mode === "recorded" ? "a live model's replies to the first suggested question." : mode === "rules" ? "no key, so no model is used." : "all model answers, the partner's too."}
             </span>
             <span>
-              <strong className="font-semibold">Real:</strong> tools, partner sites' files, consent.
+              <strong className="font-semibold">Real:</strong> {mode === "recorded" ? "every check of them, here and now." : "tools, partner sites' files, consent."}
             </span>
             {toShared}
           </span>
+        ) : mode === "recorded" ? (
+          <span>
+            Recorded live run: on {RECORDED_RUN.at.slice(0, 10)} this site put the first suggested question on this paper to <span className="font-mono">{RECORDED_RUN.model}</span>. The replies of its two readers are played back word for word, each only for the very request it answered. Finding the quotations and lines in the files, joining the two readings and the report run in your browser now. Any other question gets the fixed rules, which compare code with text on two points only. For a live model, save a key, or take the shared free one. {toShared}
+          </span>
         ) : mode === "rules" ? (
           <span>
-            Rule-based check: with no key, the agents follow fixed rules on any paper but the fictional sample. They recompute APA-style test results, ratios with confidence intervals, percentages and means, check an eta squared after an F test on the Effect Size MCP server if you allow it, and look up a DOI printed at the top. A live model reads the rest: save a key, or take the shared free one. {toShared}
+            Rule-based check: with no key, the agents follow fixed rules on everything but the fictional sample and the recorded question. They recompute APA-style test results, ratios with confidence intervals, percentages and means, check an eta squared after an F test on the Effect Size MCP server if you allow it, and look up a DOI printed at the top. A live model reads the rest: save a key, or take the shared free one. {toShared}
           </span>
         ) : (
           <span>

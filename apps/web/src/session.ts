@@ -23,19 +23,21 @@ import {
 } from "@apv/core";
 import { createVerifierActions, VERIFIER_ACTIONS, type PaperDocument, type PublishedReport } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./demo/paper.ts";
+import { createRecordedPolicy, RECORDED_PAPER, RECORDED_RUN } from "./demo/recorded.ts";
 import { createDemoPolicy } from "./demo/script.ts";
 import { answerParts, type AnswerParts } from "./lib/answer-parts.ts";
 import { chatHistory } from "./lib/chat-history.ts";
 import type { PaperTarget } from "./lib/evidence.ts";
 import { liveReadings } from "./lib/live-checks.ts";
 import { modelContextOf, pageTools, registerPageTools } from "./lib/page-tools.ts";
-import { baseUrlFor, presetOf, providerForKey, RULE_MODEL } from "./lib/providers.ts";
+import { baseUrlFor, presetOf, providerForKey, RECORDED_MODEL, RULE_MODEL } from "./lib/providers.ts";
+import { modeFor, runModeFor, type RunMode } from "./lib/run-mode.ts";
 import { storage, type ModelSettings } from "./lib/storage.ts";
 
 export const NETWORK_NAME = "paper_verifier";
 
-/** A live model with the visitor's key; without one, the scripted demo on the sample paper or the rule-based check on a pasted one. */
-export type RunMode = "live" | "demo" | "rules";
+/** `/?example=code` opens the page on the paper of the recorded run. */
+const firstPaper = () => (new URLSearchParams(location.search).get("example") === "code" ? RECORDED_PAPER : DEMO_PAPER);
 
 export interface ChatEntry {
   id: string;
@@ -98,7 +100,7 @@ export function useSession() {
   const [site, setSite] = useState<LoadedSite | null>(null);
   const [network, setNetwork] = useState<LoadedNetwork | null>(null);
   const [loadError, setLoadError] = useState<string | null>(null);
-  const [paper, setPaper] = useState<PaperDocument | null>(DEMO_PAPER);
+  const [paper, setPaper] = useState<PaperDocument | null>(firstPaper);
   const paperRef = useRef(paper);
   paperRef.current = paper;
   // The paper a run started with. An article still being fetched then can arrive in the middle of the
@@ -113,7 +115,7 @@ export function useSession() {
   const [settings, setSettings] = useState<ModelSettings>(() => storage.settings(DEFAULT_SETTINGS));
   const [apiKey, setApiKey] = useState(() => storage.key(storage.settings(DEFAULT_SETTINGS).provider));
   const [userLinks, setUserLinks] = useState<Record<string, string>>(() => storage.links());
-  const mode: RunMode = apiKey ? "live" : paper && paper.id !== DEMO_PAPER.id ? "rules" : "demo";
+  const mode = modeFor(!!apiKey, paper);
 
   const [chat, setChat] = useState<ChatEntry[]>([]);
   const [running, setRunning] = useState(false);
@@ -191,6 +193,7 @@ export function useSession() {
   const sharedModel = settings.provider === "publisher" && !!apiKey;
   const liveModel = settings.model || presetOf(settings.provider).model;
   const makeRouter = useCallback((runMode: RunMode): LlmRouter => {
+    if (runMode === "recorded") return new ScriptedRouter(createRecordedPolicy(RECORDED_RUN), { model: `${RECORDED_MODEL}${RECORDED_RUN.model}` });
     if (!apiKey) {
       const policy = createDemoPolicy(() => runPaperRef.current ?? paperRef.current);
       // The rule-based check streams long JSON between agents, so it skips the demo's typing pace.
@@ -255,8 +258,7 @@ export function useSession() {
   const runNetwork = useCallback(
     async (target: LoadedNetwork, input: string, opts: { pageOrigin?: string; withActions?: boolean; note?: string } = {}) => {
       if (running) return;
-      // Without the page's actions (the external-call simulator) the rules have no paper to read, so the scripted demo answers.
-      const runMode: RunMode = mode === "rules" && opts.withActions === false ? "demo" : mode;
+      const runMode = runModeFor(mode, input, opts.withActions !== false);
       const runPaper = paperRef.current;
       const paperId = runPaper?.id;
       const caller = opts.pageOrigin && opts.pageOrigin !== location.origin ? { caller: opts.pageOrigin } : {};
@@ -272,7 +274,8 @@ export function useSession() {
       setRunMode(runMode);
       runPaperRef.current = runPaper;
       setCheckedPaper(runPaper);
-      const history = chatHistory(chat, caller.caller);
+      // The recorded question was the first of its conversation.
+      const history = runMode === "recorded" ? [] : chatHistory(chat, caller.caller);
       setChat((c) => [...c, question]);
       buffer.reset();
       reportRef.current = null;
@@ -310,7 +313,7 @@ export function useSession() {
           if (reportRef.current) {
             const parts = answerParts(result.answer, events);
             const missing = liveReadings(events, target).find((r) => r.why)?.why;
-            Object.assign(entry, { report: reportRef.current, endedAt: Date.now() }, missing ? { missing } : {}, runMode === "live" ? { model: liveModel } : {}, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
+            Object.assign(entry, { report: reportRef.current, endedAt: Date.now() }, missing ? { missing } : {}, runMode === "live" ? { model: liveModel } : runMode === "recorded" ? { model: RECORDED_RUN.model } : {}, runPaper ? { checked: runPaper } : {}, parts ? { parts } : {});
           }
           setChat((c) => [...c, entry]);
         } else {

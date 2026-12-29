@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from "react";
-import { BookOpenText, ClipboardPaste, Download, FileText, FlaskConical, ListChecks, Paperclip, ScrollText, X } from "lucide-react";
+import { BookOpenText, ClipboardPaste, Download, FileCode2, FileText, FlaskConical, ListChecks, Paperclip, ScrollText, X } from "lucide-react";
 import { parsePlainTextPaper, type PaperCodeFile, type PaperDocument, type PaperRepository } from "@apv/core/verifier";
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
+import { RECORDED_PAPER } from "../demo/recorded.ts";
 import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
 import { paragraphsOf, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
@@ -12,6 +13,9 @@ import type { Session } from "../session.ts";
 import { BatchDialog } from "./BatchDialog.tsx";
 import { RepositoryScripts } from "./RepositoryScripts.tsx";
 import { Badge, Button, Panel, cx } from "./ui.tsx";
+
+/** The buttons that choose a paper: four of them stand in one row of a 260px column. */
+const PICK = "@max-[17rem]:px-1!";
 
 type Reading = { active: boolean; by: string };
 
@@ -282,14 +286,17 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
       className={className}
       actions={
         <>
-          <Button size="sm" variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => open(DEMO_PAPER)} disabled={session.running}>
-            <FlaskConical className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Sample
+          <Button size="sm" className={PICK} variant={!pasting && paper?.id === DEMO_PAPER.id ? "secondary" : "ghost"} onClick={() => open(DEMO_PAPER)} disabled={session.running}>
+            <FlaskConical className="size-3.5 @max-[29rem]:hidden" aria-hidden /> Sample
           </Button>
-          <Button size="sm" variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => open(REAL_PAPER)} disabled={session.running} title="Three paragraphs of a published open-access paper">
-            <ScrollText className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Real paper
+          <Button size="sm" className={PICK} variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => open(REAL_PAPER)} disabled={session.running} title="Three paragraphs of a published open-access paper">
+            <ScrollText className="size-3.5 @max-[29rem]:hidden" aria-hidden /> Real<span className="@max-[17rem]:hidden"> paper</span>
           </Button>
-          <Button size="sm" variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
-            <ClipboardPaste className="size-3.5 @max-[21.625rem]:hidden" aria-hidden /> Paste
+          <Button size="sm" className={PICK} variant={!pasting && paper?.id === RECORDED_PAPER.id ? "secondary" : "ghost"} onClick={() => open(RECORDED_PAPER)} disabled={session.running} title="A published open-access paper with the R script its authors share">
+            <FileCode2 className="size-3.5 @max-[29rem]:hidden" aria-hidden /> With code
+          </Button>
+          <Button size="sm" className={PICK} variant={pasting ? "secondary" : "ghost"} onClick={() => setPasting(true)} disabled={session.running}>
+            <ClipboardPaste className="size-3.5 @max-[29rem]:hidden" aria-hidden /> Paste
           </Button>
         </>
       }
@@ -425,7 +432,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                 >
                   <h2 className="flex items-center gap-2 text-[0.75rem] font-semibold tracking-wide text-muted uppercase">
                     {s.heading}
-                    {r && <span className="text-[0.65625rem] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
+                    {r && <span className="text-[0.65625rem] font-normal tracking-normal normal-case text-accent">{readingLabel(r.by, r.active, session.runMode === "rules")}</span>}
                   </h2>
                   {paragraphsOf(s.text).map((p) => {
                     const [from, to] = (marked?.span ?? [0, 0]).map((n) => Math.min(Math.max(n - p.at, 0), p.text.length)) as [number, number];
@@ -449,7 +456,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
                       {f.path}
                       {f.from && <span className="block text-[0.65625rem] text-faint">{f.from}</span>}
                     </span>
-                    {r && <span className="font-sans text-[0.65625rem] text-accent">{readingLabel(r.by, r.active, session.mode === "rules")}</span>}
+                    {r && <span className="font-sans text-[0.65625rem] text-accent">{readingLabel(r.by, r.active, session.runMode === "rules")}</span>}
                   </header>
                   <pre className="overflow-x-auto py-1.5 font-mono text-[0.6875rem] leading-[1.0625rem]">
                     {f.content.split("\n").map((line, i) => (

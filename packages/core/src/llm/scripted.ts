@@ -5,10 +5,14 @@ import { sleep } from "../util.ts";
 export interface ScriptedTurn {
   text?: string;
   toolCalls?: Array<{ id?: string; name: string; arguments: JsonObject }>;
+  /** Pause before this reply, in place of the router's own. */
+  thinkMs?: number;
+  /** How long this reply takes to write, in place of the router's pace. */
+  writeMs?: number;
 }
 
 /** Decides the reply from the request the runtime sent (system prompt, history, tools). */
-export type ScriptPolicy = (request: ModelRequest) => ScriptedTurn;
+export type ScriptPolicy = (request: ModelRequest) => ScriptedTurn | Promise<ScriptedTurn>;
 
 export interface ScriptedRouterOptions {
   model?: string;
@@ -41,14 +45,16 @@ export class ScriptedRouter implements LlmRouter {
   }
 
   async *complete(request: ModelRequest, signal: AbortSignal): AsyncGenerator<ModelChunk> {
-    const turn = this.policy(request);
-    await sleep(this.thinkMs, signal);
-    if (turn.text) {
-      const parts = turn.text.match(/[\s\S]{1,14}/g) ?? [];
-      for (const part of parts) {
-        yield { type: "text", delta: part };
-        if (this.chunkDelayMs > 0) await sleep(this.chunkDelayMs, signal);
-      }
+    const turn = await this.policy(request);
+    await sleep(turn.thinkMs ?? this.thinkMs, signal);
+    const parts = turn.text?.match(/[\s\S]{1,14}/g) ?? [];
+    if (!parts.length && turn.writeMs) await sleep(turn.writeMs, signal);
+    // Against the clock, not a sum of pauses: a browser's timers are never early and often late.
+    const start = Date.now();
+    for (const [i, part] of parts.entries()) {
+      yield { type: "text", delta: part };
+      const pause = turn.writeMs === undefined ? this.chunkDelayMs : start + (turn.writeMs * (i + 1)) / parts.length - Date.now();
+      if (pause > 0) await sleep(pause, signal);
     }
     for (const tc of turn.toolCalls ?? []) {
       const call: ChatToolCall = {
