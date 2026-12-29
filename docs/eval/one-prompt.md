@@ -1,6 +1,6 @@
 # One plain prompt against the agent network
 
-The protocol was written on 2026-12-26, before any run counted here; the [result](#result) of 2026-12-27 is at the end. [Version 2](code-vs-methods-v2.md) measured the network on 12 papers and had nothing to compare it with. This adds a comparison: the same model name, given one plain prompt.
+The protocol was written on 2026-12-26, before any run counted here; the [result](#result) of 2026-12-27 and the [second run of the network](#the-network-again-with-the-limit-result) of 2026-12-29 are at the end. [Version 2](code-vs-methods-v2.md) measured the network on 12 papers and had nothing to compare it with. This adds a comparison: the same model name, given one plain prompt.
 
 ## The two sides
 
@@ -83,7 +83,7 @@ This test shows no clear difference on any of the four counts, which is not the 
 The table at the top says that both sides had to answer after 60 seconds of thinking. That is wrong for the network. While we wrote this result up, we saw readings of 100 seconds in its stored runs. The harness of version 2 (`scripts/eval/page-run.mjs`) waited for the whole reply of the model and then handed it to the page in one piece, so the page's clock started only when the thinking was over. `bench.mjs` passes the reply on as it arrives, so the clock worked for the one prompt: in 7 of the 12 papers the model was stopped after 60 seconds and asked again without thinking.
 
 - A visitor gets the reply as it arrives, so the limit applies to them. Version 2 measured the public page without it.
-- We do not know which way this moved the counts of version 2. On the 7 development papers, with 21 planted changes, the stored readings of the same prompts found 17 without the limit (one run) and 19 and 20 with it (two runs), with 1, 1 and 3 flags on agreeing places.
+- When this was written we did not know which way it had moved the counts of version 2; the [second run](#the-network-again-with-the-limit-result) shows no clear difference, though it cannot isolate the limit. On the 7 development papers, with 21 planted changes, the stored readings of the same prompts found 17 without the limit (one run) and 19 and 20 with it (two runs), with 1, 1 and 3 flags on agreeing places.
 - The output tokens of the two sides cannot be compared, because a stopped request reports none.
 - The times cannot be compared either. The 33 to 93 seconds of the one prompt are those of the reading alone. The 40 to 112 seconds of version 2 run from the question to the finished page.
 
@@ -110,3 +110,34 @@ done
 - The two readers run one after the other and not at the same time as on the page, and the lead agent that passes the question on is left out. The time given is that of the slower reader.
 - Counted and compared as above, with all 12 papers: the stored one-prompt answers against these, and these against the runs of version 2. Everything is scored with the code of commit `afe919f`, as above. If that code turns out to be wrong, the corrected counts are given beside these.
 - Published whatever it shows, beside the table above, which stays. The result of version 2 stays the main one on the page, with what was wrong in it. There is no third run on these papers: after this one they are development papers.
+
+## The network again, with the limit: result
+
+Run on 2026-12-29 between 16:25 and 16:58 KST, a day later than planned because the session that should have started it had ended. The prompts, the runtime, `bench.mjs` and the scoring code were those of commit `afe919f`. All 24 readings ended with readable rows. None was refused, repeated, or reached 180 seconds or 3 requests. In 19 of the 24 the model was stopped after 60 seconds of thinking and asked again without it.
+
+| | One prompt | Network, with the limit | Network minus one prompt | 95% interval |
+| - | - | - | - | - |
+| Planted changes found, of 36 | 30 | 29 | -1 | -6 to 4 |
+| of these, without a doubt | 21 | 23 | 2 | -6 to 10 |
+| Flags on agreeing places, of 36 | 6 | 6 | 0 | -7 to 7 |
+| Other differences without a doubt | 32 | 44 | 12 | -20 to 44 |
+| Model requests for the readings | 19 | 43 | | |
+
+Both sides found 26 of the planted changes, only the one prompt 4, only the network 3, neither 3. Of the agreeing places both flagged 1, and each side alone 5 others. The slower reader of a paper took 67 to 135 seconds, median 88. The requests reported 23,232 output tokens for the one prompt and 45,341 for the network; both are lower limits, because the 7 and 19 requests stopped after 60 seconds report none.
+
+Against its own runs of version 2:
+
+| | Version 2, without the limit | With the limit | Difference | 95% interval |
+| - | - | - | - | - |
+| Planted changes found, of 36 | 28 | 29 | 1 | -2 to 4 |
+| of these, without a doubt | 24 | 23 | -1 | -7 to 5 |
+| Flags on agreeing places, of 36 | 6 | 6 | 0 | -5 to 6 |
+| Other differences without a doubt | 30 | 44 | 14 | -10 to 38 |
+
+Both runs found 25 of the planted changes, only version 2 found 3, only the new run 4, neither 4. Of the agreeing places both flagged 3, and each run alone 3 others. The requests went from 25 to 43.
+
+None of the four counts differs clearly between the two runs of the network. That does not isolate the effect of the limit, because the days and the way of running differ too. The answer to the question stays the same: this test shows no clear difference between two specialised readers and one plain prompt. In it the readers used 43 requests and the one prompt 19.
+
+What this leaves open: nobody has judged the 44 other differences. The three sets of runs are from three days, and the provider can change the model behind the name. One run for each paper does not show how much a second would differ.
+
+We keep the two readers. The test of version 2 and the recorded run on the page were made with them, and a change now would need new papers and a new test. The 12 papers are development papers from here on.

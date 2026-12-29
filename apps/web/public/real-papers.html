@@ -182,8 +182,8 @@
       </p>
       <h3 id="one-prompt">Next to one plain prompt</h3>
       <p>
-        A day later we gave the same free model one short prompt instead of our two reading agents, with the same numbered text and the same checking program. Both sides are counted here in the same automatic
-        way.
+        A day later we gave the free model of the same name one short prompt instead of our two reading agents, with the same numbered text and the same checking program. The prompt had this site’s limit of 60 seconds for
+        thinking. Our agents had not: our test program had switched it off by mistake. So we ran them again with it on 29 December. All are counted in the same automatic way.
       </p>
       <div class="table" tabindex="0" role="region" aria-labelledby="one-prompt">
         <table>
@@ -191,8 +191,9 @@
             <tr>
               <th scope="col">On the same 12 papers</th>
               <th scope="col">One prompt</th>
-              <th scope="col">Our agents</th>
-              <th scope="col">Agents minus prompt, 95% interval</th>
+              <th scope="col">Our agents, first run</th>
+              <th scope="col">Our agents, with the limit</th>
+              <th scope="col">With the limit, minus one prompt: 95% interval</th>
             </tr>
           </thead>
           <tbody>
@@ -200,32 +201,43 @@
               <td>Planted changes found, of 36</td>
               <td>30</td>
               <td>28</td>
-              <td>−6 to 2</td>
+              <td>29</td>
+              <td>−6 to 4</td>
             </tr>
             <tr>
               <td>of these, stated without a doubt</td>
               <td>21</td>
               <td>24</td>
-              <td>−5 to 11</td>
+              <td>23</td>
+              <td>−6 to 10</td>
             </tr>
             <tr>
-              <td>False alarms on steps that agree, of 36</td>
+              <td>Steps that agree but were flagged, of 36</td>
               <td>6</td>
               <td>6</td>
-              <td>−6 to 6</td>
+              <td>6</td>
+              <td>−7 to 7</td>
             </tr>
             <tr>
               <td>Other differences, stated without a doubt</td>
               <td>32</td>
               <td>30</td>
-              <td>−31 to 20</td>
+              <td>44</td>
+              <td>−20 to 44</td>
+            </tr>
+            <tr>
+              <td>Requests to the model</td>
+              <td>19</td>
+              <td>25</td>
+              <td>43</td>
+              <td></td>
             </tr>
           </tbody>
         </table>
       </div>
       <p>
-        There is no clear difference, so we do not claim that more agents find more. The two tests ran a day apart, and only the one prompt had this site’s limit of 60 seconds for thinking: our test program had
-        switched it off for our agents by mistake. We will run them again with the limit and publish the result here, whatever it is.
+        Neither run of our agents is clearly different from the one prompt, so we do not claim that more agents find more. With the limit, our agents used more than twice the requests. The tests ran on three
+        days, and the provider can change the model behind its name. Nobody has judged the flags and the other differences of the one prompt or of our second run.
       </p>
       <details>
         <summary>How the test was made, and how the intervals were computed</summary>
@@ -239,7 +251,7 @@
           These are Wilson intervals. Those for planted changes, false alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not
           independent. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the hash of the answer key
           and every deviation we know of are in <code>docs/eval</code> of this site’s repository. Our test program gave each reply to the page in one piece, so the page’s
-          limit of 60 seconds for thinking, which holds for a visitor, never took effect. The automatic count gives our agents 28 and not 26 because the table
+          limit of 60 seconds for thinking, which holds for a visitor, never took effect in the first run. The first run minus the one prompt gives these intervals, from top to bottom: −6 to 2, −5 to 11, −6 to 6 and −31 to 20. The automatic count gives our agents 28 and not 26 because the table
           above counts two changes as not found: their main line is in a script file that the page left out for its size. What the agents said about these 12 papers is not published.
         </p>
       </details>

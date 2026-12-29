@@ -140,7 +140,7 @@ What the numbers do not say:
 
 - They come from planted changes, which are probably easier to find than real differences.
 - They hold for papers that describe their analysis clearly. Of the 18 papers that met the other rules, 6 were left out because fewer than 6 steps could be matched, and changes were planted only on sentences that name a number, method, variable, direction or order.
-- They do not show that this network does better than one prompt to the same model. A [comparison on the next day](one-prompt.md#result) found no clear difference.
+- They do not show that this network does better than one prompt to the same model. A [comparison on the next day](one-prompt.md#result) found no clear difference, and a [second run of the network](one-prompt.md#the-network-again-with-the-limit-result), with the limit on thinking, found none either.
 - Each paper was run once, so the intervals do not show how much a second run would differ.
 - No person labelled anything. Claude Opus 5.6 wrote the places and changes, and GPT-6.3 Astra alone checked them. GPT-6.3 Astra and Claude Opus 5.5 then judged the other claims (22 and 18 of 30 confirmed). No judge is independent of the preparation, and they can share a mistake.
 - The system, the checking model and the judges all read the text without its tables, figures, footnotes and supplements. Of the 30 other claims, 9 say that the paper does not mention a step; it may stand in one of those parts.
