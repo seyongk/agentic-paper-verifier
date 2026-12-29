@@ -16,7 +16,7 @@ function cannotCheck(err: unknown): Error {
 function printedFraction(args: Args, name: string): string | undefined {
   const text = String(args[name] ?? "").trim();
   if (!text) return undefined;
-  if (!/^0?\.\d{1,6}$/.test(text)) throw new RangeError(`${name} must be the number alone, between 0 and 1, as printed.`);
+  if (!/^0?\.\d{1,12}$/.test(text)) throw new RangeError(`${name} must be the number alone, between 0 and 1, as printed.`);
   return text;
 }
 

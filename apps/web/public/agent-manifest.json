@@ -40,7 +40,7 @@
   },
   "coded_tools": {
     "bundle": "verifier-tools.js",
-    "integrity": "sha384-fxkc8nEG9AsRSoUR8cYrbwxQ+G0zjMKGIC9yK9ZOOQr0GPwkNZXy6fUegJMtjz72"
+    "integrity": "sha384-bZzgTEHOQZTEX1ikhTXtYaC0z59l4bqG2G1qJs8PNGaOX5nyb/bm7SgZF0yX1iAA"
   },
   "actions": {
     "version": 1,

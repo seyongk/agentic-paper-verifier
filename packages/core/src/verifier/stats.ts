@@ -318,10 +318,22 @@ export interface PrintedF {
 }
 
 /**
+ * Whether some whole number v of error df gives the printed df2, as Rao's formula has it for this split:
+ * df2 = s·(v − (p − q + 1)/2) − pq/2 + 1, with v ≥ p. For 2 outcomes and 2 effect df it is 2v − 2, so 5 is none.
+ */
+function designHasDf2(fit: WilksFit, df2: number): boolean {
+  const { outcomes: p, effectDf: q, s } = fit;
+  const at = (v: number) => s * (v - (p - q + 1) / 2) - (p * q) / 2 + 1;
+  const v = Math.round((df2 - 1 + (p * q) / 2) / s + (p - q + 1) / 2);
+  return v >= p && Math.abs(at(v) - df2) <= 0.5 * 10 ** -decimalsOf(String(df2)) + 1e-9;
+}
+
+/**
  * The design under which the Wilks' Λ an F is converted from backs the printed p (and η²) and not the
  * F, or null when which number is wrong is left to the reader. Rao's F from Λ is tried for each split
  * of df1 into outcomes × effect df. The F is named as the odd one out only when the p is printed with
  * "=" and is not 0, no split gives the printed F (allowing for rounding of Λ and F), and for one split
+ * that can have the printed df2
  * a single Λ within the rounding of the printed Λ gives a p and an η² that both round to the printed
  * ones, and all of Λ's rounding range keeps p on the printed side of .05.
  */
@@ -329,14 +341,15 @@ export function lambdaFit(lambda: string, x: PrintedF): WilksFit | null {
   const reported = Number(x.reportedP);
   if (x.comparator !== "=" || !(reported > 0)) return null;
   const fits = wilksRaoF(lambda, x.df1, x.df2);
-  const halfF = 0.5 * 10 ** -decimalsOf(x.value);
-  if (fits.some((f) => f.fRange[0] <= Number(x.value) + halfF && Number(x.value) - halfF <= f.fRange[1])) return null;
+  // A printed value may sit on the edge of a rounding range, where 0.2 − 0.05 is a hair above 0.15.
+  const slack = 0.5 * 10 ** -decimalsOf(x.value) + 1e-9 * Math.max(1, Number(x.value));
+  if (fits.some((f) => f.fRange[0] <= Number(x.value) + slack && Number(x.value) - slack <= f.fRange[1])) return null;
   const near = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) * (1 + 1e-9);
   const half = 0.5 * 10 ** -decimalsOf(lambda);
   const sig = reported <= 0.05;
   const fit = fits.find((f) => {
     // Λ's rounding must also leave p on the printed side of .05, since the finding says significance agrees with Λ.
-    if ((f.pRange[0] <= 0.05) !== sig || (f.pRange[1] <= 0.05) !== sig) return false;
+    if (!designHasDf2(f, x.df2) || (f.pRange[0] <= 0.05) !== sig || (f.pRange[1] <= 0.05) !== sig) return false;
     for (let k = 0; k <= 400; k++) {
       const root = (Number(lambda) - half + (2 * half * k) / 400) ** (1 / f.s);
       if (near(pValue("F", ((1 - root) / root) * (x.df2 / x.df1), x.df1, x.df2), x.reportedP) && (x.etaSquared === undefined || near(1 - root, x.etaSquared))) return true;
