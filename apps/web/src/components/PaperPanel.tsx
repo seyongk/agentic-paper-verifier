@@ -290,7 +290,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
             <FlaskConical className="size-3.5 @max-[29rem]:hidden" aria-hidden /> Sample
           </Button>
           <Button size="sm" className={PICK} variant={!pasting && paper?.id === REAL_PAPER.id ? "secondary" : "ghost"} onClick={() => open(REAL_PAPER)} disabled={session.running} title="Three paragraphs of a published open-access paper">
-            <ScrollText className="size-3.5 @max-[29rem]:hidden" aria-hidden /> Real<span className="@max-[17rem]:hidden"> paper</span>
+            <ScrollText className="size-3.5 @max-[29rem]:hidden" aria-hidden /> <span>Real<span className="@max-[17rem]:hidden"> paper</span></span>
           </Button>
           <Button size="sm" className={PICK} variant={!pasting && paper?.id === RECORDED_PAPER.id ? "secondary" : "ghost"} onClick={() => open(RECORDED_PAPER)} disabled={session.running} title="A published open-access paper with the R script its authors share">
             <FileCode2 className="size-3.5 @max-[29rem]:hidden" aria-hidden /> With code
