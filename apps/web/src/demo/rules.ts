@@ -464,8 +464,9 @@ function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; x: Prin
   if (!x || x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return { w, x: null, fit: null };
   const printed: PrintedF = { value: x.value, df1: x.df1, df2: x.df2, reportedP: x.reportedP, comparator: x.comparator, ...(eta ? { etaSquared: eta.value } : {}) };
   // An eta squared the extractor did not pair with this F (after a semicolon, or before Λ) could back the F instead.
-  const before = sentence.slice(0, at);
-  const unpaired = !eta && (/η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!) || (!/\b[Ftzr]\s*\(/.test(before) && /η|(?<![a-z])eta\b/i.test(before)));
+  const paired = findReportedNumbers(sentence.slice(0, at)).filter((n) => n.kind === "eta_squared");
+  const before = paired.reduceRight((s, n) => s.slice(0, n.index) + s.slice(n.index + n.text.length), sentence.slice(0, at));
+  const unpaired = !eta && (/η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!) || /η|(?<![a-z])eta\b/i.test(before));
   return { w, x: printed, fit: unpaired ? null : lambdaFit(w[1]!, printed) };
 }
 

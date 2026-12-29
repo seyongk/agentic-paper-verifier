@@ -248,8 +248,13 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(said(".15979", ".465", 12, 6, ".684"), open);
     assert.match(said(".15979", ".300", 12, 6, ".684"), /2 outcomes and an effect with 6 df.*the printed F is the number that disagrees/);
     // An η² printed before Λ that fits the F.
-    const { report } = await run(true, true, "Verify the key claims of this paper.", parsePlainTextPaper(["Study", "Results", "Partial η² = .50, Wilks’ Λ = .04, F(2, 2) = 1.00, p = .04."].join("\n\n")));
-    assert.match(report!.verdicts.find((v) => v.claim_id === "C1")!.rationale, open);
+    const beside = async (sentence: string) => (await run(true, true, "Verify the key claims of this paper.", parsePlainTextPaper(["Study", "Results", sentence].join("\n\n")))).report!.verdicts.filter((v) => /^C\d/.test(v.claim_id) && /F\(2, 2\) = 1\.00/.test(v.rationale))[0]!.rationale;
+    assert.match(await beside("Partial η² = .50, Wilks’ Λ = .04, F(2, 2) = 1.00, p = .04."), open);
+    assert.match(await beside("For group, Wilks’ Λ = .25, F(2, 2) = 3.00, p = .25, whereas for time, partial η² = .50, Wilks’ Λ = .04, F(2, 2) = 1.00, p = .04."), open);
+    // The earlier result's own η² says nothing about this F.
+    assert.match(await beside("For group, Wilks’ Λ = .25, F(2, 2) = 3.00, p = .25, partial η² = .75, and for time, Wilks’ Λ = .04, F(2, 2) = 1.00, p = .04."), /the printed F is the number that disagrees/);
+    // A Λ that rounds to 1 is a printed value like any other.
+    assert.match(said("1.000", "0.02", 2, 100, ".980"), /consistent with reported/);
   }],
   ["rule-based check, Wilks' Λ edge cases: a repeated η² reads its own Λ, p and η² must fit one split, Pillai above 1, p > .01, p = .00", async () => {
     const sentences = [

@@ -459,11 +459,11 @@ function checkRatioCi(input) {
 function cannotCheck(err) {
 	return /* @__PURE__ */ new Error(`Cannot check: ${err instanceof Error ? err.message : String(err)}`);
 }
-/** An optional number between 0 and 1 as printed, such as ".957"; undefined when left out or empty. */
+/** An optional number from 0 to 1 as printed, such as ".957"; undefined when left out or empty. */
 function printedFraction(args, name) {
 	const text = String(args[name] ?? "").trim();
 	if (!text) return void 0;
-	if (!/^0?\.\d{1,12}$/.test(text)) throw new RangeError(`${name} must be the number alone, between 0 and 1, as printed.`);
+	if (!/^(?:0?\.\d{1,12}|1(?:\.0{1,12})?)$/.test(text)) throw new RangeError(`${name} must be the number alone, from 0 to 1, as printed.`);
 	return text;
 }
 /**
