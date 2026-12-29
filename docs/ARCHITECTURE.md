@@ -279,7 +279,7 @@ Site actions from `createVerifierActions` (effects are published in the manifest
 | `get_paper_outline` | read | Title, DOI, section ids and word counts, code file paths |
 | `read_paper_section` | read | One section's text; a section over 12,000 characters comes in parts cut at fixed 12,000-character offsets, so a reader can ask for every part at once and join them exactly (`offset` in; `offset`, `total_chars` and `next_offset` out) |
 | `search_paper` | read | IDF-weighted passage search with one sentence of context |
-| `check_p_value` | coded tool | Recomputes a p value from a t, F, r, z or chi-square statistic, as statcheck does (Nuijten et al., 2016); flags inconsistency and decision errors |
+| `check_p_value` | coded tool | Recomputes a p value from a t, F, r, z or chi-square statistic, as statcheck does (Nuijten et al., 2016); flags inconsistency and decision errors. With the Wilks' Λ printed before an F (`wilks_lambda`, and `partial_eta_squared` if printed), a mismatch also says which printed number Λ backs, by the same code as the keyless check (`lambdaFit` in `stats.ts`), and leaves significance undecided |
 | `grim_check` | coded tool | GRIM test of a reported mean (Brown & Heathers, 2017) |
 | `check_percentage` | coded tool | Whether a reported percentage matches count and total |
 | `check_ratio_ci` | coded tool | Whether an odds, hazard or risk ratio fits its confidence interval, and p the interval (Altman & Bland, 2011) |

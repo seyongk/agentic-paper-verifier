@@ -1,5 +1,5 @@
 import type { JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { findReportedTests, sentenceAround, type PaperDocument, type ReportedTest } from "@apv/core/verifier";
+import { findReportedTests, sentenceAround, withoutSignificance, type PaperDocument, type ReportedTest } from "@apv/core/verifier";
 import { DEMO_PAPER } from "./paper.ts";
 import { ADD_MODEL, besideF, fitsOneTailed, LAMBDA_FITS_P } from "./rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
@@ -121,7 +121,7 @@ function recheck(req: ModelRequest, input: string, paper: PaperDocument): Script
   if (field(p?.data ?? null, "consistent") === false && !main) {
     const undecided = context(t, paper, field(p!.data, "pRange") ?? null);
     // What else could explain the p also leaves open whether significance changes.
-    if (undecided) parts.splice(0, 1, parts[0]!.replace(/; this changes significance at α = [\d.]*\d/, ""), undecided);
+    if (undecided) parts.splice(0, 1, withoutSignificance(parts[0]!), undecided);
   }
   if (t.comparator === "=" && Number(t.reportedP) === 0) parts.push("A p of exactly 0 is not possible: the paper should print its value, or p < .001 if it is smaller than that.");
   if (line) parts.push(`analysis/main.py line ${line} runs a one-tailed test (alternative="greater"); Methods says two-tailed.`);

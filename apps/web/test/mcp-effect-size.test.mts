@@ -5,7 +5,7 @@ import assert from "node:assert/strict";
 import { fileURLToPath } from "node:url";
 import { readFile } from "node:fs/promises";
 import { AgentRuntime, CodedToolSandbox, ScriptedRouter, type CodedToolExecutor, loadNetwork, loadSite, resolveLimits, type ConsentRequest, type ModelRequest } from "../../../packages/core/src/index.ts";
-import { createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
+import { CheckPValue, createVerifierActions, parsePlainTextPaper, VERIFIER_ACTIONS, type PaperDocument } from "../../../packages/core/src/verifier/index.ts";
 import { DEMO_PAPER } from "../../../apps/web/src/demo/paper.ts";
 import { REAL_PAPER } from "../../../apps/web/src/demo/real-paper.ts";
 import worker from "../../../apps/mcp-effect-size/src/index.ts";
@@ -189,6 +189,15 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577 .*reported p = 0\.049\. The sentence also prints Wilks’ Λ = 0\.957.*If the design has 2 outcomes and an effect with 2 df, Rao's F\(4, 436\) = 2\.42 and p = 0\.0477; over the rounding of Λ, p runs from 0\.0\d+ to 0\.0\d+, consistent after rounding with the printed p = 0\.049.*printed F is the number that disagrees/);
     assert.doesNotMatch(v["C2"]!.rationale, /changes significance/);
     assert.doesNotMatch(v["C2"]!.evidence.join(" "), /changes significance/);
+    // A live model has only the tool: given the same printed numbers, it says what the rules say.
+    const printed = { test: "F", value: "2.304", df1: 4, df2: 436, reported_p: "0.049", comparator: "=" };
+    const tool = (more: Record<string, unknown>) => new CheckPValue().invoke({ ...printed, ...more });
+    assert.equal(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.022" }).explanation, v["C2"]!.rationale);
+    assert.equal(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.022" }).decisionError, null, "F alone does not settle significance");
+    // An η² that fits the F, not Λ, leaves open which number is wrong.
+    assert.match(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.021" }).explanation, /which printed number is wrong needs reading/);
+    assert.match(tool({ wilks_lambda: null, partial_eta_squared: "" }).explanation, /p = 0\.049; this changes significance at α = 0\.05\.$/);
+    assert.throws(() => tool({ wilks_lambda: "Λ = 0.957" }), /Cannot check: wilks_lambda must be the number alone/);
     // The η² disagrees only with the F that C2 already names as the misprint, and agrees with Λ: one misprint, not two (judge panel 4, 2026-12-21).
     assert.equal(v["C3"]!.status, "inconclusive");
     assert.match(v["C3"]!.rationale, /partial η² = 0\.021.*less than the reported 0\.022.*Wilks’ Λ = 0\.957 if the design has 2 outcomes and an effect with 2 df: 1 − Λ\^\(1\/2\) = 0\.0217/);

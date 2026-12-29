@@ -1,5 +1,5 @@
 import type { ChatMessage, JsonValue, ModelRequest, ScriptedTurn } from "@apv/core";
-import { checkReportedP, correctionWords, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, wilksRaoF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
+import { checkReportedP, correctionWords, decimalsOf, MULTIVARIATE_EVIDENCE, OTHER_INTERVAL_EVIDENCE, pValue, ROBUST_F_EVIDENCE, WILKS_LAMBDA, effectWords, lambdaFit, lambdaNote, SIGNIFICANCE_UNDECIDED, withoutSignificance, type PrintedF, type WilksFit, SPHERICITY_EVIDENCE, RANK_TEST_EVIDENCE, FISHER_EVIDENCE, findDoi, findReportedNumbers, findReportedTests, ONE_TAILED, paperHeader, sentenceAround, TWO_TAILED, type PaperDocument, type ReportedNumber } from "@apv/core/verifier";
 import { CODE_CLAIMS, CODE_TOPIC, codeFindings } from "./code-rules.ts";
 import { field, id, lastToolText, offers, result, stepOf, turnMessages } from "./turns.ts";
 import { CHECK_FAILED } from "../lib/report-groups.ts";
@@ -427,8 +427,6 @@ const P_ZERO = "A p value cannot be exactly 0";
 const ZERO_P_FITS = "is consistent, allowing for rounding of the printed statistic, with";
 const formatOnly = (f: Finding) => f.status === "contradicted" && f.rationale.startsWith(P_ZERO) && f.rationale.includes(ZERO_P_FITS);
 
-const effectWords = (fit: { outcomes: number; effectDf: number }) => `${fit.outcomes} ${fit.outcomes === 1 ? "outcome" : "outcomes"} and an effect with ${fit.effectDf} df`;
-
 /** Where a claim's numbers start in its sentence, at their n-th occurrence: a whole extracted result, so "p = .04" never matches the start of "p = .048". */
 function numbersAt(sentence: string, numbers: string, occurrence = 0): number {
   const same = findReportedNumbers(sentence).filter((n) => n.text === numbers);
@@ -446,18 +444,6 @@ function criterionBefore(sentence: string, at: number, re: RegExp): RegExpExecAr
   return m && /^\s*(?:=\s*(?:\d+(?:\.\d+)?|\.\d+)\s*)?[)\]]?\s*[,;:]?\s*[([]?\s*$/.test(before.slice(m.index! + m[0].length)) ? (m as RegExpExecArray) : null;
 }
 
-/**
- * The printed F's own range after rounding, and whether a Rao F range from Λ overlaps it. Blame goes
- * to the F only when no split of df1 gives the printed F: otherwise the F may be right and the p wrong.
- */
-const fRangeOf = (value: string): [number, number] => {
-  const half = 0.5 * 10 ** -decimalsOf(value);
-  return [Number(value) - half, Number(value) + half];
-};
-const overlaps = (a: [number, number], b: [number, number]) => a[0] <= b[1] && b[0] <= a[1];
-
-const SIGNIFICANCE_UNDECIDED = "which F is converted from; which printed number is wrong needs reading, so whether significance changes is not decided here.";
-
 type TestNumber = Extract<ReportedNumber, { kind: "test" }>;
 type EtaNumber = Extract<ReportedNumber, { kind: "eta_squared" }>;
 
@@ -468,41 +454,18 @@ function resultAt(sentence: string, at: number): { test: TestNumber | undefined;
 }
 
 /**
- * Whether the Wilks' Λ printed right before an F backs its printed p (and its eta squared, if one is
- * printed) while giving a different F. Rao's F from Λ is tried for each split of df1 into outcomes ×
- * effect df. The F is named as the odd one out only when the p is printed with "=" and is not 0, no
- * split gives the printed F (allowing for rounding of Λ and F), and for one split a single Λ within
- * the rounding of the printed Λ gives a p and an eta squared that both round to the printed ones, and
- * all of Λ's rounding range keeps p on the printed side of .05.
- * Otherwise which number is wrong is left to the reader (fit null).
+ * The Wilks' Λ printed right before an F, with the design under which it backs the printed p and eta
+ * squared and not the F (lambdaFit), or a null fit where which number is wrong is left to the reader.
  */
-function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; fit: WilksFit | null } | null {
+function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; x: PrintedF | null; fit: WilksFit | null } | null {
   const w = criterionBefore(sentence, at, WILKS_LAMBDA);
   if (!w) return null;
   const { test: x, eta } = resultAt(sentence, at);
-  const reported = Number(x?.reportedP);
-  if (!x || x.test !== "F" || x.df1 === undefined || x.df2 === undefined || x.comparator !== "=" || !(reported > 0)) return { w, fit: null };
+  if (!x || x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return { w, x: null, fit: null };
+  const printed: PrintedF = { value: x.value, df1: x.df1, df2: x.df2, reportedP: x.reportedP, comparator: x.comparator, ...(eta ? { etaSquared: eta.value } : {}) };
   // An eta squared the extractor did not pair with this F (after a semicolon, say) could back the F instead.
-  if (!eta && /η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!)) return { w, fit: null };
-  const fits = wilksRaoF(w[1]!, x.df1, x.df2);
-  if (fits.some((f) => overlaps(f.fRange, fRangeOf(x.value)))) return { w, fit: null };
-  const roundsTo = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) * (1 + 1e-9);
-  const lam = Number(w[1]);
-  const half = 0.5 * 10 ** -decimalsOf(w[1]!);
-  const df1 = x.df1;
-  const df2 = x.df2;
-  const sig = reported <= 0.05;
-  const fit = fits.find((f) => {
-    // Λ's rounding must also leave p on the printed side of .05, since the finding says significance agrees with Λ.
-    if ((f.pRange[0] <= 0.05) !== sig || (f.pRange[1] <= 0.05) !== sig) return false;
-    for (let k = 0; k <= 400; k++) {
-      const l = lam - half + (2 * half * k) / 400;
-      const root = l ** (1 / f.s);
-      if (roundsTo(pValue("F", ((1 - root) / root) * (df2 / df1), df1, df2), x.reportedP) && (!eta || roundsTo(1 - root, eta.value))) return true;
-    }
-    return false;
-  });
-  return { w, fit: fit ?? null };
+  const unpaired = !eta && /η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!);
+  return { w, x: printed, fit: unpaired ? null : lambdaFit(w[1]!, printed) };
 }
 
 /**
@@ -513,11 +476,7 @@ function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; fit: Wi
 function multivariateNote(sentence: string, x: Omit<TestNumber, "index">, at: number): string | null {
   if (x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return null;
   const blame = wilksBlame(sentence, at);
-  if (blame?.fit) {
-    const { w, fit } = blame;
-    return `The sentence also prints ${w[0]}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmtP(fit.p)}; over the rounding of Λ, p runs from ${fmtP(fit.pRange[0])} to ${fmtP(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
-  }
-  if (blame) return `The sentence also prints “${blame.w[0]}”, ${SIGNIFICANCE_UNDECIDED}`;
+  if (blame) return blame.x ? lambdaNote(blame.w[0], blame.x, blame.fit) : `The sentence also prints “${blame.w[0]}”, ${SIGNIFICANCE_UNDECIDED}`;
   const m = criterionBefore(sentence, at, MULTIVARIATE_EVIDENCE);
   return m ? `The sentence also prints “${m[0]}”, ${SIGNIFICANCE_UNDECIDED}` : null;
 }
@@ -720,7 +679,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
         const zeroNote = multivariateNote(c.text, x, numbersAt(c.text, c.numbers, occurrence));
         const fits = field(r.data, "consistent") === true;
         // Beside the statistic F comes from, significance is not decided from F alone (multivariateNote).
-        const fromF = zeroNote ? explanation.replace(/; this changes significance at α = [\d.]*\d/, "") : explanation;
+        const fromF = zeroNote ? withoutSignificance(explanation) : explanation;
         // statcheck's default (pZeroError): a p value is never exactly 0.
         findings.push({
           claim_id: c.id,
@@ -791,7 +750,7 @@ export function ruleVerifier(req: ModelRequest, paper: PaperDocument): ScriptedT
       const mv = multivariateNote(c.text, x, numbersAt(c.text, c.numbers, occurrence));
       if (mv) {
         // The tool decides significance from F alone; with the statistic F comes from, that is not settled, so neither line says it.
-        const fromF = explanation.replace(/; this changes significance at α = [\d.]*\d/, "");
+        const fromF = withoutSignificance(explanation);
         findings.push({ claim_id: c.id, status: "contradicted", rationale: `${fromF} ${mv}`, evidence: [cite(c), `check_p_value: ${fromF}`] });
         continue;
       }

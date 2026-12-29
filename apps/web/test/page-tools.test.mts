@@ -61,6 +61,7 @@ test("a paper is read by its number, and a long answer says how much it left out
 
 test("a single check runs the network's own coded tool, and a wrong input is answered with the reason", async () => {
   assert.equal(JSON.parse(await call("check_p_value", { test: "t", value: "2.10", df1: 58, reported_p: ".02", comparator: "=" })).consistent, false);
+  assert.match(JSON.parse(await call("check_p_value", { test: "F", value: "2.304", df1: 4, df2: 436, reported_p: "0.049", comparator: "=", wilks_lambda: "0.957" })).explanation, /the printed F is the number that disagrees/);
   assert.match(await call("check_p_value", { test: "t" }), /^Error: "value" is required\./);
   assert.match(await call("check_p_value", { test: "t", value: "abc", df1: 58, reported_p: ".02", comparator: "=" }), /^Error: Cannot check/);
   assert.equal(await call("check_open_access_paper", { id: "hello" }), "Error: Not a PMCID or DOI.");

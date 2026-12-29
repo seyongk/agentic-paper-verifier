@@ -230,6 +230,77 @@ function checkPercentage(count, total, reportedPercent) {
 		explanation: consistent ? `${count}/${total} = ${actual.toFixed(d + 1)}%, consistent with ${reportedPercent}%.` : `${count}/${total} = ${actual.toFixed(shown)}%, not ${reportedPercent}%.`
 	};
 }
+/**
+* Rao's F for a printed Wilks' Λ, for each way df1 splits into outcomes × effect df, taking the
+* printed df2 as given. A paper prints F(df1, df2) converted from Λ, so these say which F and
+* partial η² the Λ implies. A df1 over 1,000 is no real design, and trying its splits could hang the page.
+*/
+function wilksRaoF(lambda, df1, df2) {
+	const l = Number(lambda);
+	if (!(l > 0 && l < 1) || !Number.isInteger(df1) || df1 < 1 || df1 > 1e3 || !(df2 > 0)) return [];
+	const half = .5 * 10 ** -decimalsOf(lambda);
+	const fits = [];
+	for (let p = 1; p <= df1; p++) {
+		if (df1 % p) continue;
+		const q = df1 / p;
+		const s = p * p + q * q - 5 > 0 ? Math.sqrt((p * p * q * q - 4) / (p * p + q * q - 5)) : 1;
+		const fOf = (x) => (1 - x ** (1 / s)) / x ** (1 / s) * (df2 / df1);
+		const f = fOf(l);
+		const pAt = (x) => pValue("F", fOf(Math.min(Math.max(x, 1e-12), 1)), df1, df2);
+		const a = pAt(l - half);
+		const b = pAt(l + half);
+		const fHi = fOf(Math.max(l - half, 1e-12));
+		const fLo = fOf(Math.min(l + half, 1));
+		fits.push({
+			outcomes: p,
+			effectDf: q,
+			s,
+			f,
+			fRange: [fLo, fHi],
+			p: pValue("F", f, df1, df2),
+			pRange: [Math.min(a, b), Math.max(a, b)],
+			etaSquared: 1 - l ** (1 / s)
+		});
+	}
+	return fits;
+}
+/**
+* The design under which the Wilks' Λ an F is converted from backs the printed p (and η²) and not the
+* F, or null when which number is wrong is left to the reader. Rao's F from Λ is tried for each split
+* of df1 into outcomes × effect df. The F is named as the odd one out only when the p is printed with
+* "=" and is not 0, no split gives the printed F (allowing for rounding of Λ and F), and for one split
+* a single Λ within the rounding of the printed Λ gives a p and an η² that both round to the printed
+* ones, and all of Λ's rounding range keeps p on the printed side of .05.
+*/
+function lambdaFit(lambda, x) {
+	const reported = Number(x.reportedP);
+	if (x.comparator !== "=" || !(reported > 0)) return null;
+	const fits = wilksRaoF(lambda, x.df1, x.df2);
+	const halfF = .5 * 10 ** -decimalsOf(x.value);
+	if (fits.some((f) => f.fRange[0] <= Number(x.value) + halfF && Number(x.value) - halfF <= f.fRange[1])) return null;
+	const near = (value, printed) => Math.abs(value - Number(printed)) <= .5 * 10 ** -decimalsOf(printed) * (1 + 1e-9);
+	const half = .5 * 10 ** -decimalsOf(lambda);
+	const sig = reported <= .05;
+	return fits.find((f) => {
+		if (f.pRange[0] <= .05 !== sig || f.pRange[1] <= .05 !== sig) return false;
+		for (let k = 0; k <= 400; k++) {
+			const root = (Number(lambda) - half + 2 * half * k / 400) ** (1 / f.s);
+			if (near(pValue("F", (1 - root) / root * (x.df2 / x.df1), x.df1, x.df2), x.reportedP) && (x.etaSquared === void 0 || near(1 - root, x.etaSquared))) return true;
+		}
+		return false;
+	}) ?? null;
+}
+var effectWords = (fit) => `${fit.outcomes} ${fit.outcomes === 1 ? "outcome" : "outcomes"} and an effect with ${fit.effectDf} df`;
+/** Why a finding beside a multivariate statistic does not say whether significance changes: that would come from the F alone. */
+var SIGNIFICANCE_UNDECIDED = "which F is converted from; which printed number is wrong needs reading, so whether significance changes is not decided here.";
+/** The explanation of `checkReportedP` without what the F alone says about significance. */
+var withoutSignificance = (explanation) => explanation.replace(/; this changes significance at α = [\d.]*\d/, "");
+/** What a Wilks' Λ (`words` as printed) says about an F that disagrees with its p; `fit` is what `lambdaFit` gave. */
+function lambdaNote(words, x, fit) {
+	if (!fit) return `The sentence also prints “${words}”, ${SIGNIFICANCE_UNDECIDED}`;
+	const fmt = (p) => p < 1e-4 ? p.toExponential(2) : p.toFixed(4);
+	return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; over the rounding of Λ, p runs from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
+}
 /** The z at which the two-tailed normal p is `p`. */
 function zOfP(p) {
 	let lo = 0;
@@ -380,22 +451,51 @@ function checkRatioCi(input) {
 function cannotCheck(err) {
 	return /* @__PURE__ */ new Error(`Cannot check: ${err instanceof Error ? err.message : String(err)}`);
 }
-/** Recompute a p value from its test statistic and degrees of freedom (statcheck method). */
+/** An optional number between 0 and 1 as printed, such as ".957"; undefined when left out or empty. */
+function printedFraction(args, name) {
+	const text = String(args[name] ?? "").trim();
+	if (!text) return void 0;
+	if (!/^0?\.\d{1,6}$/.test(text)) throw new RangeError(`${name} must be the number alone, between 0 and 1, as printed.`);
+	return text;
+}
+/**
+* Recompute a p value from its test statistic and degrees of freedom (statcheck method). With the
+* Wilks' Λ an F is converted from, a mismatch also says which printed number Λ backs, and leaves
+* open whether significance changes, as F alone cannot settle that.
+*/
 var CheckPValue = class {
 	invoke(args) {
 		try {
-			const r = checkReportedP({
+			const input = {
 				test: args["test"],
 				value: String(args["value"]),
 				...typeof args["df1"] === "number" ? { df1: args["df1"] } : {},
 				...typeof args["df2"] === "number" ? { df2: args["df2"] } : {},
 				reportedP: String(args["reported_p"]),
 				comparator: args["comparator"]
-			});
-			return {
+			};
+			const { test, value, df1, df2, reportedP, comparator } = input;
+			const lambda = printedFraction(args, "wilks_lambda");
+			const etaSquared = printedFraction(args, "partial_eta_squared");
+			const r = checkReportedP(input);
+			const rounded = {
 				...r,
 				recomputedP: Number(r.recomputedP.toPrecision(4)),
 				pRange: r.pRange.map((x) => Number(x.toPrecision(4)))
+			};
+			if (r.consistent || lambda === void 0 || test !== "F" || df1 === void 0 || df2 === void 0) return rounded;
+			const printed = {
+				value,
+				df1,
+				df2,
+				reportedP,
+				comparator,
+				...etaSquared === void 0 ? {} : { etaSquared }
+			};
+			return {
+				...rounded,
+				decisionError: null,
+				explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, lambdaFit(lambda, printed))}`
 			};
 		} catch (err) {
 			throw cannotCheck(err);

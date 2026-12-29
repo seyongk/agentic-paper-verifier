@@ -1,4 +1,4 @@
-import { checkPercentage, checkRatioCi, checkReportedP, grimTest, type TestKind } from "./stats.ts";
+import { checkPercentage, checkRatioCi, checkReportedP, grimTest, lambdaFit, lambdaNote, withoutSignificance, type PCheckInput, type TestKind } from "./stats.ts";
 
 // The verifier's statistics checks as Neuro SAN coded tools. `scripts/build-coded-tools.mjs`
 // bundles this module, with stats.ts inlined, into apps/web/public/verifier-tools.js; a runtime
@@ -12,19 +12,38 @@ function cannotCheck(err: unknown): Error {
   return new Error(`Cannot check: ${err instanceof Error ? err.message : String(err)}`);
 }
 
-/** Recompute a p value from its test statistic and degrees of freedom (statcheck method). */
+/** An optional number between 0 and 1 as printed, such as ".957"; undefined when left out or empty. */
+function printedFraction(args: Args, name: string): string | undefined {
+  const text = String(args[name] ?? "").trim();
+  if (!text) return undefined;
+  if (!/^0?\.\d{1,6}$/.test(text)) throw new RangeError(`${name} must be the number alone, between 0 and 1, as printed.`);
+  return text;
+}
+
+/**
+ * Recompute a p value from its test statistic and degrees of freedom (statcheck method). With the
+ * Wilks' Λ an F is converted from, a mismatch also says which printed number Λ backs, and leaves
+ * open whether significance changes, as F alone cannot settle that.
+ */
 export class CheckPValue {
   invoke(args: Args) {
     try {
-      const r = checkReportedP({
+      const input: PCheckInput = {
         test: args["test"] as TestKind,
         value: String(args["value"]),
         ...(typeof args["df1"] === "number" ? { df1: args["df1"] } : {}),
         ...(typeof args["df2"] === "number" ? { df2: args["df2"] } : {}),
         reportedP: String(args["reported_p"]),
         comparator: args["comparator"] as "=" | "<" | ">",
-      });
-      return { ...r, recomputedP: Number(r.recomputedP.toPrecision(4)), pRange: r.pRange.map((x) => Number(x.toPrecision(4))) };
+      };
+      const { test, value, df1, df2, reportedP, comparator } = input;
+      const lambda = printedFraction(args, "wilks_lambda");
+      const etaSquared = printedFraction(args, "partial_eta_squared");
+      const r = checkReportedP(input);
+      const rounded = { ...r, recomputedP: Number(r.recomputedP.toPrecision(4)), pRange: r.pRange.map((x) => Number(x.toPrecision(4))) };
+      if (r.consistent || lambda === undefined || test !== "F" || df1 === undefined || df2 === undefined) return rounded;
+      const printed = { value, df1, df2, reportedP, comparator, ...(etaSquared === undefined ? {} : { etaSquared }) };
+      return { ...rounded, decisionError: null, explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, lambdaFit(lambda, printed))}` };
     } catch (err) {
       throw cannotCheck(err);
     }

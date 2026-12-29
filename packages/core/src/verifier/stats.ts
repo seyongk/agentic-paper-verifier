@@ -307,6 +307,59 @@ export function wilksRaoF(lambda: string, df1: number, df2: number): WilksFit[] 
   return fits;
 }
 
+/** An F test as printed, with the partial η² printed for it, if there is one. */
+export interface PrintedF {
+  value: string;
+  df1: number;
+  df2: number;
+  reportedP: string;
+  comparator: "=" | "<" | ">";
+  etaSquared?: string;
+}
+
+/**
+ * The design under which the Wilks' Λ an F is converted from backs the printed p (and η²) and not the
+ * F, or null when which number is wrong is left to the reader. Rao's F from Λ is tried for each split
+ * of df1 into outcomes × effect df. The F is named as the odd one out only when the p is printed with
+ * "=" and is not 0, no split gives the printed F (allowing for rounding of Λ and F), and for one split
+ * a single Λ within the rounding of the printed Λ gives a p and an η² that both round to the printed
+ * ones, and all of Λ's rounding range keeps p on the printed side of .05.
+ */
+export function lambdaFit(lambda: string, x: PrintedF): WilksFit | null {
+  const reported = Number(x.reportedP);
+  if (x.comparator !== "=" || !(reported > 0)) return null;
+  const fits = wilksRaoF(lambda, x.df1, x.df2);
+  const halfF = 0.5 * 10 ** -decimalsOf(x.value);
+  if (fits.some((f) => f.fRange[0] <= Number(x.value) + halfF && Number(x.value) - halfF <= f.fRange[1])) return null;
+  const near = (value: number, printed: string) => Math.abs(value - Number(printed)) <= 0.5 * 10 ** -decimalsOf(printed) * (1 + 1e-9);
+  const half = 0.5 * 10 ** -decimalsOf(lambda);
+  const sig = reported <= 0.05;
+  const fit = fits.find((f) => {
+    // Λ's rounding must also leave p on the printed side of .05, since the finding says significance agrees with Λ.
+    if ((f.pRange[0] <= 0.05) !== sig || (f.pRange[1] <= 0.05) !== sig) return false;
+    for (let k = 0; k <= 400; k++) {
+      const root = (Number(lambda) - half + (2 * half * k) / 400) ** (1 / f.s);
+      if (near(pValue("F", ((1 - root) / root) * (x.df2 / x.df1), x.df1, x.df2), x.reportedP) && (x.etaSquared === undefined || near(1 - root, x.etaSquared))) return true;
+    }
+    return false;
+  });
+  return fit ?? null;
+}
+
+export const effectWords = (fit: { outcomes: number; effectDf: number }) => `${fit.outcomes} ${fit.outcomes === 1 ? "outcome" : "outcomes"} and an effect with ${fit.effectDf} df`;
+
+/** Why a finding beside a multivariate statistic does not say whether significance changes: that would come from the F alone. */
+export const SIGNIFICANCE_UNDECIDED = "which F is converted from; which printed number is wrong needs reading, so whether significance changes is not decided here.";
+/** The explanation of `checkReportedP` without what the F alone says about significance. */
+export const withoutSignificance = (explanation: string) => explanation.replace(/; this changes significance at α = [\d.]*\d/, "");
+
+/** What a Wilks' Λ (`words` as printed) says about an F that disagrees with its p; `fit` is what `lambdaFit` gave. */
+export function lambdaNote(words: string, x: PrintedF, fit: WilksFit | null): string {
+  if (!fit) return `The sentence also prints “${words}”, ${SIGNIFICANCE_UNDECIDED}`;
+  const fmt = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
+  return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; over the rounding of Λ, p runs from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
+}
+
 export interface RatioCiInput {
   /** The ratio and its interval as printed, e.g. "1.90", "1.14", "3.16". */
   estimate: string;
