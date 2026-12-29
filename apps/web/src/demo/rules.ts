@@ -463,8 +463,9 @@ function wilksBlame(sentence: string, at: number): { w: RegExpExecArray; x: Prin
   const { test: x, eta } = resultAt(sentence, at);
   if (!x || x.test !== "F" || x.df1 === undefined || x.df2 === undefined) return { w, x: null, fit: null };
   const printed: PrintedF = { value: x.value, df1: x.df1, df2: x.df2, reportedP: x.reportedP, comparator: x.comparator, ...(eta ? { etaSquared: eta.value } : {}) };
-  // An eta squared the extractor did not pair with this F (after a semicolon, say) could back the F instead.
-  const unpaired = !eta && /η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!);
+  // An eta squared the extractor did not pair with this F (after a semicolon, or before Λ) could back the F instead.
+  const before = sentence.slice(0, at);
+  const unpaired = !eta && (/η|eta\b/i.test(sentence.slice(at + x.text.length).split(/\b[FtzrΛ]\s*\(|Wilks|Pillai/)[0]!) || (!/\b[Ftzr]\s*\(/.test(before) && /η|(?<![a-z])eta\b/i.test(before)));
   return { w, x: printed, fit: unpaired ? null : lambdaFit(w[1]!, printed) };
 }
 
@@ -507,8 +508,7 @@ function wilksEtaNote(sentence: string, at: number): string | null {
   const { test: x } = resultAt(sentence, at);
   if (!x || checkReportedP({ test: x.test, value: x.value, ...(x.df1 !== undefined ? { df1: x.df1 } : {}), ...(x.df2 !== undefined ? { df2: x.df2 } : {}), reportedP: x.reportedP, comparator: x.comparator }).consistent) return null;
   const { w, fit } = blame;
-  const s = Number.isInteger(fit.s) ? String(fit.s) : fit.s.toFixed(2);
-  return `It agrees with the sentence's ${w[0]} if the design has ${effectWords(fit)}: 1 − Λ^(1/${s}) = ${fit.etaSquared.toFixed(4)}. If so, the printed F is the number that disagrees.`;
+  return `It agrees with the sentence's ${w[0]} if the design has ${effectWords(fit)}: 1 − Λ^(1/${fit.s}) = ${fit.etaSquared.toFixed(4)}. If so, the printed F is the number that disagrees.`;
 }
 
 function adjacentLabel(sentence: string, numbers: string, occurrence: number): "one" | "two" | null {

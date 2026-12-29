@@ -234,7 +234,7 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(d2!.rationale, /changes significance/, d2!.rationale);
     for (const x of v) assert.doesNotMatch(x.rationale, /printed F is the number that disagrees/, x.rationale);
   }],
-  ["a Wilks' Λ names the F as the misprint only for a design that can have the printed df2, and not for an F on the edge of rounding", async () => {
+  ["a Wilks' Λ names the F as the misprint only for a design where F is exact and can have the printed df2, and not for an F that rounding explains", async () => {
     const said = (lambda: string, value: string, df1: number, df2: number, reported_p: string) => new CheckPValue().invoke({ test: "F", value, df1, df2, reported_p, comparator: "=", wilks_lambda: lambda }).explanation;
     const open = /which printed number is wrong needs reading/;
     // 2 outcomes and an effect with 2 df give df2 = 2v − 2, which is never 5; the other splits do not give the p.
@@ -242,9 +242,14 @@ const cases: [string, () => Promise<void>][] = [
     assert.match(said(".250", "2.00", 4, 6, ".313"), /2 outcomes and an effect with 2 df.*the printed F is the number that disagrees/);
     // Λ = .15 rounds to .2 and gives F = 25.5, which rounds to 26.
     assert.match(said(".2", "26", 2, 9, ".00072"), open);
-    // 3 outcomes and 4 effect df: 55 error df give df2 = 140.52, printed so or as 141; no error df gives 142.
-    for (const [df2, p] of [[140.52, ".709"], [141, ".706"]] as const) assert.match(said(".850", "1.20", 12, df2, p), /3 outcomes and an effect with 4 df.*the printed F is the number that disagrees/);
-    assert.match(said(".850", "1.20", 12, 142, ".701"), open);
+    // For 3 outcomes and 4 effect df Rao's F is an approximation and its df2 is not whole: 141 stands for 140.52.
+    assert.match(said(".850", "1.20", 12, 141, ".706"), open);
+    // With 4 error df that df2 is 5.58, printed as 6, and gives F = .465; from 6 it would be .500.
+    assert.match(said(".15979", ".465", 12, 6, ".684"), open);
+    assert.match(said(".15979", ".300", 12, 6, ".684"), /2 outcomes and an effect with 6 df.*the printed F is the number that disagrees/);
+    // An η² printed before Λ that fits the F.
+    const { report } = await run(true, true, "Verify the key claims of this paper.", parsePlainTextPaper(["Study", "Results", "Partial η² = .50, Wilks’ Λ = .04, F(2, 2) = 1.00, p = .04."].join("\n\n")));
+    assert.match(report!.verdicts.find((v) => v.claim_id === "C1")!.rationale, open);
   }],
   ["rule-based check, Wilks' Λ edge cases: a repeated η² reads its own Λ, p and η² must fit one split, Pillai above 1, p > .01, p = .00", async () => {
     const sentences = [
