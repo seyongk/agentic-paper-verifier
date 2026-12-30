@@ -36,6 +36,18 @@ a { color: var(--accent); }
 .pair .lines { margin: 0; padding: 0.9rem 1rem 0.9rem 3rem; font: 0.85rem/1.6 ui-monospace, SFMono-Regular, Menlo, monospace; }
 .pair .lines li::marker { color: var(--muted); }
 .pair .lines code { white-space: normal; overflow-wrap: anywhere; }
+.squares p { margin: 0; padding: 0.9rem 1rem 0; }
+.squares p strong { display: block; font-size: 1.75rem; line-height: 1.2; }
+.squares svg { display: block; width: min(24rem, 100% - 2rem); padding: 0.9rem 1rem 1rem; }
+.squares rect { fill: none; stroke: var(--muted); }
+.squares .found { fill: var(--accent); stroke: none; }
+.squares .unsure { stroke: var(--accent); stroke-width: 2; }
+.squares .alarm { fill: #b45309; stroke: none; }
+.squares .quiet { fill: var(--line); }
+.squares text { font-size: 18px; font-weight: 700; text-anchor: middle; }
+.squares text.found { fill: var(--bg); }
+.squares text.unsure { fill: var(--accent); stroke: none; }
+.squares text.alarm { fill: #ffffff; }
 mark { background: var(--mark); color: inherit; border-radius: 0.2rem; padding: 0.05rem 0.15rem; font-weight: 600; }
 details { margin-top: 1rem; }
 summary { color: var(--accent); cursor: pointer; font-size: 0.95rem; }

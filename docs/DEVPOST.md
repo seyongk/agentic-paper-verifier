@@ -31,7 +31,7 @@ Does a paper say what its own code and numbers say? Browser agents read both, na
 Devpost 본문은 Markdown을 지원한다. 아래 블록 전체를 붙여 넣는다.
 
 ```markdown
-A published paper says it compared its groups with pairwise Wilcoxon tests. Line 64 of the R script its authors share runs pairwise t tests. [See both](https://agentic-paper-verifier.pages.dev/real-papers#code).
+A published paper says it compared its groups with pairwise Wilcoxon tests. Line 64 of the R script its authors share runs pairwise t tests. Asked one general question three times, with a live model, our agents named the t tests every time. (We had developed them on this paper, among others.) [See both passages](https://agentic-paper-verifier.pages.dev/real-papers#code).
 
 Paper & Pipeline Verifier is a website whose agents read a paper next to its code and numbers. They put the sentence and the line that do not fit side by side, and draft a neutral question for the authors. When a printed number does not fit, they can also ask another team's site for a second opinion, if you agree.
 
@@ -39,40 +39,39 @@ It is for authors before they submit a paper, and for reviewers, editors and rea
 
 ## Try it without a key
 
-1. **Paper against code.** Open [a published paper with its R script](https://agentic-paper-verifier.pages.dev/?example=code) and press the first question. In about 11 seconds the page replays a recorded live run, four times faster. The model's replies are word for word; every quotation and line number is checked again in your browser.
+1. **Paper against code.** Open [a published paper with its R script](https://agentic-paper-verifier.pages.dev/?example=code) and press the first question. In about 11 seconds the page replays a recorded live run, four times faster. The model's replies are word for word; the checks of its quotations and line numbers run again in your browser.
 2. **A second opinion.** Press "Real paper", then the last suggested question. The page recomputes a published F test and asks whether it may contact Replication Desk, a site another team built. Press "Allow once".
-3. **Two answers to compare.** Both sites get p = .058, not the printed .049. Replication Desk warns that the result may no longer be significant. Our page also reads the Wilks' Λ in that sentence, which does fit the printed p, so the F may be the misprint. Now a reviewer knows what to ask.
+3. **Two answers to compare.** Both sites get p = .058, not the printed .049. Replication Desk warns that the result may no longer be significant. Our page also reads the Wilks' Λ in that sentence. For two outcomes and two effect degrees of freedom it fits the printed p, so the F may be the misprint. Now a reviewer knows what to ask.
 
-To run a live model, reload the page of step 1, press "Use a live model without a key" and "Use the shared free model", and ask the same question. It takes 1 to 2 minutes. All visitors share 44 requests a day; a comparison usually takes 3 to 5.
+To run a live model, reload the page of step 1, press "Use a live model without a key" and "Use the shared free model", and ask the same question. It takes 1 to 2 minutes. All visitors share 44 requests a day, and a comparison usually takes 3 to 5. When they are used up, the page says so and the recorded run still works.
 
 ## What it does
 
-- **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI, then fetch its scripts from the GitHub or Zenodo repository it names, or attach them. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, looks up every cited line and quotation in the files.
-- **Printed numbers, with no key.** Fixed rules recompute p values and check ratios against their confidence intervals, means and percentages. If you agree, they also ask the OpenAlex catalogue whether the paper, or a work it cites, was retracted.
+- **Code against Methods, with a model you choose.** Open a PubMed Central paper by its DOI, then fetch its scripts from the GitHub or Zenodo repository it names, or attach them. One agent reads from the code to the paper, another from the paper to the code. Then a program, not a model, looks up every cited line, and every quotation of eight or more characters, in the files.
+- **Printed numbers, with no key.** Fixed rules recompute p values, check ratios against their confidence intervals, and check means and percentages. If you agree, they also ask the OpenAlex catalogue whether the paper, or a work it cites, was retracted.
 - **Evidence you can click.** A citation opens its sentence in the paper or its line in the code. Each mismatch comes with a question to copy to the authors.
 
 ## Does it work?
 
-- **Planted contradictions: 23 of 36 found without a doubt (64%, 95% interval 44-80%).** The agents reported 3 more but marked them uncertain. A program counted 6 false alarms on 36 steps where paper and script agree. We froze the agents and committed the rules, then took the first 12 papers of a random order that passed screening. Separate AI sessions planted the contradictions in their scripts. A run on the public site, with a free OpenRouter model, took 40 to 112 seconds.
-- **A real one.** We had developed the agents on the Wilcoxon paper, among others. Asked one general question three times, they named the t tests every time. The script, `S3.R`, is byte for byte the journal's own S1 File.
-- **Printed p values, no key.** From a search of four journals we drew 40 papers at random, none used to build the rules. 11 of them had test results we could recompute, 75 in all, and 11 of the 75, in 4 papers, do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers#p-values).
-- **New papers, no key.** In 116 of 300 papers from September and October 2026 the page recomputed 1,922 results. The other 184 had none it could use. 15 results do not fit; one of those was our mistake, since fixed. statcheck, the standard tool, reads 103 test results from the text of these papers. Our check reads 99 of them and 74 more.
-- **Retracted references, no key.** Of 3,000 papers from the same months, 26 cite a work that Retraction Watch lists as retracted. Our check names such a work for 24 of them. It lists the other two apart, one replaced and one taken down for a time, by a rule we added after seeing them.
+- **Planted contradictions, live model.** We froze the agents and committed the rules. Then separate AI sessions planted 36 contradictions in the scripts of 12 papers we had not used to build them. The agents reported 23 without a doubt (64%; 95% interval 44-80%, which allows for differences between papers) and marked 3 more uncertain. By a program's count they also flagged 6 of 36 steps where paper and script agree.
+- **Printed p values, no key.** We drew 40 papers at random from a search of four journals. 11 of them had test results we could recompute, 75 in all. 11 of the 75, in 4 papers, do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers#p-values).
+- **Newer papers, no key.** In 116 of 300 papers from September and October 2026 the page recomputed 1,922 test results and ratios. 15 did not fit; one of those was our mistake, since fixed. The other 184 papers had none it could use.
+- **Retracted references, no key.** Of 3,000 papers from the same months, 26 cite a work that Retraction Watch lists as retracted. Our check names such a work for 24 of them, and lists the other two cases apart by a rule we added after seeing them.
 
-[Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test), with where we departed from our own rules.
+[Methods, full tables and a comparison with statcheck](https://agentic-paper-verifier.pages.dev/real-papers#code-test), with where we departed from our own rules.
 
 ## Why an agentic website
 
 - **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper and any code you attach go through our relay to OpenRouter.
 - **It asks before an agent contacts an outside site, tool or database,** and shows the text that would be sent.
-- **It works with sites we did not write.** On 30 December 2026 our runtime could load the agents of 418 of the 429 entries in the specification's site list. We run one of them, Replication Desk.
+- **It works with sites we did not write.** On 30 December 2026 our runtime could load the agents of 418 of the 429 entries in the specification's site list. Our second opinion calls one of them, [Replication Desk](https://replication-desk.pages.dev/), built by another team.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and rechecks a published p value with our tool. Through WebMCP, a browser's own agent can call six keyless checks (Chrome, behind a flag).
 
 ## How we built it
 
-- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. So does our second site, Methods Critic, on the reference runtime. Both ran without a model key, so the one real-model request was skipped. Otari is the default model router, and visitors can pick another.
+- **An open agentic site.** It implements the Worldwide Agentic Web MVP Profile 0.3, and its public URL passes the specification's Stage 1 conformance check. So does our second site, Methods Critic, on the reference runtime. That check ran without a model key, so it skipped its one real-model request. Otari is the default model router, and visitors can pick another; the live runs above used a free model on OpenRouter.
 - **Our own TypeScript browser runtime.** It validates a network before any model call and limits depth, steps and remote calls. Another site's tool bundle is checked against its published digest, then runs in its own Web Worker without network access.
-- **Checks you can run.** [Eight checks from the specification](https://agentic-paper-verifier.pages.dev/?spec-checks) run in your browser against stand-in sites: a partner never receives your key or private fields, and a call cycle, a declined call or a changed tool bundle is stopped.
+- **Checks you can run.** [Eight checks based on the specification](https://agentic-paper-verifier.pages.dev/?spec-checks) run in your browser against stand-in sites: a partner never receives your key or private fields, and a call cycle, a declined call or a changed tool bundle is stopped.
 - **Almost no server.** React, Vite and React Flow on Cloudflare Pages, with two small Workers: an MCP server and the relay to the shared free model. The relay stores no text; the model's provider may keep it.
 
 ## Challenges we ran into
@@ -83,9 +82,9 @@ To run a live model, reload the page of step 1, press "Use a live model without 
 ## Limits
 
 - An answer is a list of places to look at. It does not say which side is right, or that a result would change.
-- **Two readers were not clearly better than one plain prompt.** With our numbered text and our checking program, one prompt to the model of the same name found 30 of the 36 planted changes, 21 of them without a doubt. Our readers, run again on another day, found 29, 23 without a doubt. Each side also flagged 6 steps that agree. The prompt took 19 requests, our readers 43. (By this automatic count the test above scores 28, not 26: it includes two changes we had ruled out beforehand.)
+- **Two agents were not clearly better than one plain prompt.** Both shared our numbered text and the program that looks up every citation. One prompt to the model of the same name found 30 of the 36 planted changes, 21 without a doubt, with 19 reading requests. Our two readers, run again on another day and counted the same way, found 29, 23 without a doubt, with 43. Each side flagged 6 steps that agree.
 - Planted changes are probably easier to find than real ones, and none of the 36 swapped a statistical test, as in the Wilcoxon paper. The test had one free model and one run per paper. By our mistake it ran without the site's 60-second limit on thinking; the run on another day had it.
-- In that test the answers also made 30 other definite claims. Two judge models, neither independent of the test, both agreed with 17; no person has checked them.
+- In the first of these runs the answers also made 30 other definite claims. Two judge models, neither independent of the test, both agreed with 17; no person has checked them.
 - The keyless rules read tables only in papers opened from PubMed Central. Scripts on OSF must be attached by hand.
 - Without a key or the shared free model, fixed rules, a script or one recorded run take the model's part, also for other sites' agents. The checks themselves run for real, Replication Desk's included.
 - We know of no other team's site that calls our network yet.
@@ -163,11 +162,11 @@ Our first request with a newly created key failed with HTTP 402 "Insufficient fu
 
 | 파일 | 캡션 |
 | - | - |
-| `1-code-against-methods.png` | `Published paper we developed on: Methods say Wilcoxon, line 64 of its script runs t tests. Found live, with a question for the authors.` |
-| `2-whole-page.png` | `The whole page: two readers compare paper and script, a program checks each cited line, the log keeps every step. Recorded live run.` |
-| `3-second-opinion.png` | `No key: another team's site gets the same p for a published F test but reads it differently. The Wilks' Λ beside it fits the printed p.` |
+| `1-code-against-methods.png` | `Published paper we developed on: Methods say Wilcoxon, line 64 of its script runs t tests. A live run named both. Below: what to ask.` |
+| `2-whole-page.png` | `The page after a recorded live run: paper sentence beside script line, line 64 opened on the left, and a question to copy to the authors.` |
+| `3-second-opinion.png` | `No key: another team's site gets the same p for a published F test but reads it differently. Our page adds that the F may be the misprint.` |
 | `4-planted-test.png` | `Planted test on 12 papers new to the agents, free live model: 23 of 36 contradictions found, 3 more uncertain, 6 false alarms on 36 steps.` |
 | `5-consent.png` | `Before an agent contacts another team's site, the page asks: it names the site and shows the exact text that would be sent.` |
 | `6-caller-site.png` | `The other way round: Reviewer Desk, on another origin and the spec's own runtime, loads our network after consent. Scripted model.` |
 | `7-printed-numbers.png` | `No key: a published t test gives p = .195, not .044. In 300 newer papers, 15 of 1,922 results do not fit; one of the 15 was our mistake.` |
-| `8-boundaries.png` | `Your key goes only to your model, and other sites wait for your yes. Eight checks from the specification run live on the page.` |
+| `8-boundaries.png` | `Your own key goes only to your model's API, and other sites wait for your yes. Eight checks based on the specification run on the page.` |
