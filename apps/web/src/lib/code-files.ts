@@ -112,3 +112,9 @@ export function isAnotherPaper(old: string, next: string): boolean {
   while (end < most - start && a[a.length - 1 - end] === b[b.length - 1 - end]) end++;
   return start + end < a.length / 5;
 }
+
+/**
+ * The scripts in the draft that go with an article opened by its number: those attached before any
+ * text, also while the article was on its way. Next to a text they are that text's and stay there.
+ */
+export const scriptsForArticle = (draft: { text: string; code: PaperCodeFile[] }): PaperCodeFile[] => (draft.text.trim() ? [] : draft.code);

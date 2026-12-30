@@ -3,7 +3,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { outline, parseJats, parsePlainTextPaper, repositoriesIn, repositoryOf, type PaperRepository } from "@apv/core/verifier";
-import { isAnotherPaper, MAX_CODE_BYTES, readCodeFiles } from "../src/lib/code-files.ts";
+import { isAnotherPaper, MAX_CODE_BYTES, readCodeFiles, scriptsForArticle } from "../src/lib/code-files.ts";
 import { canList, fetchScripts, listScripts } from "../src/lib/repository-scripts.ts";
 
 const SHA = "a".repeat(40);
@@ -189,6 +189,12 @@ test("another paper's text is told from an edit of the same one", () => {
   for (const next of [b, "P", ""]) assert.ok(isAnotherPaper(a, next), JSON.stringify(next.slice(0, 9)));
   for (const next of [a, `${a} More.`, a.replace("Methods", "Methods and materials"), a.slice(0, a.length / 2)]) assert.ok(!isAnotherPaper(a, next));
   assert.ok(!isAnotherPaper("  \n", b), "scripts attached before any text stay");
+});
+
+test("scripts attached with no text in the draft go to the article opened by its number", () => {
+  const code = [{ path: "fit.R", language: "r" as const, content: "t.test(x)" }];
+  assert.deepEqual(scriptsForArticle({ text: " \n", code }), code);
+  assert.deepEqual(scriptsForArticle({ text: "Methods\nWe ran tests.", code }), [], "they belong to the pasted text");
 });
 
 test("a notebook is attached as a script of its cells, without its outputs", async () => {

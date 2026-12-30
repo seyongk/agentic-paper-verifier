@@ -4,7 +4,7 @@ import { parsePlainTextPaper, type PaperCodeFile, type PaperDocument, type Paper
 import { DEMO_PAPER } from "../demo/paper.ts";
 import { REAL_PAPER } from "../demo/real-paper.ts";
 import { RECORDED_PAPER } from "../demo/recorded.ts";
-import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles } from "../lib/code-files.ts";
+import { CODE_LANGUAGES, isAnotherPaper, MAX_CODE_FILES, readCodeFiles, scriptsForArticle } from "../lib/code-files.ts";
 import { paragraphsOf, stillAsChecked, type PaperTarget } from "../lib/evidence.ts";
 import { MAX_PDF_PAGES, readPdfText } from "../lib/pdf-text.ts";
 import { openArticle, parseArticleRef } from "../lib/pmc.ts";
@@ -204,12 +204,18 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
 
   const draft = useRef({ text, code });
   draft.current = { text, code };
+  /** Changes the draft's scripts, at once also for an article that opens before React shows the change. */
+  const changeCode = (next: PaperCodeFile[]) => {
+    draft.current = { ...draft.current, code: next };
+    setCode(next);
+  };
   /** Puts a text in the draft. Another paper's text does not take over the scripts attached to the last one, nor one still being read. */
   const changeText = (next: string): string => {
     const now = draft.current;
+    draft.current = { ...now, text: next };
     setText(next);
     if (!isAnotherPaper(now.text, next)) return "";
-    setCode([]);
+    changeCode([]);
     setDraftId(null);
     setDraftNo((n) => n + 1);
     return now.code.length ? "The scripts attached to the previous text were removed." : "";
@@ -217,6 +223,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
 
   const openPdf = async (file: File | undefined) => {
     if (!file) return;
+    fetchAbort.current?.abort(); // One paper is loaded at a time, so a script attached meanwhile is that paper's.
     const ac = new AbortController();
     pdfAbort.current = ac;
     setReadingPdf(true);
@@ -257,7 +264,9 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
     try {
       const { paper: doc } = await openArticle(ref, ac.signal);
       ac.signal.throwIfAborted();
-      session.setPaper(doc);
+      const scripts = scriptsForArticle(draft.current);
+      session.setPaper(scripts.length ? { ...doc, code: scripts } : doc);
+      if (scripts.length) changeCode([]); // They moved: the next article opened does not get them too.
       setFetchNote(null);
       setPasting(false);
     } catch (err) {
@@ -315,11 +324,12 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
               <input
                 value={articleRef}
                 onChange={(e) => setArticleRef(e.target.value)}
+                readOnly={fetching}
                 placeholder="PMCID or DOI"
                 aria-label="PMCID or DOI of an open-access paper"
                 className="h-7 min-w-52 flex-1 rounded-lg border border-line bg-surface px-2 text-[0.75rem] placeholder:text-faint focus:border-accent focus:outline-none"
               />
-              <Button size="sm" type="submit" disabled={session.running || fetching || !articleRef.trim()}>
+              <Button size="sm" type="submit" disabled={session.running || fetching || readingPdf || !articleRef.trim()}>
                 <Download className="size-3.5" aria-hidden /> Open from PubMed Central
               </Button>
             </form>
@@ -368,7 +378,7 @@ export function PaperPanel({ session, pasting, onPasting: setPasting, className 
               placeholder="Abstract…"
               className="w-full resize-y rounded-lg border border-line bg-surface px-2.5 py-2 font-mono text-[0.75rem] leading-[1.125rem]"
             />
-            <CodeFiles key={draftNo} code={code} onChange={setCode} disabled={session.running} />
+            <CodeFiles key={draftNo} code={code} onChange={changeCode} disabled={session.running} />
             <Button variant="primary" size="sm" onClick={usePasted} disabled={!text.trim() || session.running}>
               Use this paper
             </Button>
