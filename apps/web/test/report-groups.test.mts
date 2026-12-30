@@ -40,6 +40,17 @@ test("the report's first line counts what was found", () => {
   assert.equal(headline([]), null);
 });
 
+test("the code comparison says that paper and code differ, not that a claim is contradicted", () => {
+  const c = (id: string, status: "contradicted" | "inconclusive" | "unverifiable") => ({ ...s(id, status), about: "code" as const });
+  const list = [c("C1", "contradicted"), c("C2", "inconclusive"), c("C3", "unverifiable")];
+  assert.equal(headline(list), "Paper and code differ in 1 of 3 items");
+  assert.equal(headline(list.slice(0, 1)), "Paper and code differ in 1 of 1 item");
+  assert.equal(headline(list.slice(1)), "2 items to check, no clear difference between paper and code");
+  assert.deepEqual(statusCounts(list).map((x) => x.label), ["paper and code differ", "inconclusive", "not found in the code"]);
+  // Joined with a report of the checks, both kinds are counted in the words of the checks.
+  assert.equal(headline([s("C1", "contradicted"), c("C2", "contradicted"), s("C3", "supported")]), "2 of 3 claims contradicted");
+});
+
 test("the report puts problems before what holds, each kind in paper order, and opens the first one", () => {
   // Until 2026-12-26 the rows were in paper order, so the problems of a long report had to be looked for.
   const { groups, first } = problemsFirst([[s("C1", "supported")], [s("C2", "unverifiable")], [s("C3", "contradicted")], [s("C4", "inconclusive")], [s("C5", "contradicted")]]);

@@ -10,8 +10,8 @@ const COPY: Record<ConsentKind, { title: string; icon: typeof Globe2; body: stri
   peer_network: {
     title: "Load an agent network from another site?",
     icon: Network,
-    body: "That site can receive this request. It gets no key and no private context.",
-    how: "Its published files are fetched, checked, and run here in your browser {runs}. If it shares tools of its own, they run on its page in a hidden frame, on input its agents write from the request above.",
+    body: "Its agents run here in your browser; a tool it shares runs on its own page. So that site can receive this request. It gets no key and no private context.",
+    how: "Its published files are fetched, checked, and run here {runs}. A tool it shares runs on its page in a hidden frame, on input its agents write from the request above.",
   },
   mcp_discovery: { title: "Connect to an MCP server?", icon: Plug, body: "The server is asked which tools it offers." },
   mcp_call: { title: "Call a tool on an MCP server?", icon: Plug, body: "The arguments below are sent to that server." },

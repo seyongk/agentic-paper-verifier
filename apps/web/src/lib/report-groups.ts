@@ -24,8 +24,11 @@ const minor = (v: Verdict) => v.status === "contradicted" && keepsSignificance(p
 
 /** A verdict that names the numbers it checks (`checks`) is about whether they agree with each other,
  *  not about the sentence's conclusion: "Gender did not differ, χ2(1) = 2.47, p = .125" can hold
- *  while its printed χ2 and p disagree. Its status is shown in those words. */
-export function statusLabel(v: Pick<Verdict, "status" | "checks">): string {
+ *  while its printed χ2 and p disagree. An item of the code comparison (`about`) says that paper and
+ *  code differ, not which of them is right. Their status is shown in those words. */
+export function statusLabel(v: Pick<Verdict, "status" | "checks" | "about">): string {
+  if (v.about === "code" && v.status === "contradicted") return "paper and code differ";
+  if (v.about === "code" && v.status === "unverifiable") return "not found in the code";
   if (v.checks && v.status === "contradicted") return "numbers disagree";
   if (v.checks && v.status === "supported") return "numbers agree";
   return v.status;
@@ -58,6 +61,7 @@ export function headline(verdicts: readonly Verdict[]): string | null {
   const n = verdicts.length;
   if (!n) return null;
   const wrong = verdicts.filter((v) => v.status === "contradicted");
+  if (verdicts.every((v) => v.about === "code")) return wrong.length ? `Paper and code differ in ${wrong.length} of ${n} item${n === 1 ? "" : "s"}` : `${n} item${n === 1 ? "" : "s"} to check, no clear difference between paper and code`;
   const open = verdicts.filter((v) => v.status === "inconclusive" || v.status === "unverifiable").length;
   // Not "checked items" when some were not checked, such as after the visitor declined a call to another site.
   const allRan = verdicts.every((v) => v.status !== "unverifiable" && !v.rationale.startsWith(CHECK_FAILED));
