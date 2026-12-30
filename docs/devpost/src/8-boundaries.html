@@ -13,8 +13,9 @@ h1{font-size:52px;letter-spacing:-1px}
 .you b{color:#4338ca}
 .on{position:absolute;font-size:22px;font-weight:bold;text-align:center}
 svg{position:absolute;left:0;top:0;pointer-events:none}
-.crop{position:absolute;top:470px;width:892px}
-.foot{position:absolute;left:56px;right:56px;top:1222px;font-size:20px;color:#475569}
+.crop{position:absolute;width:892px}
+.also{position:absolute;left:56px;top:1014px;font-size:28px;font-weight:600}
+.foot{position:absolute;left:56px;right:56px;top:1150px;font-size:21px;line-height:1.4;color:#475569}
 </style></head><body>
 <h1>Your key goes to your model. Other sites wait for a yes.</h1>
 <div class="card" style="left:56px;width:380px"><b>Your model provider</b><span>gets the key and the text</span></div>
@@ -27,8 +28,11 @@ svg{position:absolute;left:0;top:0;pointer-events:none}
 <div class="on" style="left:440px;width:196px;top:218px;color:#4338ca">key + text</div>
 <div class="on" style="left:1204px;width:196px;top:218px;color:#15803d">after a yes</div>
 <div class="on" style="left:1204px;width:196px;top:282px;color:#b91c1c">never the key</div>
-<div class="lab" style="left:56px;top:410px">Eight checks of the runtime, live on the page: 8 of 8 passed <span>(Agent Inspector, Spec checks)</span></div>
-<img class="crop" style="left:56px" src="9-checks-a.png">
-<img class="crop" style="left:972px" src="9-checks-b.png">
-<div class="foot">Real screen, two halves side by side. The checks run the page's own runtime against stand-in sites that the page serves itself, with a made-up key.</div>
+<div class="lab" style="left:56px;top:412px">Eight checks from the specification, run by the page itself: 8 of 8 passed. Four of them:</div>
+<img class="crop" style="left:56px;top:466px" src="8-key.png">
+<img class="crop" style="left:972px;top:466px" src="8-private.png">
+<img class="crop" style="left:56px;top:672px" src="8-no.png">
+<img class="crop" style="left:972px;top:672px" src="8-changed.png">
+<div class="also">The other four stop an invalid network, a call cycle, a request over the budget and a blocked site.</div>
+<div class="foot">Real screens. The checks run the page's own runtime against stand-in sites that the page serves itself, with a made-up key. Try them: agentic-paper-verifier.pages.dev/?spec-checks</div>
 </body></html>
