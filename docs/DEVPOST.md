@@ -53,11 +53,11 @@ To run a live model, reload the page of step 1, press "Use a live model without 
 
 ## Does it work?
 
-- **Planted contradictions: 23 of 36 found (64%, 95% interval 44-80%).** The agents reported 3 more but marked them uncertain, and raised 6 false alarms on 36 steps where paper and script agree. We froze the agents and committed the rules, then took the first 12 papers of a random order that passed screening. Separate AI sessions planted the contradictions in their scripts. A run on the public site, with a free OpenRouter model, took 40 to 112 seconds.
+- **Planted contradictions: 23 of 36 found without a doubt (64%, 95% interval 44-80%).** The agents reported 3 more but marked them uncertain. A program counted 6 false alarms on 36 steps where paper and script agree. We froze the agents and committed the rules, then took the first 12 papers of a random order that passed screening. Separate AI sessions planted the contradictions in their scripts. A run on the public site, with a free OpenRouter model, took 40 to 112 seconds.
 - **A real one.** We had developed the agents on the Wilcoxon paper, among others. Asked one general question three times, they named the t tests every time. The script, `S3.R`, is byte for byte the journal's own S1 File.
-- **Printed p values, no key.** In 40 papers drawn at random and not used to build the rules, 11 of the 75 results we could recompute do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers#p-values).
-- **New papers, no key.** Of 300 papers from September and October 2026, 116 had results the page can recompute, 1,922 in all. 15 do not fit; one of those was our mistake, since fixed. statcheck, the standard tool, reads 103 test results from the text of these papers. Our check reads 99 of them and 74 more.
-- **Retracted references, no key.** Of 3,000 papers from the same months, 26 cite a work that Retraction Watch lists as retracted. Our check names such a work for 24 of them.
+- **Printed p values, no key.** From a search of four journals we drew 40 papers at random, none used to build the rules. 11 of them had test results we could recompute, 75 in all, and 11 of the 75, in 4 papers, do not match their printed p value. One prints t(149) = 1.301 with p = .044; that statistic gives p = .195. [All 11 are listed](https://agentic-paper-verifier.pages.dev/real-papers#p-values).
+- **New papers, no key.** In 116 of 300 papers from September and October 2026 the page recomputed 1,922 results. The other 184 had none it could use. 15 results do not fit; one of those was our mistake, since fixed. statcheck, the standard tool, reads 103 test results from the text of these papers. Our check reads 99 of them and 74 more.
+- **Retracted references, no key.** Of 3,000 papers from the same months, 26 cite a work that Retraction Watch lists as retracted. Our check names such a work for 24 of them. It lists the other two apart, one replaced and one taken down for a time, by a rule we added after seeing them.
 
 [Methods, tables and limits of these tests](https://agentic-paper-verifier.pages.dev/real-papers#code-test), with where we departed from our own rules.
 
@@ -83,9 +83,9 @@ To run a live model, reload the page of step 1, press "Use a live model without 
 ## Limits
 
 - An answer is a list of places to look at. It does not say which side is right, or that a result would change.
-- **Two readers did not beat one plain prompt.** With our numbered text and our checking program, one prompt to the model of the same name found 30 of the 36 planted changes, 21 of them without a doubt. Our readers, run again on another day, found 29, 23 without a doubt. Each side also flagged 6 steps that agree. The prompt took 19 requests, our readers 43. (By this automatic count the test above scores 28, not 26: it includes two changes we had ruled out beforehand.)
-- Planted changes are probably easier to find than real ones. The test had one free model and one run per paper. By our mistake it ran without the site's 60-second limit on thinking; the run on another day had it.
-- The answers also made 30 other definite claims. Two judge models, neither independent of the test, both agreed with 17; no person has checked them.
+- **Two readers were not clearly better than one plain prompt.** With our numbered text and our checking program, one prompt to the model of the same name found 30 of the 36 planted changes, 21 of them without a doubt. Our readers, run again on another day, found 29, 23 without a doubt. Each side also flagged 6 steps that agree. The prompt took 19 requests, our readers 43. (By this automatic count the test above scores 28, not 26: it includes two changes we had ruled out beforehand.)
+- Planted changes are probably easier to find than real ones, and none of the 36 swapped a statistical test, as in the Wilcoxon paper. The test had one free model and one run per paper. By our mistake it ran without the site's 60-second limit on thinking; the run on another day had it.
+- In that test the answers also made 30 other definite claims. Two judge models, neither independent of the test, both agreed with 17; no person has checked them.
 - The keyless rules read tables only in papers opened from PubMed Central. Scripts on OSF must be attached by hand.
 - Without a key or the shared free model, fixed rules, a script or one recorded run take the model's part, also for other sites' agents. The checks themselves run for real, Replication Desk's included.
 - We know of no other team's site that calls our network yet.
