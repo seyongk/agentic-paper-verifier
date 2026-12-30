@@ -37,27 +37,22 @@ export function parseArticleRef(input: string): ArticleRef | null {
 }
 
 /**
- * One GET, tried a second time after a pause when the network fails or the host answers 429
- * or 5xx: both hosts now and then refuse a request (an NCBI refusal comes without CORS headers,
- * so the browser reports only "Failed to fetch"), and the next one usually goes through.
+ * One GET, tried up to five times when the network fails or the host answers 429 or 5xx. NCBI now
+ * and then refuses a request (without CORS headers, so the browser reports only "Failed to fetch")
+ * and the next one usually goes through; on 2026-12-31 every second one failed for ten minutes.
  */
 async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<Response> {
-  const once = () => fetch(url, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
-  const host = new URL(url).host;
-  let res: Response | undefined;
-  try {
-    res = await once();
-    if (res.status !== 429 && res.status < 500) return res;
-  } catch (err) {
-    if (signal?.aborted) throw err;
-  }
-  await new Promise((ok) => setTimeout(ok, pauseMs));
-  signal?.throwIfAborted();
-  try {
-    return await once();
-  } catch (err) {
-    if (signal?.aborted) throw err;
-    throw new Error(`${host} could not be reached${res ? ` (it answered ${res.status})` : ""}. Try again in a moment.`);
+  for (let left = 4; ; left--) {
+    let res: Response | undefined;
+    try {
+      res = await fetch(url, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+      if (!left || (res.status !== 429 && res.status < 500)) return res;
+    } catch (err) {
+      if (signal?.aborted) throw err;
+      if (!left) throw new Error(`${new URL(url).host} could not be reached. Try again in a moment.`);
+    }
+    await new Promise((ok) => setTimeout(ok, pauseMs));
+    signal?.throwIfAborted();
   }
 }
 

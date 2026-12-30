@@ -129,7 +129,7 @@ test("openArticle finds a DOI's exact PubMed Central record at NCBI, then reads 
     assert.match(calls[2]!.url, /\/efetch\.fcgi\?db=pmc&id=1234567&/);
     assert.equal(calls.length, 3);
     for (const c of calls) assert.equal(c.init?.credentials, "omit");
-    // A refused request ("Failed to fetch", or 429) is tried once more; a second failure says which host.
+    // A refused request ("Failed to fetch", or 429) is tried again, four times at most; then the message says which host.
     let n = 0;
     globalThis.fetch = (async (url: string) => {
       n++;
@@ -139,10 +139,21 @@ test("openArticle finds a DOI's exact PubMed Central record at NCBI, then reads 
     }) as typeof fetch;
     assert.equal((await openArticle({ doi: "10.5555/made.up.1" }, undefined, 1)).paper.title, "Practice & memory: a test");
     assert.equal(n, 5);
+    let tries = 0;
+    globalThis.fetch = (async (url: string) => {
+      if (++tries % 5) throw new TypeError("Failed to fetch");
+      return ncbi(String(url));
+    }) as typeof fetch;
+    assert.equal((await openArticle({ doi: "10.5555/made.up.1" }, undefined, 1)).paper.title, "Practice & memory: a test", "four refusals before each answer");
+    tries = 0;
     globalThis.fetch = (async () => {
+      tries++;
       throw new TypeError("Failed to fetch");
     }) as typeof fetch;
     await assert.rejects(openArticle({ pmcid: "PMC1" }, undefined, 1), /^Error: eutils\.ncbi\.nlm\.nih\.gov could not be reached\. Try again in a moment\.$/);
+    assert.equal(tries, 5);
+    globalThis.fetch = (async () => new Response("", { status: 500 })) as typeof fetch;
+    await assert.rejects(openArticle({ pmcid: "PMC1" }, undefined, 1), /^Error: PubMed Central answered 500$/);
     // No record, or records whose DOI only shares words with this one, is not a match.
     globalThis.fetch = (async () => new Response(JSON.stringify({ esearchresult: { idlist: [] } }))) as typeof fetch;
     await assert.rejects(openArticle({ doi: "10.5555/none" }), /No PubMed Central record with this DOI was found/);

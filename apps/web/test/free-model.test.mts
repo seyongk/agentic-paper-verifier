@@ -68,7 +68,7 @@ test("a page that named another model must ask its visitor again", async () => {
   for (const model of ["expensive/model", undefined]) {
     const res = await worker.fetch(post({ ...ok, model }), e);
     assert.deepEqual([res.status, res.headers.get("X-Should-Retry")], [409, "false"]);
-    assert.match(await res.text(), /is now vendor\/free-model:free, not the one that you chose/);
+    assert.match(await res.text(), /is no longer the one that you chose/);
   }
   assert.deepEqual([upstreamCalls.length, countsOf(e)], [0, undefined]);
 });
@@ -277,9 +277,47 @@ test("the page is offered no more than the account itself has left", async () =>
   assert.deepEqual(await status(() => { throw new TypeError("network"); }), [true, 44, 24]);
   // A refused key is not offered.
   for (const code of [401, 403]) assert.deepEqual(await status(() => Response.json({ error: { message: "User not found." } }, { status: code })), [false, 0, 0]);
-  assert.deepEqual([...new Set(seen.map(({ url, init }) => `${init?.method ?? "GET"} ${url} ${init?.redirect}`))], ["GET https://openrouter.ai/api/v1/key manual"]);
-  assert.ok(seen.every(({ init }) => new Headers(init?.headers).get("Authorization") === `Bearer ${e.OPENROUTER_API_KEY}`));
+  assert.deepEqual([...new Set(seen.map(({ url, init }) => `${init?.method ?? "GET"} ${url} ${init?.redirect}`))].sort(), ["GET https://openrouter.ai/api/v1/key manual", "GET https://openrouter.ai/api/v1/models/vendor/free-model:free/endpoints manual"]);
+  assert.ok(seen.every(({ url, init }) => new Headers(init?.headers).get("Authorization") === (url.endsWith("/key") ? `Bearer ${e.OPENROUTER_API_KEY}` : null)));
   assert.equal(countsOf(e), undefined, "asking takes nothing");
+});
+
+test("while the usual model is down the page is offered the other one by its name, and only what it named is used", async () => {
+  const e = env({ BACKUP_MODEL: "vendor/other:free", IP_CAP: "3" });
+  const offered = async (states: Record<string, number[] | "gone" | "unknown">, over = e) => {
+    globalThis.fetch = (async (url: unknown) => {
+      const said = Object.entries(states).find(([m]) => String(url).endsWith(`/models/${m}/endpoints`))?.[1];
+      if (said === "gone") return new Response("{}", { status: 404 });
+      if (Array.isArray(said)) return Response.json({ data: { endpoints: said.map((status) => ({ status })) } });
+      return new Response("busy", { status: 500 });
+    }) as typeof fetch;
+    const s = (await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), over)).json()) as { enabled: boolean; model: string };
+    return s.enabled ? s.model : "off";
+  };
+  const [usual, other] = ["vendor/free-model:free", "vendor/other:free"];
+  assert.equal(await offered({ [usual]: [0], [other]: [0] }), usual);
+  assert.equal(await offered({ [usual]: [-5, 0], [other]: [0] }), usual, "one provider is up");
+  assert.equal(await offered({ [usual]: [-5], [other]: [0] }), other);
+  assert.equal(await offered({ [usual]: "gone", [other]: [0] }), other);
+  assert.equal(await offered({ [usual]: [], [other]: [0] }), other, "no provider has it");
+  assert.equal(await offered({ [usual]: "unknown", [other]: [0] }), other, "known to be up comes first");
+  assert.equal(await offered({ [usual]: "unknown", [other]: "unknown" }), usual, "not known to be down");
+  assert.equal(await offered({ [usual]: [-5], [other]: "unknown" }), other);
+  assert.equal(await offered({ [usual]: [-5], [other]: [-5] }), "off");
+  assert.equal(await offered({ [usual]: [-5] }, env()), "off", "no other model is set");
+
+  const sent: unknown[] = [];
+  globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
+    const { model } = JSON.parse(String(init?.body)) as { model: string };
+    sent.push(model);
+    return model === usual ? new Response(JSON.stringify({ error: { message: "Provider returned error", code: 404 }, user_id: "user_owner" }), { status: 404 }) : new Response("data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
+  }) as typeof fetch;
+  assert.equal((await worker.fetch(post({ ...ok, model: other }), e)).status, 200);
+  const down = await worker.fetch(post(ok), e);
+  assert.deepEqual([down.status, down.headers.get("X-Should-Retry")], [503, "false"]);
+  assert.match(await down.text(), /^\{"error":\{"message":"vendor\/free-model:free is down at its provider\. Press “Stop using it”/);
+  assert.equal((await worker.fetch(post({ ...ok, model: "paid/model" }), e)).status, 409);
+  assert.deepEqual(sent, [other, usual], "the visitor's choice is never swapped");
 });
 
 test("a redirect is not followed with the key", async () => {

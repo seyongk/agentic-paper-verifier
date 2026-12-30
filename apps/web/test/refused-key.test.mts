@@ -34,6 +34,12 @@ test("another HTTP 400 is no refused key", async () => {
   assert.equal(elsewhere.code, "model_error", "words outside the message do not count");
 });
 
+test("a model that is away reads as that, before the provider's own words", async () => {
+  const error = await refusal("https://openrouter.ai/api/v1", json(404, { error: { message: "Provider returned error", code: 404 } }));
+  assert.equal(error.code, "model_error");
+  assert.equal(error.message, "The AI provider at openrouter.ai does not have this model right now (HTTP 404). Choose another model, or try again later. Provider returned error.");
+});
+
 test("the provider's words end with a full stop before the next sentence", async () => {
   const words = async (message: string) => (await refusal("https://openrouter.ai/api/v1", json(401, { error: { message } }))).message;
   assert.match(await words("Invalid API key"), /\(HTTP 401\)\. Invalid API key\.$/);

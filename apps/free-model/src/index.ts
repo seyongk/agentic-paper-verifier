@@ -63,6 +63,8 @@ export interface Env {
   OPENROUTER_API_KEY?: string;
   ENABLED?: string;
   MODEL: string;
+  /** Offered, by its own name, while the provider of MODEL is down. */
+  BACKUP_MODEL?: string;
   ALLOWED_ORIGIN: string;
   DAILY_CAP: string;
   IP_CAP: string;
@@ -124,6 +126,29 @@ async function leftAtRouter(env: Env): Promise<number | "key refused" | "unknown
   } catch {
     return "unknown";
   }
+}
+
+/** The router lists the state of each provider of a model, 0 or less, and only 0 is up. Asking takes none of the quota. */
+async function stateOf(model: string): Promise<"up" | "down" | "unknown"> {
+  try {
+    const res = await fetch(`https://openrouter.ai/api/v1/models/${model}/endpoints`, { redirect: "manual", signal: AbortSignal.timeout(3000) });
+    if (res.status === 404) return "down";
+    const endpoints = obj(obj(await res.json())?.["data"])?.["endpoints"];
+    if (!res.ok || !Array.isArray(endpoints)) return "unknown";
+    return endpoints.some((e) => obj(e)?.["status"] === 0) ? "up" : "down";
+  } catch {
+    return "unknown";
+  }
+}
+
+/** The models a visitor can have agreed to, the usual one first. */
+const modelsOf = (env: Env): string[] => (env.BACKUP_MODEL ? [env.MODEL, env.BACKUP_MODEL] : [env.MODEL]);
+
+/** The first of them that is up, else the first not known to be down, else null. */
+async function modelNow(env: Env): Promise<string | null> {
+  const models = modelsOf(env);
+  const states = await Promise.all(models.map(stateOf));
+  return models[states.indexOf("up")] ?? models[states.indexOf("unknown")] ?? null;
 }
 
 /** The words are the page's: its model settings and the button in them. */
@@ -235,11 +260,11 @@ export default {
     if (request.method === "GET" && url.pathname === "/status") {
       const day = utcDay(new Date());
       const now = enabled ? await counted(env, day, await visitorKey(request, day)).catch(() => null) : null;
-      const real = now?.left ? await leftAtRouter(env) : "unknown";
-      // Without its counts the relay lets nothing through, which is as good as off; so is a key that the router refuses.
-      const on = now && real !== "key refused" ? now : null;
+      const [real, model] = now?.left ? await Promise.all([leftAtRouter(env), modelNow(env)]) : ["unknown" as const, env.MODEL];
+      // Without its counts the relay lets nothing through, which is as good as off; so is a key that the router refuses, or no model that is up.
+      const on = now && model && real !== "key refused" ? now : null;
       const most = typeof real === "number" ? real : Infinity;
-      return new Response(JSON.stringify({ enabled: !!on, model: env.MODEL, remaining_today: Math.min(on?.left ?? 0, most), remaining_for_you: Math.min(on?.leftForVisitor ?? 0, most) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
+      return new Response(JSON.stringify({ enabled: !!on, model: model ?? env.MODEL, remaining_today: Math.min(on?.left ?? 0, most), remaining_for_you: Math.min(on?.leftForVisitor ?? 0, most) }), { headers: { "Content-Type": "application/json", "Cache-Control": "no-store", ...cors(env) } });
     }
     if (request.method !== "POST" || url.pathname !== "/v1/chat/completions") return reply(env, 404, "Not found.");
     if (!enabled) return reply(env, 503, OFF, NO_RETRY);
@@ -254,11 +279,12 @@ export default {
     } catch {
       return reply(env, 400, "The request body is not valid JSON.");
     }
-    const built = upstreamBody(parsed, env.MODEL);
-    if ("error" in built) return reply(env, 400, built.error);
     // The visitor agreed to the model that the page named. A page left open from before a change here must ask again.
-    if ((parsed as { model?: unknown }).model !== env.MODEL) {
-      return reply(env, 409, `The shared free model is now ${env.MODEL}, not the one that you chose. To use it, press “Stop using it” under “Change your model or key” and choose the shared free model again.`, NO_RETRY);
+    const model = modelsOf(env).find((m) => m === obj(parsed)?.["model"]);
+    const built = upstreamBody(parsed, model ?? env.MODEL);
+    if ("error" in built) return reply(env, 400, built.error);
+    if (!model) {
+      return reply(env, 409, `The shared free model is no longer the one that you chose. To use the one offered now, press “Stop using it” under “Change your model or key” and choose the shared free model again.`, NO_RETRY);
     }
 
     // The day is read after the body, so a slow upload that crosses 00:00 UTC is charged to the day it spends.
@@ -302,6 +328,7 @@ export default {
         await counted(env, day, visitor, { spent: true }).catch(() => {});
         return reply(env, 429, DAY_USED_UP, { ...retryAfter, ...NO_RETRY });
       }
+      if (status === 404 && env.BACKUP_MODEL) return reply(env, 503, `${model} is down at its provider. Press “Stop using it” under “Change your model or key”: another free model may be offered there. If not, you have what you had before.`, NO_RETRY);
       // The site's key was refused or is out of credit, or the model is gone: nothing the visitor can change.
       if ([401, 402, 403, 404].includes(status)) return reply(env, 503, OFF, NO_RETRY);
       return reply(env, status, `The provider of the shared free model is busy or failed (HTTP ${status}${reason}). Try again in a minute. ${INSTEAD}`, {
