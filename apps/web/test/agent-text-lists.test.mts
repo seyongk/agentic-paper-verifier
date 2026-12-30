@@ -1,7 +1,11 @@
-import { readAgentText, readResult, logRows } from "../../../apps/web/src/lib/trace.ts";
+import { readAgentText, readResult, logRows, withAgentLabels } from "../../../apps/web/src/lib/trace.ts";
 let fail = 0, n = 0;
 const eq = (name: string, got: unknown, want: unknown) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { fail++; console.log(`FAIL ${name}\n  got:  ${JSON.stringify(got)}\n  want: ${JSON.stringify(want)}`); } };
 const ok = (name: string, cond: boolean, info = "") => { n++; if (!cond) { fail++; console.log(`FAIL ${name} ${info}`); } };
+
+// A live model wrote "This page (evidence_verifier)" and "evidence_verifier (this page):" in answers to a visitor (2026-12-30).
+eq("agents by their labels", withAgentLabels("This page (evidence_verifier) agrees; `replication_desk` and **code_checker** answered."), "This page (Evidence & Code Verifier) agrees; Replication Desk and **Code Checker** answered.");
+eq("other names stay", withAgentLabels("my_code_reader, code_readers and `check_p_value`"), "my_code_reader, code_readers and `check_p_value`");
 
 // Agent text: only this site's claim and verdict lists are counted; everything else stays as written.
 eq("fenced verdicts", readAgentText("```json\n[{\"claim_id\":\"C1\",\"status\":\"supported\"},{\"claim_id\":\"C2\",\"status\":\"contradicted\"}]\n```"), "2 verdicts: 1 supported, 1 contradicted");

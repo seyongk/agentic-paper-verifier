@@ -14,7 +14,7 @@ import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { nextQuestions, sampleQuestions, sharedCost } from "../lib/samples.ts";
 import { besideLine, sidesLine, sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
-import { AGENT_INFO, countLabel, liveAnswer } from "../lib/trace.ts";
+import { AGENT_INFO, countLabel, liveAnswer, withAgentLabels } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, CopyText, Panel, cx } from "./ui.tsx";
@@ -25,7 +25,7 @@ function Spans({ parts }: { parts: Inline[] }) {
 
 /** A model's answer with its bold, code, lists and headings drawn rather than shown as symbols. */
 function Prose({ text, className }: { text: string; className?: string }) {
-  const blocks = useMemo(() => parseMarkdown(text), [text]);
+  const blocks = useMemo(() => parseMarkdown(withAgentLabels(text)), [text]);
   return (
     <div className={cx("space-y-1.5 text-[0.8125rem] leading-5 wrap-break-word", className)}>
       {blocks.map((b, i) =>

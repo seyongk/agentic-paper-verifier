@@ -192,8 +192,11 @@ const cases: [string, () => Promise<void>][] = [
     // A live model has only the tool: given the same printed numbers, it says what the rules say.
     const printed = { test: "F", value: "2.304", df1: 4, df2: 436, reported_p: "0.049", comparator: "=" };
     const tool = (more: Record<string, unknown>) => new CheckPValue().invoke({ ...printed, ...more });
+    const misprint = (more: Record<string, unknown>) => (tool(more) as { possibleMisprint?: string }).possibleMisprint;
     assert.equal(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.022" }).explanation, v["C2"]!.rationale);
     assert.equal(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.022" }).decisionError, null, "F alone does not settle significance");
+    assert.equal(misprint({ wilks_lambda: "0.957", partial_eta_squared: "0.022" }), "F = 2.304");
+    for (const other of [{ wilks_lambda: "0.957", partial_eta_squared: "0.021" }, {}, { reported_p: "0.058", wilks_lambda: "0.957" }]) assert.equal(misprint(other), undefined);
     // An η² that fits the F, not Λ, leaves open which number is wrong.
     assert.match(tool({ wilks_lambda: "0.957", partial_eta_squared: "0.021" }).explanation, /which printed number is wrong needs reading/);
     assert.match(tool({ wilks_lambda: null, partial_eta_squared: "" }).explanation, /p = 0\.049; this changes significance at α = 0\.05\.$/);

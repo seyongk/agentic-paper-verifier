@@ -43,7 +43,13 @@ export class CheckPValue {
       const rounded = { ...r, recomputedP: Number(r.recomputedP.toPrecision(4)), pRange: r.pRange.map((x) => Number(x.toPrecision(4))) };
       if (r.consistent || lambda === undefined || test !== "F" || df1 === undefined || df2 === undefined) return rounded;
       const printed = { value, df1, df2, reportedP, comparator, ...(etaSquared === undefined ? {} : { etaSquared }) };
-      return { ...rounded, decisionError: null, explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, lambdaFit(lambda, printed))}` };
+      const fit = lambdaFit(lambda, printed);
+      return {
+        ...rounded,
+        decisionError: null,
+        ...(fit && { possibleMisprint: `F = ${value}` }),
+        explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, fit)}`,
+      };
     } catch (err) {
       throw cannotCheck(err);
     }

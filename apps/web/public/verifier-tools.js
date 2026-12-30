@@ -500,10 +500,12 @@ var CheckPValue = class {
 				comparator,
 				...etaSquared === void 0 ? {} : { etaSquared }
 			};
+			const fit = lambdaFit(lambda, printed);
 			return {
 				...rounded,
 				decisionError: null,
-				explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, lambdaFit(lambda, printed))}`
+				...fit && { possibleMisprint: `F = ${value}` },
+				explanation: `${withoutSignificance(r.explanation)} ${lambdaNote(`Wilks’ Λ = ${lambda}`, printed, fit)}`
 			};
 		} catch (err) {
 			throw cannotCheck(err);

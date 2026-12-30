@@ -31,6 +31,10 @@ export function humanize(name: string): string {
   return AGENT_INFO[name]?.label ?? name.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
+const AGENT_NAMES = new RegExp(`(\`?)\\b(${[...Object.keys(AGENT_INFO), "methods_critic", "replication_desk"].join("|")})\\b\\1`, "g");
+/** A model's answer with agents named as the graph names them: a model writes their identifiers even when told not to. */
+export const withAgentLabels = (text: string): string => text.replace(AGENT_NAMES, (_, _tick, name: string) => humanize(name));
+
 export function groupOfTool(tool: string): string | null {
   const action = tool.replace(/^website_/, "").replace(/_\d+$/, "");
   for (const [group, g] of Object.entries(TOOL_GROUPS)) if (g.tools.includes(action)) return group;
