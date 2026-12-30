@@ -14,7 +14,7 @@ import { reportText, type ReportOrigin } from "../lib/report-text.ts";
 import { nextQuestions, sampleQuestions, sharedCost } from "../lib/samples.ts";
 import { besideLine, sidesLine, sidesOf, type Cited, type Shown, type Sides } from "../lib/sides.ts";
 import { WAITING, liveChecks, liveReadings, workingLine, type Fit, type LiveCheck, type LiveReading } from "../lib/live-checks.ts";
-import { AGENT_INFO, countLabel, liveAnswer, withAgentLabels } from "../lib/trace.ts";
+import { AGENT_INFO, agentLabeller, countLabel, liveAnswer } from "../lib/trace.ts";
 import type { Session } from "../session.ts";
 import { ModelBar } from "./ModelBar.tsx";
 import { Badge, Button, CopyText, Panel, cx } from "./ui.tsx";
@@ -25,7 +25,7 @@ function Spans({ parts }: { parts: Inline[] }) {
 
 /** A model's answer with its bold, code, lists and headings drawn rather than shown as symbols. */
 function Prose({ text, className }: { text: string; className?: string }) {
-  const blocks = useMemo(() => parseMarkdown(withAgentLabels(text)), [text]);
+  const blocks = useMemo(() => parseMarkdown(text), [text]);
   return (
     <div className={cx("space-y-1.5 text-[0.8125rem] leading-5 wrap-break-word", className)}>
       {blocks.map((b, i) =>
@@ -54,6 +54,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
   const { chat, running, events, eventsVersion, network } = session;
   const [draft, setDraft] = useState("");
   const scroller = useRef<HTMLDivElement>(null);
+  const label = useMemo(() => agentLabeller(session.paper, chat.filter((m) => m.role === "user").map((m) => m.text)), [session.paper, chat]);
   const live = useMemo(() => (running ? liveAnswer(events) : ""), [events, eventsVersion, running]);
   const checks = useMemo(() => (running ? liveChecks(events, network) : []), [events, eventsVersion, network, running]);
   const readings = useMemo(() => (running ? liveReadings(events, network) : []), [events, eventsVersion, network, running]);
@@ -150,7 +151,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
             <div key={m.id} data-message={m.id} className="space-y-2">
               {m.caller && <ReturnedTo caller={m.caller} />}
               <div className={cx("rounded-xl rounded-bl-sm border bg-surface-2 px-3 py-2", m.caller ? "border-dashed border-peer/60" : "border-line")}>
-                {m.parts ? <Findings parts={m.parts} /> : <Prose text={m.text} />}
+                {m.parts ? <Findings parts={m.parts} /> : <Prose text={label(m.text)} />}
                 {m.missing && <p className="mt-2 text-[0.78125rem] leading-5 text-warn">Why a reading is missing: {m.missing}</p>}
                 <div className="mt-1.5 flex items-center gap-1.5 text-[0.6875rem] text-faint">
                   <Badge tone={m.mode === "live" ? "ok" : "accent"}>{m.mode === "live" ? "Live model" : m.mode === "recorded" ? "Recorded live run" : m.mode === "rules" ? "Rule-based check" : "Scripted demo"}</Badge>
@@ -175,7 +176,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
           <div className="rounded-xl rounded-bl-sm border border-line bg-surface-2 px-3 py-2">
             {checks.length > 0 && <CheckedSoFar checks={checks} />}
             {readings.length > 0 && <ReadSoFar readings={readings} />}
-            {live && <Prose text={live} className="mb-1" />}
+            {live && <Prose text={label(live)} className="mb-1" />}
             <p className="flex items-center gap-2 text-[0.75rem] text-muted">
               <span className="apv-pulse size-2 rounded-full bg-accent" />
               <span>

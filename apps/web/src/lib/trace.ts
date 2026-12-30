@@ -1,5 +1,5 @@
 import { SITE_ACTION_PREFIX, type InvocationRef, type JsonValue, type LoadedNetwork, type RuntimeEvent } from "@apv/core";
-import { parseRows, type Direction } from "@apv/core/verifier";
+import { parseRows, type Direction, type PaperDocument } from "@apv/core/verifier";
 import { RECORDED_MODEL, RULE_MODEL } from "./providers.ts";
 
 // Turns the runtime's event stream into what the UI shows: graph node and edge states, log
@@ -31,9 +31,19 @@ export function humanize(name: string): string {
   return AGENT_INFO[name]?.label ?? name.replace(/[_-]+/g, " ").replace(/\b\w/g, (c) => c.toUpperCase());
 }
 
-const AGENT_NAMES = new RegExp(`(\`?)\\b(${[...Object.keys(AGENT_INFO), "methods_critic", "replication_desk"].join("|")})\\b\\1`, "g");
-/** A model's answer with agents named as the graph names them: a model writes their identifiers even when told not to. */
-export const withAgentLabels = (text: string): string => text.replace(AGENT_NAMES, (_, _tick, name: string) => humanize(name));
+const AGENTS = [...Object.keys(AGENT_INFO), "methods_critic", "replication_desk"];
+/**
+ * Words an answer may show, with agents named as the graph names them: a model writes their identifiers even when
+ * told not to. A name that the open paper, its code or the visitor's questions also use stays, as the answer may
+ * be about it.
+ */
+export function agentLabeller(paper: PaperDocument | null, questions: readonly string[] = []): (text: string) => string {
+  const own = JSON.stringify([paper, questions]);
+  const names = AGENTS.filter((n) => !own.includes(n));
+  if (!names.length) return (text) => text;
+  const identifier = new RegExp(`(?<![\\w-])(?:${names.join("|")})(?![\\w-])`, "g");
+  return (text) => text.replace(identifier, humanize);
+}
 
 export function groupOfTool(tool: string): string | null {
   const action = tool.replace(/^website_/, "").replace(/_\d+$/, "");

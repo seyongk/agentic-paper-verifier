@@ -1,11 +1,16 @@
-import { readAgentText, readResult, logRows, withAgentLabels } from "../../../apps/web/src/lib/trace.ts";
+import type { PaperDocument } from "@apv/core/verifier";
+import { agentLabeller, readAgentText, readResult, logRows } from "../../../apps/web/src/lib/trace.ts";
 let fail = 0, n = 0;
 const eq = (name: string, got: unknown, want: unknown) => { n++; if (JSON.stringify(got) !== JSON.stringify(want)) { fail++; console.log(`FAIL ${name}\n  got:  ${JSON.stringify(got)}\n  want: ${JSON.stringify(want)}`); } };
 const ok = (name: string, cond: boolean, info = "") => { n++; if (!cond) { fail++; console.log(`FAIL ${name} ${info}`); } };
 
 // A live model wrote "This page (evidence_verifier)" and "evidence_verifier (this page):" in answers to a visitor (2026-12-30).
-eq("agents by their labels", withAgentLabels("This page (evidence_verifier) agrees; `replication_desk` and **code_checker** answered."), "This page (Evidence & Code Verifier) agrees; Replication Desk and **Code Checker** answered.");
-eq("other names stay", withAgentLabels("my_code_reader, code_readers and `check_p_value`"), "my_code_reader, code_readers and `check_p_value`");
+const label = agentLabeller(null);
+eq("agents by their labels", label("This page (evidence_verifier) agrees. **evidence_verifier (this page)**: so does replication_desk."), "This page (Evidence & Code Verifier) agrees. **Evidence & Code Verifier (this page)**: so does Replication Desk.");
+eq("other names stay", label("my_code_reader, code_readers and `check_p_value`"), "my_code_reader, code_readers and `check_p_value`");
+const withCode: PaperDocument = { id: "p", title: "", sections: [], source: { kind: "pasted" }, code: [{ path: "analysis.R", language: "r", content: "drop_na(code_reader)" }] };
+eq("a name that the paper's own code uses stays", agentLabeller(withCode)("evidence_verifier: line 1 drops `code_reader`."), "Evidence & Code Verifier: line 1 drops `code_reader`.");
+eq("a name that the visitor asks about stays", agentLabeller(null, ["Does it delete code_reader?"])("It never deletes `code_reader`, says evidence_verifier."), "It never deletes `code_reader`, says Evidence & Code Verifier.");
 
 // Agent text: only this site's claim and verdict lists are counted; everything else stays as written.
 eq("fenced verdicts", readAgentText("```json\n[{\"claim_id\":\"C1\",\"status\":\"supported\"},{\"claim_id\":\"C2\",\"status\":\"contradicted\"}]\n```"), "2 verdicts: 1 supported, 1 contradicted");
