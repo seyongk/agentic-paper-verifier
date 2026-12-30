@@ -94,6 +94,15 @@ function descriptionOf(spec: AgentSpec): string | undefined {
 }
 
 /**
+ * A coded tool or toolbox entry runs its code directly, so tools it lists are never called. Neuro SAN and the
+ * reference runtime load such a network, and published ones carry `"tools": []`, so this rejects nothing.
+ */
+function warnListedTools(spec: AgentSpec, kind: string, path: string, issues: Issues): void {
+  const listed: unknown = "tools" in spec ? spec.tools : undefined;
+  if (Array.isArray(listed) && listed.length > 0) issues.warn("toolbox_with_tools", `${path}/tools`, `${kind} "${spec.name}" lists tools, which are never called.`);
+}
+
+/**
  * Validate a published network definition before any model call (spec §3.1): malformed
  * documents, duplicate or missing agent references, an invalid front agent, and unsupported
  * executable definitions are errors. Returns the definition with commondefs expanded.
@@ -137,12 +146,12 @@ export function validateNetworkDefinition(raw: unknown, opts: NetworkValidationO
       }
       if (typeof spec.class !== "string" || !CLASS_NAME_RE.test(spec.class)) issues.error("malformed", `${path}/class`, `Coded tool "${spec.name}" needs a class name such as "module.Class".`);
       if (!descriptionOf(spec)) issues.error("missing_description", `${path}/function/description`, `Coded tool "${spec.name}" needs a function description.`);
-      if ("tools" in spec) issues.error("malformed", `${path}/tools`, `Coded tool "${spec.name}" cannot list tools.`);
+      warnListedTools(spec, "Coded tool", path, issues);
       validateParameters(spec.function?.parameters, `${path}/function/parameters`, issues);
       continue;
     }
     if (isToolboxAgent(spec)) {
-      if ("tools" in spec) issues.error("toolbox_with_tools", path, `Toolbox agent "${spec.name}" cannot list tools.`);
+      warnListedTools(spec, "Toolbox agent", path, issues);
       const action = typeof spec.toolbox === "string" && spec.toolbox.startsWith(SITE_ACTION_PREFIX) ? spec.toolbox.slice(SITE_ACTION_PREFIX.length) : null;
       if (action !== null && opts.siteActions && !opts.siteActions.has(action)) {
         issues.error("missing_reference", `${path}/toolbox`, `Toolbox entry "${spec.name}" names "${spec.toolbox}", but this page registers no site action "${action}".`);

@@ -145,4 +145,28 @@ for (const value of [42, null, { name: "x" }]) {
   assert.equal(typeof r.ok, "boolean");
 }
 ok("a non-string toolbox value does not crash validation");
+
+// Published networks carry `"tools": []` on entries that run code, which the reference runtime loads.
+{
+  const d = (tools: unknown) => ({ tools: [
+    { name: "lead", function: { description: "Lead." }, instructions: "LEAD", tools: ["price_book", "adder"] },
+    { name: "price_book", toolbox: "requests_get", tools },
+    { name: "adder", class: "tools.Adder", function: { description: "Adds.", parameters: { type: "object", properties: {} } }, tools },
+  ] });
+  const read = (tools: unknown) => validateNetworkDefinition(d(tools), { frontMan: "lead", codedTools: true });
+  for (const none of [[], null]) assert.deepEqual(read(none).issues, [], JSON.stringify(read(none).issues));
+  ok("an empty tools list on a toolbox entry or a coded tool is accepted");
+  const listed = read(["lead"]);
+  assert.equal(listed.ok, true, JSON.stringify(listed.issues));
+  assert.deepEqual(listed.issues.map((i) => [i.severity, i.path]), [["warning", "/tools/1/tools"], ["warning", "/tools/2/tools"]]);
+  ok("tools listed there only warn: they are never called");
+
+  let system = "";
+  const r = router((req) => { system = String(req.messages[0]?.content); return [{ type: "text", delta: "No price book." }, { type: "done", finishReason: "stop" }]; });
+  const value = validateNetworkDefinition({ tools: d([]).tools.slice(0, 2).map((t) => (t.name === "lead" ? { ...t, tools: ["price_book"] } : t)) }, { frontMan: "lead" }).value!;
+  await new AgentRuntime({ pageOrigin: PAGE, router: r, consent: { request: async () => ({ approved: true, scope: "once" }) }, limits: resolveLimits(), peerPolicy: { mode: "closed" }, allowedPeers: [], actions: [] })
+    .run({ network: { ...loaded(ORIGIN), definition: value, agents: new Map(value.tools.map((a) => [a.name, a])) }, input: "go" });
+  assert.match(system, /The toolbox tool "price_book" is not available in this browser\./);
+  ok("the agent is told that a toolbox tool it lists is missing");
+}
 console.log(`ALL PASS (${n})`);

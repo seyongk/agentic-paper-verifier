@@ -1,6 +1,6 @@
 import { RuntimeError, toErrorInfo } from "../errors.ts";
 import { McpHttpClient } from "../mcp/client.ts";
-import { classifyToolRef, isCodedTool, isLlmAgent } from "../network/classify.ts";
+import { classifyToolRef, isCodedTool, isLlmAgent, isToolboxAgent } from "../network/classify.ts";
 import { loadNetwork, loadSite, parsePeerRef } from "../network/load.ts";
 import type {
   ActionResult,
@@ -421,6 +421,7 @@ export class AgentRuntime {
       switch (c.kind) {
         case "agent": {
           const sub = net.agents.get(c.name);
+          if (sub && isToolboxAgent(sub)) out.notes.push(`The toolbox tool "${c.name}" is not available in this browser.`);
           if (!sub || !isLlmAgent(sub)) break;
           const description = sub.function?.description ?? sub.description ?? c.name;
           add(c.name, description, sub.function?.parameters ?? DEFAULT_INQUIRY_SCHEMA, { kind: "agent", agent: c.name });

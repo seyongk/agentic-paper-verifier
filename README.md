@@ -139,8 +139,8 @@ node conformance/check_site.mjs http://localhost:5173/ --local-site
 
 `scripts/interop-sweep.mjs` loads the networks of the sites on the challenge's list
 (`agentic_websites.md` in the same repository) with this runtime in a browser, and asks each
-site which read-only tools it shares. It runs no agent and no tool. On 26 December 2026, 327 of
-335 sites had a network that loads, and 241 shared at least one tool.
+site which read-only tools it shares. It runs no agent and no tool. On 30 December 2026, 418 of
+429 sites had a network that loads, and 315 shared at least one tool.
 
 The Agent Inspector (top right on the page) opens on an overview read from the published files: the
 address another site lists as a tool, what each agent can use and where that runs, and what crosses

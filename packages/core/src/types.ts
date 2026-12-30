@@ -243,7 +243,7 @@ export interface LlmAgentSpec {
   "x-ask"?: string;
 }
 
-/** A toolbox agent: executes a registered capability without an LLM. Has no `tools`. */
+/** A toolbox agent: executes a registered capability without an LLM. A `tools` list in it is ignored. */
 export interface ToolboxAgentSpec {
   name: string;
   toolbox: string;
