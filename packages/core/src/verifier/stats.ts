@@ -368,7 +368,7 @@ export const withoutSignificance = (explanation: string) => explanation.replace(
 export function lambdaNote(words: string, x: PrintedF, fit: WilksFit | null): string {
   if (!fit) return `The sentence also prints “${words}”, ${SIGNIFICANCE_UNDECIDED}`;
   const fmt = (p: number) => (p < 0.0001 ? p.toExponential(2) : p.toFixed(4));
-  return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; over the rounding of Λ, p runs from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
+  return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; as Λ is rounded, p can be anywhere from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, which fits the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
 }
 
 export interface RatioCiInput {

@@ -186,7 +186,7 @@ const cases: [string, () => Promise<void>][] = [
     assert.equal(v["C2"]!.status, "contradicted");
     // The sentence's Wilks' Λ = 0.957 gives Rao's F(4, 436) = 2.42, p = .048 and η² = .022: the printed F is the misprint,
     // so the finding names it and does not say significance changes.
-    assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577 .*reported p = 0\.049\. The sentence also prints Wilks’ Λ = 0\.957.*If the design has 2 outcomes and an effect with 2 df, Rao's F\(4, 436\) = 2\.42 and p = 0\.0477; over the rounding of Λ, p runs from 0\.0\d+ to 0\.0\d+, consistent after rounding with the printed p = 0\.049.*printed F is the number that disagrees/);
+    assert.match(v["C2"]!.rationale, /F\(4, 436\) = 2\.304 gives p = 0\.0577 .*reported p = 0\.049\. The sentence also prints Wilks’ Λ = 0\.957.*If the design has 2 outcomes and an effect with 2 df, Rao's F\(4, 436\) = 2\.42 and p = 0\.0477; as Λ is rounded, p can be anywhere from 0\.0455 to 0\.0500, which fits the printed p = 0\.049.*printed F is the number that disagrees/);
     assert.doesNotMatch(v["C2"]!.rationale, /changes significance/);
     assert.doesNotMatch(v["C2"]!.evidence.join(" "), /changes significance/);
     // A live model has only the tool: given the same printed numbers, it says what the rules say.

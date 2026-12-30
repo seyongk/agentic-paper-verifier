@@ -307,7 +307,7 @@ var withoutSignificance = (explanation) => explanation.replace(/; this changes s
 function lambdaNote(words, x, fit) {
 	if (!fit) return `The sentence also prints “${words}”, ${SIGNIFICANCE_UNDECIDED}`;
 	const fmt = (p) => p < 1e-4 ? p.toExponential(2) : p.toFixed(4);
-	return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; over the rounding of Λ, p runs from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, consistent after rounding with the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
+	return `The sentence also prints ${words}, which F is converted from. If the design has ${effectWords(fit)}, Rao's F(${x.df1}, ${x.df2}) = ${fit.f.toFixed(2)} and p = ${fmt(fit.p)}; as Λ is rounded, p can be anywhere from ${fmt(fit.pRange[0])} to ${fmt(fit.pRange[1])}, which fits the printed p = ${x.reportedP}, and no split of the ${x.df1} df gives the printed F. If so, the printed F is the number that disagrees, and the printed p and whether it is significant agree with Λ.`;
 }
 /** The z at which the two-tailed normal p is `p`. */
 function zOfP(p) {
