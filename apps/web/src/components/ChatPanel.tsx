@@ -168,9 +168,12 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
           ),
         )}
         {!running && !pasting && otherPaper && samples.length > 0 && (
-          <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
-            <p className="text-[0.78125rem] leading-5 text-muted">Your last question was about another paper, not the one open now.</p>
-            <Suggestions questions={samples} ask={session.send} disabled={!network} shared={session.sharedModel} />
+          // As tall as the pane, so that the other paper's report is scrolled out of view, not left under this paper's name.
+          <div className="min-h-full">
+            <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
+              <p className="text-[0.78125rem] leading-5 text-muted">Your last question was about another paper. Scroll up to see that conversation.</p>
+              <Suggestions questions={samples} ask={session.send} disabled={!network} shared={session.sharedModel} />
+            </div>
           </div>
         )}
         {running && (
@@ -369,7 +372,7 @@ function Elapsed({ paused }: { paused: boolean }) {
       past.current = performance.now() - since;
     };
   }, [paused]);
-  return seconds >= 5 ? <span aria-hidden className="ml-1 text-faint tabular-nums">{seconds} s</span> : null;
+  return seconds >= 5 ? <span aria-hidden className="ml-1 text-faint tabular-nums">{seconds}{"\u00a0"}s</span> : null;
 }
 
 /** What shows a cited place in the paper panel, or null where the panel no longer holds it as the run checked it. */

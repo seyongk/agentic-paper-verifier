@@ -40,7 +40,7 @@ export const DEMO_PAPER: PaperDocument = {
       text:
         "Participants. Sixty undergraduates aged 18 to 24 were recruited through a departmental participant pool and received course credit. " +
         "Of the 60 participants, 41 (73.2%) were women. Participants were randomly assigned (1:1) using a computer-generated sequence. " +
-        "The training group's mean age was 20.45 years (SD = 1.71, n = 30) and the control group's mean age was 20.30 years (SD = 1.64, n = 30). " +
+        "The training group's mean age was 20.45 years (SD = 1.71, n = 30) and the control group's mean age was 20.30 years (SD = 1.64, n = 30). Age was recorded in whole years. " +
         "Procedure. The training group completed a ten-minute guided breath-focused audio session each day for 14 days; the control group was placed on a waiting list and received no activity. " +
         "Working memory was assessed at baseline, after week 1 and after week 2 with the 2-back task (accuracy, %) and forward digit span. " +
         "Analysis. Group differences in post-training 2-back accuracy were tested with two-tailed independent-samples t tests (α = .05). " +

@@ -223,8 +223,8 @@ function verifier(req: ModelRequest): ScriptedTurn {
     {
       claim_id: "C4",
       status: c4?.ok && field(c4.data, "consistent") === false ? "contradicted" : "inconclusive",
-      rationale: String(field(c4?.data ?? null, "explanation") ?? "GRIM check unavailable.") + " Ages in whole years are integer data, so the mean or the n is misreported.",
-      evidence: [`grim_check: ${String(field(c4?.data ?? null, "explanation") ?? "unavailable")}`],
+      rationale: String(field(c4?.data ?? null, "explanation") ?? "GRIM check unavailable.") + " The paper records age in whole years, so the mean or the n is misreported.",
+      evidence: [`grim_check: ${String(field(c4?.data ?? null, "explanation") ?? "unavailable")}`, "Methods: “Age was recorded in whole years.”"],
     },
     {
       claim_id: "C5",
