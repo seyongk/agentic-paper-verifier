@@ -46,6 +46,24 @@ export async function readAgain(send: () => Promise<Response>, signal?: AbortSig
   }
 }
 
+/** How long another site may take to answer a read. */
+export const ANSWER_MS = 15_000;
+
+/**
+ * Do `work` with a signal that also ends after `ms`, and then throw `late()`. A site that neither answers nor
+ * refuses (a firewall that drops the request does the same) must cost a run that one answer, not all its time.
+ */
+export async function within<T>(ms: number, outer: AbortSignal | undefined, late: () => Error, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+  const limit = AbortSignal.timeout(ms);
+  try {
+    return await work(outer ? AbortSignal.any([outer, limit]) : limit);
+  } catch (err) {
+    outer?.throwIfAborted();
+    if (limit.aborted) throw late();
+    throw err;
+  }
+}
+
 export function hasOwn(obj: object, key: string): boolean {
   return Object.prototype.hasOwnProperty.call(obj, key);
 }

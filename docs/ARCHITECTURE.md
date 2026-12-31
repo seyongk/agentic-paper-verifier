@@ -181,6 +181,8 @@ the same steps. A value of the wrong shape counts as absent, since any site's ne
 - A read whose connection fails is sent once more after 300 ms (`readAgain` in `util.ts`): another site's
   public files, a tool bundle, an MCP server's `initialize` and `tools/list`, an OpenAlex lookup. An MCP tool
   call is not, since it may have run.
+- A read of another site is given up after 15 s without an answer (`within` in `util.ts`), and an MCP tool
+  call after 60 s, so a site that neither answers nor refuses costs a run that one answer, not all its time.
 - Each stage uses up one of the host's `maxStepsPerAgent`.
 
 ### Turn settings

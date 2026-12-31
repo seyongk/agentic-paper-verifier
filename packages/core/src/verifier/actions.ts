@@ -1,5 +1,5 @@
 import type { ActionContext, ActionResult, JsonObject, JsonValue, SiteActionDefinition } from "../types.ts";
-import { isPlainObject, readAgain } from "../util.ts";
+import { ANSWER_MS, isPlainObject, readAgain, within } from "../util.ts";
 import { buildPack, compareTexts, DIRECTIONS, readRows, type Direction, type Pack } from "./compare.ts";
 import { outline, searchPaper, type PaperDocument } from "./paper.ts";
 
@@ -99,6 +99,19 @@ function statedDate(r: Record<string, unknown>): string | null {
   return date.slice(0, precision === "day" ? 10 : precision === "month" ? 7 : 4);
 }
 
+/** One read of the OpenAlex API, its body included. Fails with a sentence for the report. */
+function openAlex(path: string, doFetch: typeof fetch, signal: AbortSignal): Promise<{ ok: boolean; status: number; body: unknown }> {
+  return within(ANSWER_MS, signal, () => new Error(`OpenAlex did not answer within ${ANSWER_MS / 1000} s.`), async (s) => {
+    try {
+      const res = await readAgain(() => doFetch(`${OPENALEX}${path}`, { signal: s, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" }), s);
+      return { ok: res.ok, status: res.status, body: res.ok ? await res.json() : null };
+    } catch (err) {
+      if (s.aborted) throw err;
+      throw new Error(err instanceof SyntaxError ? "OpenAlex gave an answer this page cannot read." : "OpenAlex could not be reached.");
+    }
+  });
+}
+
 /**
  * Which of the works a record cites OpenAlex marks as retracted, the first ones with the date of the
  * retraction notice, and which it marks so without counting them as pulled. Null when the record lists no
@@ -109,15 +122,13 @@ async function retractedReferences(work: Record<string, unknown>, doFetch: typeo
   const listed = work["referenced_works_count"];
   if (!id || typeof listed !== "number" || listed < 1) return null;
   const unknown = (why: string) => ({ listed, note: `The references were not checked for retractions: ${why}` });
-  const init: RequestInit = { signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" };
   /** The notice that retracted a work, as far as OpenAlex holds it: about 4 in 10 have one. */
   const notice = async (r: Record<string, unknown>): Promise<JsonObject> => {
     const notices = Array.isArray(r["pull_notice_works"]) ? r["pull_notice_works"].filter(isPlainObject) : [];
     const noticeId = workId(notices.find((n) => n["link_type"] === "retraction")?.["id"]);
     if (!noticeId) return {};
     try {
-      const res = await readAgain(() => doFetch(`${OPENALEX}/works/${noticeId}?select=doi,publication_date,publication_date_precision`, init), signal);
-      const body: unknown = res.ok ? await res.json() : null;
+      const { body } = await openAlex(`/works/${noticeId}?select=doi,publication_date,publication_date_precision`, doFetch, signal);
       const on = isPlainObject(body) ? statedDate(body) : null;
       return on ? { retracted_on: on, notice_doi: bareDoi((body as JsonObject)["doi"]) } : {};
     } catch (err) {
@@ -126,9 +137,8 @@ async function retractedReferences(work: Record<string, unknown>, doFetch: typeo
     }
   };
   try {
-    const res = await readAgain(() => doFetch(`${OPENALEX}/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year,is_pulled,pull_notice_works&corpus=all&per-page=${REFERENCES_READ}`, init), signal);
-    if (!res.ok) return unknown(`OpenAlex returned HTTP ${res.status}.`);
-    const body: unknown = await res.json();
+    const { ok, status, body } = await openAlex(`/works?filter=cited_by:${id},is_retracted:true&select=title,doi,publication_year,is_pulled,pull_notice_works&corpus=all&per-page=${REFERENCES_READ}`, doFetch, signal);
+    if (!ok) return unknown(`OpenAlex returned HTTP ${status}.`);
     const count = isPlainObject(body) && isPlainObject(body["meta"]) ? body["meta"]["count"] : undefined;
     const works: unknown = isPlainObject(body) ? body["results"] : undefined;
     // A count that does not fit the works named, or the references listed, must not read as "none" or as a number of retractions.
@@ -148,7 +158,7 @@ async function retractedReferences(work: Record<string, unknown>, doFetch: typeo
     };
   } catch (err) {
     if (signal.aborted) throw err;
-    return unknown("OpenAlex could not be reached.");
+    return unknown((err as Error).message);
   }
 }
 
@@ -310,13 +320,12 @@ export function createVerifierActions(env: VerifierEnvironment): SiteActionDefin
         const rawYear = typeof args["year"] === "string" && /^\d{4}$/.test(args["year"].trim()) ? Number(args["year"]) : args["year"];
         const year = typeof rawYear === "number" && Number.isInteger(rawYear) ? rawYear : undefined;
         if (!doi && !titleWords(title)) return { outcome: "failed", data: "Give a DOI or a title." };
-        const url = doi
-          ? `${OPENALEX}/works/doi:${encodeURIComponent(doi)}`
-          : `${OPENALEX}/works?search=${encodeURIComponent(title)}&include_pulled=true&per-page=${SEARCH_SIZE}`; // a search leaves retracted works out unless asked
-        const res = await readAgain(() => doFetch(url, { signal: ctx.signal, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" }), ctx.signal);
-        if (res.status === 404) return ok({ found: false, note: "OpenAlex has no record for this DOI." });
-        if (!res.ok) return { outcome: "failed", data: `OpenAlex returned HTTP ${res.status}.` };
-        const body: unknown = await res.json();
+        const path = doi
+          ? `/works/doi:${encodeURIComponent(doi)}`
+          : `/works?search=${encodeURIComponent(title)}&include_pulled=true&per-page=${SEARCH_SIZE}`; // a search leaves retracted works out unless asked
+        const { ok: answered, status, body } = await openAlex(path, doFetch, ctx.signal);
+        if (status === 404) return ok({ found: false, note: "OpenAlex has no record for this DOI." });
+        if (!answered) return { outcome: "failed", data: `OpenAlex returned HTTP ${status}.` };
         let work: unknown = body;
         let byTitle: { matches: number; retraction: "own" | "other" | "short" | "none" } | undefined;
         if (!doi) {

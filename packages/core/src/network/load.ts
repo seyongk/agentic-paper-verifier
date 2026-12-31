@@ -1,6 +1,6 @@
 import { RuntimeError } from "../errors.ts";
 import type { AgentManifest, AgentSpec, LinksFile, LoadedNetwork, ManifestNetworkEntry, ValidationIssue } from "../types.ts";
-import { isLoopback, isPlainObject, readAgain } from "../util.ts";
+import { ANSWER_MS, isLoopback, isPlainObject, readAgain, within } from "../util.ts";
 import { isCodedTool } from "./classify.ts";
 import { validateLinks, validateManifest, validateNetworkDefinition } from "./validate.ts";
 
@@ -13,23 +13,29 @@ export async function fetchPublicJson(url: string, doFetch: typeof fetch, signal
   if (u.protocol !== "https:" && !(u.protocol === "http:" && isLoopback(u))) {
     throw new RuntimeError("peer_fetch_failed", `${url} must use https.`, u.origin);
   }
+  const late = () => new RuntimeError("peer_fetch_failed", `Could not read ${url}: the site did not answer within ${ANSWER_MS / 1000} s.`, u.origin);
+  return within(ANSWER_MS, signal, late, (s) => readJson(url, u.origin, doFetch, s));
+}
+
+async function readJson(url: string, origin: string, doFetch: typeof fetch, signal: AbortSignal): Promise<unknown> {
   let res: Response;
   try {
-    const init: RequestInit = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, ...(signal ? { signal } : {}) };
+    const init: RequestInit = { credentials: "omit", redirect: "error", referrerPolicy: "no-referrer", headers: { Accept: "application/json" }, signal };
     res = await readAgain(() => doFetch(url, init), signal);
   } catch (err) {
-    if (signal?.aborted) throw signal.reason ?? err;
+    if (signal.aborted) throw signal.reason ?? err;
     throw new RuntimeError(
       "peer_fetch_failed",
       `Could not read ${url}: the site may be down, may redirect, or may not allow cross-origin reads (CORS).`,
-      u.origin,
+      origin,
     );
   }
-  if (!res.ok) throw new RuntimeError("peer_fetch_failed", `${url} returned HTTP ${res.status}.`, u.origin);
+  if (!res.ok) throw new RuntimeError("peer_fetch_failed", `${url} returned HTTP ${res.status}.`, origin);
   try {
     return await res.json();
-  } catch {
-    throw new RuntimeError("peer_fetch_failed", `${url} is not valid JSON.`, u.origin);
+  } catch (err) {
+    if (signal.aborted) throw signal.reason ?? err;
+    throw new RuntimeError("peer_fetch_failed", `${url} is not valid JSON.`, origin);
   }
 }
 

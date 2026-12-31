@@ -135,7 +135,7 @@ test("the log names the count, and a stop while waiting stops the lookup", async
   assert.match(await say(1), /not retracted, OpenAlex marks 1 of the 15 references it lists as retracted$/);
   assert.match(await say(0), /OpenAlex marks none of the 15 references it lists as retracted$/);
   const stop = new AbortController();
-  const doFetch = (async (input: RequestInfo | URL) => { if (!String(input).includes("cited_by:")) return new Response(JSON.stringify(record)); stop.abort(); throw new DOMException("stopped", "AbortError"); }) as typeof fetch;
+  const doFetch = (async (input: RequestInfo | URL) => { if (!String(input).includes("cited_by:")) return new Response(JSON.stringify(record)); stop.abort(new DOMException("stopped", "AbortError")); throw stop.signal.reason; }) as typeof fetch;
   const action = createVerifierActions({ origin: SITE, getPaper: () => paper, onReport: () => {}, fetch: doFetch }).find((a) => a.name === "lookup_scholarly_record")!;
   await assert.rejects(Promise.resolve(action.handler({ doi: "10.1234/recall.1" }, { signal: stop.signal, slyData: {} } as never)), /stopped/);
 });

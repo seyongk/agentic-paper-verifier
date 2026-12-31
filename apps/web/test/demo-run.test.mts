@@ -101,9 +101,9 @@ assert.ok(asked >= 0 && asked < order.indexOf("loaded http://localhost:5174"), o
 
 // When the check of the headline result fails, the answer does not call it a finding (review of 2026-12-26).
 assert.match(runs[0]!.answer, /C1 is the headline result, whose p value is one-tailed/);
-{
-  const failing: CodedToolExecutor = { execute: async (job) => { if ((job.args as { test?: string }).test === "t") throw new Error("the tool stopped"); return nodeExecutor.execute(job); } };
-  const r = await new AgentRuntime({
+const runWithout = (stopped: (test: string | undefined) => boolean) => {
+  const failing: CodedToolExecutor = { execute: async (job) => { if (stopped((job.args as { test?: string }).test)) throw new Error("the tool stopped"); return nodeExecutor.execute(job); } };
+  return new AgentRuntime({
     pageOrigin: "http://localhost:5173",
     router: new ScriptedRouter(createDemoPolicy(() => DEMO_PAPER), { thinkMs: 0, chunkDelayMs: 0 }),
     consent: { request: async () => ({ approved: true, scope: "once" }) },
@@ -115,6 +115,9 @@ assert.match(runs[0]!.answer, /C1 is the headline result, whose p value is one-t
     codedTools: new CodedToolSandbox(failing, { fetch: fakeFetch }),
     onEvent: () => {},
   }).run({ network, input: "Verify the key claims of this paper." });
+};
+{
+  const r = await runWithout((test) => test === "t");
   const [first, , third, , , , seventh] = (report as any).verdicts;
   assert.equal(first.status, "inconclusive");
   assert.match(first.rationale, /not recomputed/);
@@ -125,6 +128,10 @@ assert.match(runs[0]!.answer, /C1 is the headline result, whose p value is one-t
   assert.doesNotMatch(r.answer, /headline|one-tailed/);
   assert.match(r.answer, /waiting-list control \(C7\).* The statistics tool gave no result for C1\. /);
 }
+assert.match(
+  (await runWithout(() => true)).answer,
+  /1 is contradicted by the paper's own numbers or code \(C6\)\. The causal claim is inconclusive given a waiting-list control \(C7\), and the preregistration cannot be verified \(C8\)\. The statistics tool gave no result for C1, C2, C3, C4, C5\. /,
+);
 
 // A closed peer policy refuses a partner that is not listed, before any consent or request; a listed one is used.
 async function partnerRun(allowedPeers: string[], mode: "open" | "closed" = "closed", answer: "yes" | "no" | "unreachable" = "yes", sharedActions?: SharedActionsRunner) {

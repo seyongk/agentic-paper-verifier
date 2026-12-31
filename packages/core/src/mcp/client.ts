@@ -1,9 +1,11 @@
 import { RuntimeError } from "../errors.ts";
 import type { JsonObject, JsonValue, McpToolDescriptor } from "../types.ts";
-import { isPlainObject, readAgain } from "../util.ts";
+import { ANSWER_MS, isPlainObject, readAgain, within } from "../util.ts";
 import { sseData } from "../llm/openai-compatible.ts";
 
 const PROTOCOL_VERSION = "2025-11-25";
+/** How long a tool may work before its call is given up; the MCP TypeScript SDK waits as long by default. */
+const CALL_MS = 60_000;
 
 /**
  * Minimal MCP client over Streamable HTTP: initialize, tools/list, tools/call. Requests
@@ -54,11 +56,21 @@ export class McpHttpClient {
       { protocolVersion: PROTOCOL_VERSION, capabilities: {}, clientInfo: { name: "apv-browser-runtime", version: "0.1.0" } },
       signal,
     );
-    await this.post({ jsonrpc: "2.0", method: "notifications/initialized" }, signal);
+    await this.timed("notifications/initialized", signal, (s) => this.post({ jsonrpc: "2.0", method: "notifications/initialized" }, s));
     this.initialized = true;
   }
 
-  private async rpc(method: string, params: JsonObject, signal: AbortSignal): Promise<JsonValue> {
+  private timed<T>(method: string, signal: AbortSignal, work: (signal: AbortSignal) => Promise<T>): Promise<T> {
+    const call = method === "tools/call"; // It may have run, so the agent must not take it for a failure and send it again.
+    const ms = call ? CALL_MS : ANSWER_MS;
+    return within(ms, signal, () => new RuntimeError(call ? "unknown_outcome" : "tool_error", `MCP server ${this.origin} did not answer ${method} within ${ms / 1000} s.`, this.origin), work);
+  }
+
+  private rpc(method: string, params: JsonObject, signal: AbortSignal): Promise<JsonValue> {
+    return this.timed(method, signal, (s) => this.request(method, params, s));
+  }
+
+  private async request(method: string, params: JsonObject, signal: AbortSignal): Promise<JsonValue> {
     const id = this.nextId++;
     const res = await this.post({ jsonrpc: "2.0", id, method, params }, signal);
     const type = res.headers.get("content-type") ?? "";

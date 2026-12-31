@@ -17,7 +17,8 @@ export const WHOLE_PAPER_REQUESTS = 18;
 /** The Worker's answer, or null when it is off, unreachable or not for this origin. Asked when the visitor opens the model settings, not on page load. */
 export async function fetchFreeModelStatus(signal?: AbortSignal): Promise<FreeModelStatus | null> {
   try {
-    const res = await fetch(`${FREE_MODEL_ORIGIN}/status`, { credentials: "omit", referrerPolicy: "no-referrer", ...(signal ? { signal } : {}) });
+    const limit = AbortSignal.timeout(15_000);
+    const res = await fetch(`${FREE_MODEL_ORIGIN}/status`, { credentials: "omit", referrerPolicy: "no-referrer", signal: signal ? AbortSignal.any([signal, limit]) : limit });
     if (!res.ok) return null;
     const { enabled, model, remaining_today, remaining_for_you } = (await res.json()) as Record<string, unknown>;
     return enabled === true && typeof model === "string" && typeof remaining_today === "number" && typeof remaining_for_you === "number" ? { model, remaining_today, remaining_for_you } : null;

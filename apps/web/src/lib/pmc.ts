@@ -36,19 +36,23 @@ export function parseArticleRef(input: string): ArticleRef | null {
   return null;
 }
 
+const WAIT_MS = 30_000;
+
 /**
- * One GET, tried up to five times when the network fails or the host answers 429 or 5xx. NCBI now
+ * One GET, read to its end, tried up to five times when the network fails or the host answers 429 or 5xx. NCBI now
  * and then refuses a request (without CORS headers, so the browser reports only "Failed to fetch")
  * and the next one usually goes through; on 2026-12-31 every second one failed for ten minutes.
  */
-async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<Response> {
+async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<{ ok: boolean; status: number; text: string }> {
   for (let left = 4; ; left--) {
-    let res: Response | undefined;
+    const limit = AbortSignal.timeout(WAIT_MS);
     try {
-      res = await fetch(url, { signal: signal ?? null, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
-      if (!left || (res.status !== 429 && res.status < 500)) return res;
+      const res = await fetch(url, { signal: signal ? AbortSignal.any([signal, limit]) : limit, credentials: "omit", referrerPolicy: "no-referrer", redirect: "error" });
+      if (!left || (res.status !== 429 && res.status < 500)) return { ok: res.ok, status: res.status, text: res.ok ? await res.text() : "" };
     } catch (err) {
       if (signal?.aborted) throw err;
+      // A host that does not answer at all is not asked again: five such waits would be minutes.
+      if (limit.aborted) throw new Error(`${new URL(url).host} did not answer within ${WAIT_MS / 1000} seconds. Try again in a moment.`);
       if (!left) throw new Error(`${new URL(url).host} could not be reached. Try again in a moment.`);
     }
     await new Promise((ok) => setTimeout(ok, pauseMs));
@@ -60,11 +64,11 @@ async function get(url: string, signal?: AbortSignal, pauseMs = 1500): Promise<R
 async function pmcidForDoi(doi: string, signal?: AbortSignal, pauseMs?: number): Promise<string | null> {
   const search = await get(`${EUTILS}/esearch.fcgi?${new URLSearchParams({ db: "pmc", term: `${doi}[doi]`, retmode: "json", retmax: "20", tool: TOOL })}`, signal, pauseMs);
   if (!search.ok) throw new Error(`PubMed Central answered ${search.status}`);
-  const ids = ((await search.json()) as { esearchresult?: { idlist?: string[] } }).esearchresult?.idlist ?? [];
+  const ids = (JSON.parse(search.text) as { esearchresult?: { idlist?: string[] } }).esearchresult?.idlist ?? [];
   if (!ids.length) return null;
   const summary = await get(`${EUTILS}/esummary.fcgi?${new URLSearchParams({ db: "pmc", id: ids.join(","), retmode: "json", tool: TOOL })}`, signal, pauseMs);
   if (!summary.ok) throw new Error(`PubMed Central answered ${summary.status}`);
-  const result = ((await summary.json()) as { result?: Record<string, { articleids?: Array<{ idtype: string; value: string }> }> }).result ?? {};
+  const result = (JSON.parse(summary.text) as { result?: Record<string, { articleids?: Array<{ idtype: string; value: string }> }> }).result ?? {};
   for (const id of ids) {
     const articleIds = result[id]?.articleids ?? [];
     if (articleIds.some((a) => a.idtype === "doi" && a.value.toLowerCase() === doi.toLowerCase())) return articleIds.find((a) => a.idtype === "pmcid")?.value ?? `PMC${id}`;
@@ -78,7 +82,7 @@ export async function openArticle(ref: ArticleRef, signal?: AbortSignal, pauseMs
   const q = new URLSearchParams({ db: "pmc", id: pmcid.replace(/^PMC/i, ""), rettype: "xml", tool: TOOL });
   const res = await get(`${EUTILS}/efetch.fcgi?${q}`, signal, pauseMs);
   if (!res.ok) throw new Error(`PubMed Central answered ${res.status}`);
-  const xml = await res.text();
+  const xml = res.text;
   if (xml.length > MAX_BYTES) throw new Error("The article's XML is larger than 5 MB.");
   try {
     return parseJats(xml);

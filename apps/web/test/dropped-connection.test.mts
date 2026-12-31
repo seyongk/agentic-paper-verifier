@@ -39,6 +39,8 @@ test("the OpenAlex lookup survives one too, and a site that stays away is asked 
   const openalex = web(() => ({ id: "https://openalex.org/W1", title: "T", referenced_works_count: 0 }));
   const lookup = createVerifierActions({ getPaper: () => DEMO_PAPER, onReport: () => {}, fetch: openalex.fetch, origin: "https://a.example" } as any).find((a) => a.name === "lookup_scholarly_record")!;
   assert.equal((await lookup.handler({ doi: "10.1/x" }, { signal: signal(), slyData: {} } as any)).outcome, "succeeded");
+  const away = createVerifierActions({ getPaper: () => DEMO_PAPER, onReport: () => {}, fetch: web(() => ({}), 9).fetch, origin: "https://a.example" } as any).find((a) => a.name === "lookup_scholarly_record")!;
+  await assert.rejects(away.handler({ doi: "10.1/x" }, { signal: signal(), slyData: {} } as any) as Promise<unknown>, /^Error: OpenAlex could not be reached\.$/);
   const down = web(() => ({}), 9);
   await assert.rejects(fetchPublicJson("https://x.example/links.json", down.fetch), /Could not read/);
   assert.equal(down.sent.length, 2);

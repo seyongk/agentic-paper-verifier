@@ -127,8 +127,8 @@ function lead(req: ModelRequest, paperId: string | null): ScriptedTurn {
   return {
     text:
       `I checked ${parsed.length} claims in “${DEMO_PAPER.title.split(":")[0]}”. ` +
-      `${contradicted.length} are contradicted by the paper's own numbers or code (${contradicted.join(", ")})${contradicted.includes("C1") ? "; C1 is the headline result, whose p value is one-tailed although the paper says two-tailed" : ""}. ` +
-      `${by("supported").length} claim is internally consistent (${by("supported").join(", ")}), the causal claim is inconclusive given a waiting-list control (C7), and the preregistration cannot be verified (${by("unverifiable").join(", ")}). ` +
+      `${contradicted.length} ${contradicted.length === 1 ? "is" : "are"} contradicted by the paper's own numbers or code (${contradicted.join(", ")})${contradicted.includes("C1") ? "; C1 is the headline result, whose p value is one-tailed although the paper says two-tailed" : ""}. ` +
+      `${by("supported").length ? `${by("supported").length} claim is internally consistent (${by("supported").join(", ")}), the` : "The"} causal claim is inconclusive given a waiting-list control (C7), and the preregistration cannot be verified (${by("unverifiable").join(", ")}). ` +
       (noNumber.length ? `The statistics tool gave no result for ${noNumber.join(", ")}. ` : "") +
       `The full report with evidence is on the page.`,
   };
