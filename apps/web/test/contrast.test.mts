@@ -30,4 +30,6 @@ for (const [name, t] of [["light", light], ["dark", dark]] as const)
 test("what scrolls inside the page can be reached and scrolled with the keyboard", () => {
   assert.match(readFileSync(new URL("../src/components/PaperPanel.tsx", import.meta.url), "utf8"), /<div ref=\{body\} tabIndex=\{0\} role="region" aria-label="Paper text"/);
   assert.match(readFileSync(new URL("../src/components/ui.tsx", import.meta.url), "utf8"), /<pre tabIndex=\{0\}/);
+  // Until 2026-12-31 a long answer without a button in it could not be scrolled by keyboard in Safari.
+  assert.match(readFileSync(new URL("../src/components/ChatPanel.tsx", import.meta.url), "utf8"), /<div ref=\{scroller\} tabIndex=\{0\} role="log" aria-label="Messages"/);
 });

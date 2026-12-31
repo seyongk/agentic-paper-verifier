@@ -97,14 +97,15 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
       bodyClassName="flex flex-col"
       actions={
         (wide || (!running && chat.some((m) => m.report))) && (
-          <Button variant="ghost" size="sm" onClick={() => onWide(!wide)} aria-pressed={wide}>
+          // In one column the report has the whole width already; a window made narrow while wide keeps the way back.
+          <Button variant="ghost" size="sm" onClick={() => onWide(!wide)} aria-pressed={wide} className={wide ? "" : "max-lg:hidden"}>
             {wide ? <Minimize2 className="size-4" aria-hidden /> : <Maximize2 className="size-4" aria-hidden />} {wide ? "Show agents" : "Wide report"}
           </Button>
         )
       }
     >
       <ModelBar session={session} />
-      <div ref={scroller} className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3" aria-live="polite">
+      <div ref={scroller} tabIndex={0} role="log" aria-label="Messages" className="min-h-0 flex-1 space-y-3 overflow-y-auto px-3 py-3 focus-visible:-outline-offset-2!" aria-live="polite">
         {chat.length === 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
             <p className="text-[0.8125rem] leading-5 text-muted">

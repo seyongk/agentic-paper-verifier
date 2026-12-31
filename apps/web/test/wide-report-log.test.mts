@@ -21,6 +21,8 @@ test("a finished report opens wide, unless the visitor chose the agents or the c
   const app = readFileSync(new URL("../src/App.tsx", import.meta.url), "utf8");
   assert.match(app, /if \(!endedWithReport \|\| !autoWide\.current \|\| !matchMedia\("\(min-width: 1024px\)"\)\.matches\) return;/);
   assert.match(app, /onWide=\{chooseWide\}/, "the button records the visitor's choice");
+  // Until 2026-12-31 a phone showed the button too, where it only hid the graph further down the page.
+  assert.match(readFileSync(new URL("../src/components/ChatPanel.tsx", import.meta.url), "utf8"), /onWide\(!wide\)\}[^>]*className=\{wide \? "" : "max-lg:hidden"\}/);
 });
 
 // Checked in Chromium on 2026-12-26: line 16 of the sample's script, marked in the wide report, stays in view after
