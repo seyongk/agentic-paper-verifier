@@ -44,7 +44,7 @@ test("the smallest detectable effect is the d that has 80% power, and a refused 
     assert.ok(Math.abs(power.power - 0.8) < 0.001);
     assert.equal(power.detectable_d_80, answer.detectable_d_80);
     assert.equal(/Here d is d_z/.test(answer.explanation), request.design === "paired");
-    assert.equal(headlineOf(answer), `d ≥ ${Math.ceil(d * 1000) / 1000}`);
+    assert.equal(headlineOf(answer), `|d| ≥ ${Math.ceil(d * 1000) / 1000}`);
   }
   assert.deepEqual(smallestDetectableEffect({ design: "independent", n1: 30 }), { ok: false, reason: "Independent groups need n2, an integer of at least 2." });
   assert.equal(smallestDetectableEffect({ design: "paired", n1: Number.NaN }).ok, false);
