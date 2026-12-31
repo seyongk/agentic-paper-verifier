@@ -15,7 +15,7 @@ On 2026-12-29, before the replay was published, one rule was relaxed. The lead a
 
 ## Result
 
-Made on 2026-12-26 between 05:10 and 05:14 UTC on the site as deployed from commit `70e7d5c`. The rule above stands as it was committed before. All three runs ended within 180 seconds, so the first is the one replayed.
+Made on 2026-12-26 between 05:10 and 05:14 UTC on the site as deployed from commit `2250d1b`. The rule above stands as it was committed before. All three runs ended within 180 seconds, so the first is the one replayed.
 
 | Run | Seconds | Model requests | Listed as differences | Steps in the code that the paper does not describe | Described steps not in the code | Less certain |
 | - | - | - | - | - | - | - |

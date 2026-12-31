@@ -1,6 +1,6 @@
 # Printed results the keyless check can recompute
 
-The protocol was written before the papers were drawn (`fd279ae`); the results are at the end. The site's keyless check recomputes p values from printed test results and ratios. It used to read the text only; now it also reads the tables of papers opened from PubMed Central. This measures, on papers that nobody used to build it:
+The protocol was written before the papers were drawn (`0efac59`); the results are at the end. The site's keyless check recomputes p values from printed test results and ratios. It used to read the text only; now it also reads the tables of papers opened from PubMed Central. This measures, on papers that nobody used to build it:
 
 1. in how many papers it finds something to recompute, in the text and in the tables;
 2. how many of those results do not fit;
@@ -29,7 +29,7 @@ A result that does not fit is not a mistake by itself: the p can come from anoth
 
 ## Results (2026-12-27)
 
-drand round 6762272 (15:33 UTC on 2026-12-26, after the push of the rules). The search listed 53,226 papers; the first 300 all had a full text, and 238 of them have tables. The rules are those of `fd279ae`.
+drand round 6762272 (15:33 UTC on 2026-12-26, after the push of the rules). The search listed 53,226 papers; the first 300 all had a full text, and 238 of them have tables. The rules are those of `0efac59`.
 
 | | Text | Tables | Both together |
 | - | - | - | - |
@@ -55,7 +55,7 @@ After this we fixed the three causes of the misread results and of our mistake, 
 
 ## Against statcheck
 
-[statcheck](https://github.com/MicheleNuijten/statcheck) is the standard tool for test results in APA style. We gave version 1.6.1 the text of the same 300 papers as the page reads it, without the tables (2026-12-27; `printed-results.mjs statcheck` and [`statcheck.R`](../../scripts/eval/statcheck.R)). Our count is the same with the rules of `fd279ae` and with today's.
+[statcheck](https://github.com/MicheleNuijten/statcheck) is the standard tool for test results in APA style. We gave version 1.6.1 the text of the same 300 papers as the page reads it, without the tables (2026-12-27; `printed-results.mjs statcheck` and [`statcheck.R`](../../scripts/eval/statcheck.R)). Our count is the same with the rules of `0efac59` and with today's.
 
 | Test results (t, F, r, χ², z) | Text | Tables |
 | - | - | - |

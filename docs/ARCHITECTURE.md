@@ -472,7 +472,7 @@ node conformance/check_site.mjs http://localhost:5173/ --local-site
 
 It needs Chrome 120 or later with its sandbox on. A milestone is done only after this
 check passes; record the command and its result in the commit or in
-[`docs/GOAL.md`](GOAL.md).
+the work log.
 
 ## Work for Codex
 

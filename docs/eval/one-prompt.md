@@ -62,7 +62,7 @@ Joined, the two readings find 3 or 4 more planted changes than either one alone,
 
 ## Result
 
-All 12 papers were run on 2026-12-27 between 09:01 and 09:13 KST, one run each. None was repeated, none reached the limit of 180 seconds or 6 requests, and every run ended with readable rows. Both sides were scored with the code of commit `afe919f`.
+All 12 papers were run on 2026-12-27 between 09:01 and 09:13 KST, one run each. None was repeated, none reached the limit of 180 seconds or 6 requests, and every run ended with readable rows. Both sides were scored with the code of commit `9b07d5f`.
 
 | | One prompt | Agent network | Network minus one prompt | 95% interval |
 | - | - | - | - | - |
@@ -108,12 +108,12 @@ done
 - One run each. As above, only a run that the provider refuses before any token is repeated, and that is reported. If the free quota ends first, the remaining runs follow on the next day.
 - A reader that reaches 180 seconds or 3 requests, or ends without readable rows, adds nothing to its paper. An answer that comes after the stop at 60 seconds of thinking counts like any other.
 - The two readers run one after the other and not at the same time as on the page, and the lead agent that passes the question on is left out. The time given is that of the slower reader.
-- Counted and compared as above, with all 12 papers: the stored one-prompt answers against these, and these against the runs of version 2. Everything is scored with the code of commit `afe919f`, as above. If that code turns out to be wrong, the corrected counts are given beside these.
+- Counted and compared as above, with all 12 papers: the stored one-prompt answers against these, and these against the runs of version 2. Everything is scored with the code of commit `9b07d5f`, as above. If that code turns out to be wrong, the corrected counts are given beside these.
 - Published whatever it shows, beside the table above, which stays. The result of version 2 stays the main one on the page, with what was wrong in it. There is no third run on these papers: after this one they are development papers.
 
 ## The network again, with the limit: result
 
-Run on 2026-12-29 between 16:25 and 16:58 KST, a day later than planned because the session that should have started it had ended. The prompts, the runtime, `bench.mjs` and the scoring code were those of commit `afe919f`. All 24 readings ended with readable rows. None was refused, repeated, or reached 180 seconds or 3 requests. In 19 of the 24 the model was stopped after 60 seconds of thinking and asked again without it.
+Run on 2026-12-29 between 16:25 and 16:58 KST, a day later than planned because the session that should have started it had ended. The prompts, the runtime, `bench.mjs` and the scoring code were those of commit `9b07d5f`. All 24 readings ended with readable rows. None was refused, repeated, or reached 180 seconds or 3 requests. In 19 of the 24 the model was stopped after 60 seconds of thinking and asked again without it.
 
 | | One prompt | Network, with the limit | Network minus one prompt | 95% interval |
 | - | - | - | - | - |

@@ -10,7 +10,7 @@ It was developed on 7 papers with planted differences: 2 papers of version 1, th
 
 ## Frozen system
 
-The site deployed from commit `4133445dac28`. These parts stay as they are until every counted run is scored; `git rev-parse 4133445dac28:<path>` prints the hashes.
+The site deployed from commit `5f6e74fcbc87`. These parts stay as they are until every counted run is scored; `git rev-parse 5f6e74fcbc87:<path>` prints the hashes.
 
 | Path | Git tree or blob |
 | - | - |
@@ -151,7 +151,7 @@ The papers, in the order of the draw: PMC13806487, PMC13714391, PMC13775641, PMC
 
 ## Changes after the first run
 
-The public site has moved on since this test: after commit `4133445dac28` the program part was corrected for thousands in a description and SPSS comments. Scoring the stored answers of the 12 runs again with that program gives the same totals. The agents, their instructions and the model settings are unchanged. What follows is about the test itself.
+The public site has moved on since this test: after commit `5f6e74fcbc87` the program part was corrected for thousands in a description and SPSS comments. Scoring the stored answers of the 12 runs again with that program gives the same totals. The agents, their instructions and the model settings are unchanged. What follows is about the test itself.
 
 The system, the material, the key and the scoring program did not change. Two audits by fresh AI sessions, one that recomputed every number from the raw files and one that compared what we did with the protocol, confirmed the numbers above and found the following. The sections above "Result" stand as they were committed before the first run.
 

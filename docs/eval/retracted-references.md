@@ -36,7 +36,7 @@ A citation of a retracted work is not a mistake by itself: a paper can cite it b
 
 ## Results, first part (2026-12-26)
 
-Seed: drand round 6761684 of 2026-12-26 10:39 UTC, after commit `7c7c003`. The search listed 123,322 articles and 2,761 meta-analyses. Passed over: 111 of 2,111 articles (97 for fewer than 10 references with a DOI or PubMed number) and 31 of 1,031 meta-analyses (15 for the same, 15 without a reference list at PubMed Central).
+Seed: drand round 6761684 of 2026-12-26 10:39 UTC, after commit `586a50b`. The search listed 123,322 articles and 2,761 meta-analyses. Passed over: 111 of 2,111 articles (97 for fewer than 10 references with a DOI or PubMed number) and 31 of 1,031 meta-analyses (15 for the same, 15 without a reference list at PubMed Central).
 
 | | Articles | Meta-analyses |
 | - | - | - |
