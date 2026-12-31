@@ -8,6 +8,8 @@
   "vars": {
     "ENABLED": "true",
     "MODEL": "nvidia/nemotron-3.5-super-vl:free",
+    // Tested against MODEL on four papers (docs/EXPERIMENTS.md, 2026-12-31): finds as much, says more that nobody checked.
+    "BACKUP_MODEL": "nvidia/nemotron-3-ultra-550b-a55b:free",
     "ALLOWED_ORIGIN": "https://agentic-paper-verifier.pages.dev",
     "DAILY_CAP": "44",
     "IP_CAP": "24"

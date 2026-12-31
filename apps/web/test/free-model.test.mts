@@ -284,27 +284,33 @@ test("the page is offered no more than the account itself has left", async () =>
 
 test("while the usual model is down the page is offered the other one by its name, and only what it named is used", async () => {
   const e = env({ BACKUP_MODEL: "vendor/other:free", IP_CAP: "3" });
-  const offered = async (states: Record<string, number[] | "gone" | "unknown">, over = e) => {
+  // A provider's status and its uptime of the last five minutes, as the router lists them.
+  const [well, down, back, idle, failing] = [[0, null], [-5, 0], [-2, 100], [-5, null], [-5, 20]] as Array<[number, number | null]>;
+  const offered = async (states: Record<string, Array<[number, number | null]> | "gone" | "unknown">, over = e) => {
     globalThis.fetch = (async (url: unknown) => {
       const said = Object.entries(states).find(([m]) => String(url).endsWith(`/models/${m}/endpoints`))?.[1];
       if (said === "gone") return new Response("{}", { status: 404 });
-      if (Array.isArray(said)) return Response.json({ data: { endpoints: said.map((status) => ({ status })) } });
+      if (Array.isArray(said)) return Response.json({ data: { endpoints: said.map(([status, uptime_last_5m]) => ({ status, uptime_last_5m })) } });
       return new Response("busy", { status: 500 });
     }) as typeof fetch;
     const s = (await (await worker.fetch(new Request("https://free.example/status", { headers: { Origin: ORIGIN } }), over)).json()) as { enabled: boolean; model: string };
     return s.enabled ? s.model : "off";
   };
   const [usual, other] = ["vendor/free-model:free", "vendor/other:free"];
-  assert.equal(await offered({ [usual]: [0], [other]: [0] }), usual);
-  assert.equal(await offered({ [usual]: [-5, 0], [other]: [0] }), usual, "one provider is up");
-  assert.equal(await offered({ [usual]: [-5], [other]: [0] }), other);
-  assert.equal(await offered({ [usual]: "gone", [other]: [0] }), other);
-  assert.equal(await offered({ [usual]: [], [other]: [0] }), other, "no provider has it");
-  assert.equal(await offered({ [usual]: "unknown", [other]: [0] }), other, "known to be up comes first");
+  assert.equal(await offered({ [usual]: [well!], [other]: [well!] }), usual);
+  assert.equal(await offered({ [usual]: [back!], [other]: [well!] }), usual, "marked, but it answers");
+  assert.equal(await offered({ [usual]: [back!] }, env()), usual);
+  assert.equal(await offered({ [usual]: [down!, well!], [other]: [well!] }), usual, "one provider is up");
+  assert.equal(await offered({ [usual]: [down!], [other]: [well!] }), other);
+  assert.equal(await offered({ [usual]: [idle!], [other]: [well!] }), other, "known to be up comes first");
+  assert.equal(await offered({ [usual]: [idle!], [other]: [down!] }), usual, "nobody asked it lately");
+  assert.equal(await offered({ [usual]: [failing!], [other]: [well!] }), other, "it answered for one minute of five");
+  assert.equal(await offered({ [usual]: "gone", [other]: [well!] }), other);
+  assert.equal(await offered({ [usual]: [], [other]: [well!] }), other, "no provider has it");
   assert.equal(await offered({ [usual]: "unknown", [other]: "unknown" }), usual, "not known to be down");
-  assert.equal(await offered({ [usual]: [-5], [other]: "unknown" }), other);
-  assert.equal(await offered({ [usual]: [-5], [other]: [-5] }), "off");
-  assert.equal(await offered({ [usual]: [-5] }, env()), "off", "no other model is set");
+  assert.equal(await offered({ [usual]: [down!], [other]: "unknown" }), other);
+  assert.equal(await offered({ [usual]: [down!], [other]: [down!] }), "off");
+  assert.equal(await offered({ [usual]: [down!] }, env()), "off", "no other model is set");
 
   const sent: unknown[] = [];
   globalThis.fetch = (async (_url: unknown, init?: RequestInit) => {
@@ -313,9 +319,9 @@ test("while the usual model is down the page is offered the other one by its nam
     return model === usual ? new Response(JSON.stringify({ error: { message: "Provider returned error", code: 404 }, user_id: "user_owner" }), { status: 404 }) : new Response("data: [DONE]\n\n", { headers: { "Content-Type": "text/event-stream" } });
   }) as typeof fetch;
   assert.equal((await worker.fetch(post({ ...ok, model: other }), e)).status, 200);
-  const down = await worker.fetch(post(ok), e);
-  assert.deepEqual([down.status, down.headers.get("X-Should-Retry")], [503, "false"]);
-  assert.match(await down.text(), /^\{"error":\{"message":"vendor\/free-model:free is down at its provider\. Press “Stop using it”/);
+  const refused = await worker.fetch(post(ok), e);
+  assert.deepEqual([refused.status, refused.headers.get("X-Should-Retry")], [503, "false"]);
+  assert.match(await refused.text(), /^\{"error":\{"message":"vendor\/free-model:free is down at its provider\. Press “Stop using it”/);
   assert.equal((await worker.fetch(post({ ...ok, model: "paid/model" }), e)).status, 409);
   assert.deepEqual(sent, [other, usual], "the visitor's choice is never swapped");
 });

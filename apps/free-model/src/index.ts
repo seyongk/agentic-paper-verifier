@@ -128,14 +128,21 @@ async function leftAtRouter(env: Env): Promise<number | "key refused" | "unknown
   }
 }
 
-/** The router lists the state of each provider of a model, 0 or less, and only 0 is up. Asking takes none of the quota. */
+/**
+ * From the router's public list, which takes none of the quota. A provider's `status` is 0 when all
+ * is well, but below 0 does not mean down: on 2026-12-31 one that answered 404 to everything had -5
+ * and an uptime of 0, and an hour later, answering again, -2 and an uptime of 100. The uptime of
+ * the last five minutes is null when too few asked; anything between leaves the state unknown.
+ */
 async function stateOf(model: string): Promise<"up" | "down" | "unknown"> {
   try {
     const res = await fetch(`https://openrouter.ai/api/v1/models/${model}/endpoints`, { redirect: "manual", signal: AbortSignal.timeout(3000) });
     if (res.status === 404) return "down";
     const endpoints = obj(obj(await res.json())?.["data"])?.["endpoints"];
     if (!res.ok || !Array.isArray(endpoints)) return "unknown";
-    return endpoints.some((e) => obj(e)?.["status"] === 0) ? "up" : "down";
+    const served = endpoints.map((e) => ({ status: obj(e)?.["status"], share: obj(e)?.["uptime_last_5m"] }));
+    if (served.some(({ status, share }) => status === 0 || share === 100)) return "up";
+    return served.every(({ share }) => share === 0) ? "down" : "unknown";
   } catch {
     return "unknown";
   }
