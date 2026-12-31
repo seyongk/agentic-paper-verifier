@@ -65,7 +65,7 @@
       <p>
         The paper is <a href="https://doi.org/10.1371/journal.pone.0326750" rel="noreferrer noopener">doi:10.1371/journal.pone.0326750</a> (CC BY 4.0), the script
         <a href="https://osf.io/smu45/files/osfstorage/681b03f48349892c55c0dc89" rel="noreferrer noopener">S3.R, which its authors share on OSF</a> and as the journal’s S1 File. The agents, on a live model, named the
-        line; we checked it in the script. We chose this paper because another model’s review of 13 papers suggested a difference there, so it does not say how often the agents are right.
+        line; we checked it in the script. We chose this paper because another model’s review of 13 papers suggested a difference there, and we built the agents with it among others, so it does not say how often the agents are right.
         <a href="/?example=code">Replay one of the runs</a>, without a key.
         <a href="#code-test">The next test</a> counts how many planted differences they find and how many false alarms they raise.
       </p>
@@ -118,7 +118,7 @@
         <summary>How it was run, and how to repeat it</summary>
         <p>
           We asked whether the script does what the section “Statistical analyses and plot generation” says. The model was NVIDIA Nemotron 3.5 Super, free on OpenRouter; it answered in 160
-          seconds. This was one run, and we have rebuilt the agents since. On 26 December 2026 we put one general question, which names no section, to the version now on this site three times: every answer named the t tests and
+          seconds. This was one run, and we have rebuilt the agents since. On 26 December 2026 we put one general question, which names no section, to the two reading agents that are still on this site three times: every answer named the t tests and
           the natural logarithm again, on lines 64 and 28, in 43 to 93 seconds.
         </p>
         <p>
@@ -198,8 +198,8 @@
         </table>
       </div>
       <p>
-        So an answer is a list of places to look at, not a verdict. Planted changes are probably easier to find than real ones, the test used papers that describe their analysis clearly, and no person labelled
-        the results. The model itself misquotes: the 0 is the work of a program that checks each line number, and each quotation of eight or more characters, against the
+        So an answer is a list of places to look at, not a verdict. Planted changes are probably easier to find than real ones, and none of them swaps a statistical test, a model or a transformation, as in the
+        paper above. The test used papers that describe their analysis clearly. No person labelled the results. Neither judge model is independent of the test: one had checked the planted changes, and the other comes from the maker of the model that wrote them. The model itself misquotes: the 0 is the work of a program that checks each line number, and each quotation of eight or more characters, against the
         files, and marks such points as uncertain.
       </p>
       <h3 id="one-prompt">Next to one plain prompt</h3>
@@ -248,7 +248,7 @@
               <td>−20 to 44</td>
             </tr>
             <tr>
-              <td>Requests to the model</td>
+              <td>Requests to the model for these readings</td>
               <td>19</td>
               <td>25</td>
               <td>43</td>
@@ -258,7 +258,7 @@
         </table>
       </div>
       <p>
-        Neither run of our agents is clearly different from the one prompt, so we do not claim that more agents find more. With the limit, our agents used more than twice the requests. The tests ran on three
+        Neither run of our agents is clearly different from the one prompt, so we do not claim that more agents find more. With the limit, our agents used more than twice the requests, and that leaves out the agent that passes the question on. The tests ran on three
         days, and the provider can change the model behind its name. Nobody has judged the flags and the other differences of the one prompt or of our second run.
       </p>
       <details>
@@ -270,10 +270,10 @@
           same free model (NVIDIA Nemotron 3.5 Super on OpenRouter).
         </p>
         <p>
-          These are Wilson intervals. Those for planted changes, false alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not
+          The intervals in the first table are Wilson intervals. Those for planted changes, false alarms and other claims are widened by how much the papers differ (a design effect), because findings from one paper are not
           independent. An earlier version of the agents, tested four days before on 2 other papers, gave no answer within 9 minutes. The rules, the frozen version, the hash of the answer key
           and every deviation we know of are in <code>docs/eval</code> of this site’s repository. Our test program gave each reply to the page in one piece, so the page’s
-          limit of 60 seconds for thinking, which holds for a visitor, never took effect in the first run. The first run minus the one prompt gives these intervals, from top to bottom: −6 to 2, −5 to 11, −6 to 6 and −31 to 20. The automatic count gives our agents 28 and not 26 because the table
+          limit of 60 seconds for thinking, which holds for a visitor, never took effect in the first run. The intervals of a difference come from drawing the 12 papers again at random. The first run minus the one prompt gives, from top to bottom: −6 to 2, −5 to 11, −6 to 6 and −31 to 20. The automatic count gives our agents 28 and not 26 because the table
           above counts two changes as not found: their main line is in a script file that the page left out for its size. What the agents said about these 12 papers is not published.
         </p>
       </details>
