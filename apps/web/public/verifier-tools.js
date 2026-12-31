@@ -213,7 +213,7 @@ function grimTest(mean, n, items = 1) {
 		applicable: true,
 		consistent,
 		nearestPossible: nearest,
-		explanation: consistent ? `A mean of ${mean} is possible for n = ${n}${items > 1 ? ` with ${items} items` : ""}.` : `A mean of ${mean} is impossible for n = ${n}${items > 1 ? ` with ${items} items` : ""}; the nearest possible means are ${nearest.map((x) => x.toFixed(d)).join(" and ")}.`
+		explanation: consistent ? `A mean of ${mean} is possible for n = ${n}${items > 1 ? ` with ${items} items` : ""}.` : `If every value is a whole number, a mean of ${mean} is impossible for n = ${n}${items > 1 ? ` with ${items} items` : ""}; the nearest possible means are ${nearest.map((x) => x.toFixed(d)).join(" and ")}.`
 	};
 }
 /** Check a reported percentage against its count and total. */

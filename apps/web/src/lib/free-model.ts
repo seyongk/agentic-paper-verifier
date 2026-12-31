@@ -11,6 +11,8 @@ export interface FreeModelStatus {
 
 /** The smallest check, a comparison of code and Methods, takes this many. */
 export const FEWEST_REQUESTS = 3;
+/** What a check of a whole paper usually takes. */
+export const WHOLE_PAPER_REQUESTS = 18;
 
 /** The Worker's answer, or null when it is off, unreachable or not for this origin. Asked when the visitor opens the model settings, not on page load. */
 export async function fetchFreeModelStatus(signal?: AbortSignal): Promise<FreeModelStatus | null> {

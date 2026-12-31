@@ -169,7 +169,7 @@ export function ChatPanel({ session, className, pasting, wide, onWide }: { sessi
         )}
         {!running && !pasting && otherPaper && samples.length > 0 && (
           <div className="space-y-2.5 rounded-xl border border-dashed border-line p-3">
-            <p className="text-[0.78125rem] leading-5 text-muted">A different paper is open now.</p>
+            <p className="text-[0.78125rem] leading-5 text-muted">Your last question was about another paper, not the one open now.</p>
             <Suggestions questions={samples} ask={session.send} disabled={!network} shared={session.sharedModel} />
           </div>
         )}

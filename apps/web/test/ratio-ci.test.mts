@@ -94,6 +94,8 @@ test("a rounded fraction is not a count of a sample", () => {
 
 test("GRIM names both printings of a mean halfway between two", () => {
   assert.deepEqual(grimTest("3.14", 8).nearestPossible, [3.13, 3.12]);
+  // The tool also answers other sites' agents, which see no note beside it: it states its own condition.
+  assert.equal(grimTest("20.45", 30).explanation, "If every value is a whole number, a mean of 20.45 is impossible for n = 30; the nearest possible means are 20.43 and 20.47.");
 });
 
 test("a df printed after the statistic", () => {

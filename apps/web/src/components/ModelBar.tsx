@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { ChevronRight, KeyRound, ShieldCheck, Sparkles } from "lucide-react";
 import type { ProviderId } from "@apv/core";
 import { RECORDED_RUN } from "../demo/recorded.ts";
-import { FEWEST_REQUESTS, fetchFreeModelStatus, type FreeModelStatus } from "../lib/free-model.ts";
+import { FEWEST_REQUESTS, fetchFreeModelStatus, WHOLE_PAPER_REQUESTS, type FreeModelStatus } from "../lib/free-model.ts";
 import { PROVIDERS, presetOf, providerForKey } from "../lib/providers.ts";
 import type { Session } from "../session.ts";
 import { Button, cx } from "./ui.tsx";
@@ -120,7 +120,7 @@ export function ModelBar({ session }: { session: Session }) {
                   </Button>
                   <span className="block">
                     No key needed. All visitors share {free.remaining_today} more requests today, and you can use {left === free.remaining_today ? "all" : left} of them. Comparing code with the Methods usually
-                    takes 3 to 5, a check of a whole paper about 18. The paper text and any code you attach go through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep them, so do not use this for a confidential manuscript.
+                    takes 3 to 5, a check of a whole paper about {WHOLE_PAPER_REQUESTS}{left < WHOLE_PAPER_REQUESTS && ", so what is left is probably too little for a whole paper"}. The paper text and any code you attach go through our server to <span className="font-mono">{free.model}</span> on OpenRouter, whose free models may keep them, so do not use this for a confidential manuscript.
                   </span>
                 </>
               )}
