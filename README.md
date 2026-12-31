@@ -209,8 +209,8 @@ origin trial. Agents and registries find all of this in
 - **Pasted papers:** the text, an opened PDF and any attached code files stay in the page; this
   site does not store them. The model provider receives what the agents read; with the shared free
   model it passes through our Worker, and OpenRouter's free models may keep it, which the page says before the visitor chooses. A partner network runs in this
-  page on the same model, so its site only serves the network's files; any other contact from the
-  run needs the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
+  page on the same model: its site serves the network's files, and its own tools, where it shares any,
+  receive only what the agent asks them. Both, and any other contact from the run, need the visitor's approval. OpenAlex receives the DOI or title after the visitor agrees.
   Opening a paper by PMCID or DOI sends that identifier to NCBI, without cookies
   or a referrer; the text it returns is then handled like a pasted paper.
 - **Statistics tools:** they run in a worker that may not fetch anything. The tool code runs

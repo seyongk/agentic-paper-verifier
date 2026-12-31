@@ -10,7 +10,7 @@ Devpost에서 "Create project"로 제출물을 만드는 사람이 각 칸에 �
 - 트랙: 규정에 트랙이나 부문이 없다(상은 1·2·3등과 직원상).
 - 코드 링크: 사용자가 2026-12-21 공개·MIT를 정했고 Try it out에 리포 주소를 넣었다. 제출 전에 리포가 실제로 공개로 바뀌었는지 확인한다(비공개면 그 링크는 심사위원에게 404다).
 - 영상 링크: `docs/DEMO.md`대로 녹화해 YouTube에 공개로 올린 뒤 넣는다.
-- 실제 모델 확인: 본문의 실제 모델 실행은 모두 공개 사이트에서 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 했다. 12편 시험은 `docs/eval/code-vs-methods-v2.md`, Wilcoxon 논문 3회 실행은 `docs/eval/recorded-run.md`의 규칙으로 돌렸다. Otari 키는 잔액 $0.00이라 쓰지 못했다.
+- 실제 모델 확인: 본문의 실제 모델 실행은 모두 무료 OpenRouter 모델(`nvidia/nemotron-3.5-super-vl:free`)로 했다. 12편 시험과 Wilcoxon 논문 실행은 공개 사이트에서, 프롬프트 하나와의 비교는 `scripts/eval/bench.mjs`로, 12월 31일의 둘째 의견 시험은 같은 코드를 이 컴퓨터에서 빌드한 사이트에서 했다. 12편 시험은 `docs/eval/code-vs-methods-v2.md`, Wilcoxon 논문 3회 실행은 `docs/eval/recorded-run.md`의 규칙으로 돌렸다. Otari 키는 잔액 $0.00이라 쓰지 못했다.
 
 ## Project name
 

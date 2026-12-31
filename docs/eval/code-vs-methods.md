@@ -4,7 +4,7 @@ Written on 2026-12-21, before the runs. Changes after the first run are listed a
 
 ## Papers
 
-All 13 papers we had collected, none left out: 2025 open-access papers (PLOS ONE, Frontiers in Psychology, Royal Society Open Science) that mention osf.io and an analysis script, and whose OSF project offered an .R, .Rmd, .py or .m file we could download. The list with DOIs and files is in [GOAL.md](../GOAL.md). They run in ascending PMCID order. A paper with more than five scripts gets its first five by name, the site's limit.
+All 13 papers we had collected, none left out: 2025 open-access papers (PLOS ONE, Frontiers in Psychology, Royal Society Open Science) that mention osf.io and an analysis script, and whose OSF project offered an .R, .Rmd, .py or .m file we could download. The list with DOIs and files is kept outside the repository, since what was found in these papers is not cleared for publication. They run in ascending PMCID order. A paper with more than five scripts gets its first five by name, the site's limit.
 
 One of the 13, PMC12208418, was run once before this protocol with a question that named its section. It is run again here with the common question, and only this run counts.
 
