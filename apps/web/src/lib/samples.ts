@@ -32,6 +32,7 @@ function check(t: ReportedTest): PCheckResult | null {
  * The paper of the recorded run leads with the question that run answered, in place of the network's own on the code.
  */
 export function sampleQuestions(listed: string[], paper: PaperDocument | null, { rules = false, shared = false } = {}): string[] {
+  if (!listed.length) return []; // The network is not read yet: a lone question would stand here as the main one, then change.
   if (paper?.id === RECORDED_PAPER.id && paper.code?.length) listed = [RECORDED_RUN.question, ...listed.filter((q) => !CODE.test(q))];
   if (shared && paper?.code?.length) listed = listed.toSorted((a, b) => Number(CODE.test(b)) - Number(CODE.test(a)));
   if (!paper || paper.id === DEMO_PAPER.id) return listed;

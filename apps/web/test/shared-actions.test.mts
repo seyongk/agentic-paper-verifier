@@ -14,6 +14,7 @@ import { REAL_PAPER } from "../src/demo/real-paper.ts";
 import { besideF } from "../src/demo/rules.ts";
 import { createDemoPolicy } from "../src/demo/script.ts";
 import { agreedP } from "../src/demo/second-opinion.ts";
+import { RECORDED_PAPER } from "../src/demo/recorded.ts";
 import { sampleQuestions, sharedCost } from "../src/lib/samples.ts";
 import { deriveTrace, logRows, netKey } from "../src/lib/trace.ts";
 
@@ -354,6 +355,7 @@ test("the two sites are said to agree only when the other one gives the same p f
 test("a paper that prints an odd result is offered a second opinion on it, and the answer weighs the Λ beside the F", async () => {
   const listed = JSON.parse(await readFile(new URL("paper_verifier.network.json", PUBLIC), "utf8")).metadata.sample_queries as string[];
   assert.deepEqual(sampleQuestions(listed, DEMO_PAPER), listed);
+  for (const paper of [DEMO_PAPER, REAL_PAPER, RECORDED_PAPER]) assert.deepEqual(sampleQuestions([], paper), [], "nothing before the network is read");
   const offered = sampleQuestions(listed, REAL_PAPER);
   assert.deepEqual(offered.filter((q) => /\d/.test(q)), ["Ask Replication Desk for a second opinion on F (4, 436) = 2.304, p = 0.049."]);
   // Without a key, a question that only a model can answer is a dead end, so it is not suggested.
