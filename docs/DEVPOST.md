@@ -64,7 +64,7 @@ To run a live model, reload the page of step 1, press "Use a live model without 
 
 - **The agents run in the reader's browser,** on the model the reader chose. With your own key, the paper and the key go to the API provider you chose and to no server of ours. With the shared free model, the paper and any code you attach go through our relay to OpenRouter.
 - **It asks before an agent contacts an outside site, tool or database,** and shows the text that would be sent.
-- **It works with sites we did not write.** On 30 December 2026 our runtime could load the agents of 418 of the 429 entries in the specification's site list. Our second opinion calls one of them, [Replication Desk](https://replication-desk.pages.dev/), built by another team.
+- **It works with sites we did not write.** On 30 December 2026 our runtime could load the agents of 418 of the 429 entries in the specification's site list. Our second opinion calls one of them, [Replication Desk](https://replication-desk.pages.dev/), built by another team. A live model made that call and met the four criteria we had set in both test runs on 31 December; three earlier rounds each had an answer that did not.
 - **Other sites can call it.** [Reviewer Desk](https://apv-methods-critic.pages.dev/caller/), our demo page on another origin, runs the specification's reference runtime instead of ours and rechecks a published p value with our tool. Through WebMCP, a browser's own agent can call six keyless checks (Chrome, behind a flag).
 
 ## How we built it
