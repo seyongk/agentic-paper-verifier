@@ -288,7 +288,7 @@ const plural = (n: number, one: string) => `${n} ${one}${n === 1 ? "" : "s"}`;
 const statusWords = (item: Record<string, unknown>) =>
   hasText(item["checks"]) && item["status"] === "contradicted" ? "numbers disagree" : hasText(item["checks"]) && item["status"] === "supported" ? "numbers agree" : String(item["status"]);
 /** "2 numbers disagree", but "1 with numbers that disagree". */
-export const countLabel = (n: number, label: string) => `${n} ${n === 1 ? label.replace(/^numbers /, "with numbers that ") : label}`;
+export const countLabel = (n: number, label: string) => `${n} ${n === 1 ? label.replace(/^numbers /, "with numbers that ") : label.replace(/^small point$/, "small points")}`;
 /** How many items have each value of `key`, in order of first appearance: "5 contradicted, 1 supported". */
 const tally = (items: Record<string, unknown>[], key: string) => {
   const counts = new Map<string, number>();

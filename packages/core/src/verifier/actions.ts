@@ -48,8 +48,8 @@ function codePart(lines: string[], from: number): { rows: string[]; next: number
 export interface PublishedReport {
   title: string;
   summary: string;
-  /** `about: "code"` marks an item of the code comparison: its status says whether paper and code do the same, not whether a claim holds. */
-  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; rationale: string; evidence: string[]; checks?: string; about?: "code" }>;
+  /** `about: "code"` marks an item of the code comparison: its status says whether paper and code do the same, not whether a claim holds. `extra`: a step of the code that the paper does not describe. `small`: no reported result should change by it. */
+  verdicts: Array<{ claim_id: string; claim: string; status: ReportStatus; rationale: string; evidence: string[]; checks?: string; about?: "code"; extra?: true; small?: true }>;
 }
 
 export interface VerifierEnvironment {

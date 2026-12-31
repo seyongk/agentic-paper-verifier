@@ -1244,6 +1244,8 @@ export function reportOf(findings: Finding[], pack: Pack): PublishedReport {
       claim: f.verdict !== "NOT_IN_PAPER" && sentence ? start(sentence.text, 300) : `Step in the code: ${start(line!.text.trim(), 160)}`,
       status: statusOf(f),
       about: "code" as const,
+      ...(f.verdict === "NOT_IN_PAPER" && !f.doubts.length && { extra: true as const }),
+      ...(g.small.includes(f) && { small: true as const }),
       rationale: [
         why,
         ...(gone ? ["It may have been done elsewhere."] : []),

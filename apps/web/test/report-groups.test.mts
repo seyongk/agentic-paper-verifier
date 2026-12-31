@@ -47,6 +47,13 @@ test("the code comparison says that paper and code differ, not that a claim is c
   assert.equal(headline(list.slice(0, 1)), "Paper and code differ in 1 of 1 item");
   assert.equal(headline(list.slice(1)), "2 items to check, no clear difference between paper and code");
   assert.deepEqual(statusCounts(list).map((x) => x.label), ["paper and code differ", "inconclusive", "not found in the code"]);
+  // Until 2026-12-31 the title counted small differences like the others while the answer above it listed them apart.
+  const small = { ...c("C4", "contradicted"), small: true as const };
+  assert.equal(headline([...list, small]), "Paper and code differ in 2 of 4 items, 1 of them small");
+  assert.equal(headline([small, list[1]!]), "Paper and code differ in 1 of 2 items, a small difference");
+  assert.equal(headline([small, { ...small, claim_id: "C5" }]), "Paper and code differ in 2 of 2 items, all small");
+  assert.deepEqual(statusCounts([small, ...list]).map((x) => [x.label, x.tone, x.n]), [["paper and code differ", "bad", 1], ["small point", "warn", 1], ["inconclusive", "warn", 1], ["not found in the code", "muted", 1]]);
+  assert.equal(problemsFirst([[small], [list[0]!]]).first, list[0], "a small difference is not the one shown opened when there is another");
   // Joined with a report of the checks, both kinds are counted in the words of the checks.
   assert.equal(headline([s("C1", "contradicted"), c("C2", "contradicted"), s("C3", "supported")]), "2 of 3 claims contradicted");
 });

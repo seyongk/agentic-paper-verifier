@@ -49,7 +49,8 @@ export function reportText(report: PublishedReport, paper: PaperDocument | null,
     `# ${line(report.title) || "Verification report"}`,
     ...(paper ? [`Paper: ${line(named(paper))}`] : []),
     `Made on ${origin.site}${on} ${MADE_BY[origin.mode](origin)}.`,
-    `Results: ${statusCounts(report.verdicts).map(({ label, n }) => countLabel(n, label)).join("; ")}.`,
+    // The comparison's own line also says when a reading is missing; it is all there is when nothing was found.
+    `Results: ${report.verdicts.every((v) => v.about === "code") ? line(report.summary) : `${statusCounts(report.verdicts).map(({ label, n }) => countLabel(n, label)).join("; ")}.`}`,
     "The agents can be wrong. Check a finding against the paper and its files before you rely on it.",
     ...groups.flatMap((g) => (foldsToOneLine(g) ? [`## ${line(g[0]!.claim_id)} and ${g.length - 1} more: ${statusLabel(g[0]!)}`, `Claim: ${line(g[0]!.claim)}`, g.map((v) => `- ${line(v.claim_id)} checks ${code(v.checks!)}${/cannot be exactly 0/.test(v.rationale) ? `: ${line(v.rationale)}` : ""}`).join("\n")] : g.flatMap((v) => {
       const plain = plainMeaning(v);

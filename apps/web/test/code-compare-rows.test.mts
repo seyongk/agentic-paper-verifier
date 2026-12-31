@@ -18,6 +18,8 @@ import {
 } from "../../../packages/core/src/verifier/index.ts";
 import type { JsonObject } from "../../../packages/core/src/index.ts";
 import { evidenceQuoteFound, evidenceTarget } from "../src/lib/evidence.ts";
+import { headline, statusCounts } from "../src/lib/report-groups.ts";
+import { reportText } from "../src/lib/report-text.ts";
 
 const CODE = [
   "# Wilcoxon test for the two towns", // A1
@@ -513,6 +515,11 @@ test("what a reader marks as small is listed apart, and only when no reader disa
   assert.match(small.answer, /\*\*Small: [^*]*\*\*\n\n1\. moths\.R line 4: the code uses the natural logarithm\./);
   assert.match(small.report.verdicts[0]!.rationale, /Small: no reported result should change by it\.$/);
   assert.equal(small.report.verdicts[0]!.status, "contradicted");
+  // Until 2026-12-31 the report counted a small difference like any other, and called a step the paper does not describe "inconclusive".
+  const all = compareTexts({ code_to_paper: `${code} SMALL DIFFERENT\nA10 | keep <- d$night == 1 | - | - | keeps two nights | NOT_IN_PAPER` }, PACK);
+  assert.match(all.answer, /^0 differences [^,]*, 1 step [^,]*, 1 small point\./);
+  assert.deepEqual(statusCounts(all.report.verdicts).map((x) => [x.n, x.label]), [[1, "not described in the paper"], [1, "small point"]]);
+  assert.equal(headline(all.report.verdicts), "Paper and code differ in 1 of 2 items, a small difference");
   for (const mixed of [both("SMALL DIFFERENT", "DIFFERENT"), both("DIFFERENT", "SMALL DIFFERENT")]) assert.match(mixed.answer, /^1 difference found [^,]*, 0 steps [^,]*\./);
 });
 
@@ -525,6 +532,10 @@ test("a reading that is missing or empty is said, not taken for agreement", () =
   const unread = compareTexts({ ...BOTH, paper_to_code: "S99 | A99 | DIFFERENT\nS98 | A98 | DIFFERENT" }, PACK).answer;
   assert.match(unread, /paper to the code gave no result that could be used/);
   assert.match(unread, /2 rows of the readings were left out/);
+  // Until 2026-12-31 the copied report left that out, and read "Results: ." when nothing was found.
+  const quiet = compareTexts({ code_to_paper: "A8 | S5 | SAME" }, PACK).report;
+  assert.equal(quiet.verdicts.length, 0);
+  for (const r of [one.report, quiet]) assert.match(reportText(r, PAPER, { mode: "live", site: "site.example" }), /^Results: \d differences? found .*from the paper to the code gave no result that could be used/m);
 });
 
 /** A paper whose lines and sentences are hard to quote: long, with backticks, dots, superscripts, no spaces, or few letters. */
